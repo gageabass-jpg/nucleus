@@ -17,10 +17,21 @@ import WidgetKit
 /// `registerPluginType(_:)` it has no `autoRegisterPlugins` guard. Doing it here
 /// survives `cap sync`, whereas hand-editing capacitor.config.json would not.
 ///
-/// Wired up via Main.storyboard (customClass = MainViewController).
+/// SceneDelegate makes this the window's root view controller.
 class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(WidgetBridgePlugin())
+
+        // The launch screen is the Nucleus ground (Paper, Ink in dark) with the
+        // mark on it. Paint the same ground behind the web view, so nothing
+        // flashes white or grey while the page loads. capacitor.config.json's
+        // `ios.backgroundColor` can hold only one colour, so the light/dark
+        // pair lives in the asset catalog as "LaunchGround" and that key is
+        // left unset.
+        if let ground = UIColor(named: "LaunchGround") {
+            webView?.backgroundColor = ground
+            webView?.scrollView.backgroundColor = ground
+        }
     }
 }
 

@@ -16,9 +16,8 @@
     "@capacitor-firebase/authentication": "^8.2.0",
     "@capacitor-firebase/messaging": "^8.2.0",
     "@capacitor/app": "^8.1.0",
-    "@capacitor/cli": "^8.3.1",
-    "@capacitor/core": "^8.3.1",
-    "@capacitor/ios": "^8.3.1",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@capacitor/keyboard": "^8.0.3",
     "@capacitor/preferences": "^8.0.1",
     "@capacitor/push-notifications": "^8.0.3",
@@ -27,6 +26,7 @@
     "firebase-admin": "^13.8.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@firebase/rules-unit-testing": "^5.0.2",
     "esbuild": "^0.25.12"
   }

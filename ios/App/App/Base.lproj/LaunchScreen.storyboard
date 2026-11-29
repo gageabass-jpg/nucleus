@@ -4,18 +4,35 @@
     <dependencies>
         <deployment identifier="iOS"/>
         <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="17105"/>
-        <capability name="System colors in document resources" minToolsVersion="11.0"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
     <scenes>
         <!--View Controller-->
+        <!-- Nucleus launch screen: the ground (Paper, Ink in dark) with the mark
+             alone, 168pt and 53pt above centre. That is exactly where the web
+             splash in public/index.html draws its mark, so the page takes over
+             without the mark moving. Keep the two in step. -->
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
                     <view key="view" contentMode="scaleToFill" id="snD-IY-ifK">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <subviews>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchMark" translatesAutoresizingMaskIntoConstraints="NO" id="Nuc-Mk-Img">
+                                <rect key="frame" x="103.5" y="196.5" width="168" height="168"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="168" id="Nuc-Mk-Wid"/>
+                                    <constraint firstAttribute="height" constant="168" id="Nuc-Mk-Hgt"/>
+                                </constraints>
+                            </imageView>
+                        </subviews>
+                        <color key="backgroundColor" name="LaunchGround"/>
+                        <constraints>
+                            <constraint firstItem="Nuc-Mk-Img" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="Nuc-Mk-CtX"/>
+                            <constraint firstItem="Nuc-Mk-Img" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" constant="-53" id="Nuc-Mk-CtY"/>
+                        </constraints>
                     </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -24,8 +41,9 @@
         </scene>
     </scenes>
     <resources>
-        <systemColor name="systemBackgroundColor">
-            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
-        </systemColor>
+        <image name="LaunchMark" width="168" height="168"/>
+        <namedColor name="LaunchGround">
+            <color red="0.96862745098039216" green="0.96470588235294119" blue="0.95294117647058818" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
     </resources>
 </document>

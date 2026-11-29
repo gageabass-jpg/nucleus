@@ -10,14 +10,12 @@
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false,
-    "scrollEnabled": true,
-    "backgroundColor": "#F2F2F7"
+    "scrollEnabled": true
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 0,
+      "launchShowDuration": 600,
       "launchAutoHide": true,
-      "backgroundColor": "#14201E",
       "splashFullScreen": true,
       "splashImmersive": true
     },

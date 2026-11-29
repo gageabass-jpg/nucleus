@@ -1173,10 +1173,27 @@
     max-height: 78vh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     transform: translateY(100%);
-    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    /* Closed, the sheet is parked just below the screen. Hide it there: left
+       visible, its shadow reached back up and drew a grey fade across the
+       bottom of every screen, over the tab bar. Visibility flips only after
+       the slide-out, so the sheet and its shadow stay while it animates. */
+    visibility: hidden;
+    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.32s;
   }
-  .event-sheet.sheet-in { transform: translateY(0); }
+  .event-sheet.sheet-in {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+  }
+  /* While a bottom sheet is up (the day sheet or an event's), the page behind
+     it must not scroll: a swipe on the sheet or its backdrop used to drag the
+     calendar underneath instead. Both backdrops carry .show only while open. */
+  html:has(#calSheetBackdrop.show),
+  html:has(#eventSheetBackdrop.show),
+  html:has(#calSheetBackdrop.show) body,
+  html:has(#eventSheetBackdrop.show) body { overflow: hidden; }
   .event-sheet .es-grab {
     position: sticky;
     top: 0;
@@ -2499,6 +2516,17 @@
   .mdc-verdict > i { align-self: center; }
   .mdc-verdict.alert { background: var(--clay-tint); color: var(--clay); font-weight: 600; }
   .mdc-verdict.ok { background: color-mix(in srgb, var(--brand) 14%, var(--bg-elev)); color: var(--brand); }
+  /* On a phone the two floating buttons (the ＋ and nucleusAI) sit over the
+     bottom-right of the Schedule tab. Keep the content of the month's day card
+     and of every agenda day out of their column, so a verdict, a payday chip
+     or an on-call pill never ends up underneath one. The cards themselves
+     still run full width; only what is inside them stops short.
+     72px: the buttons' column (56px wide, 16px from the screen edge) less the
+     page's 8px side padding, plus 8px of air. */
+  @media (max-width: 768px) {
+    body[data-mobile-tab="schedule"] .month-daycard,
+    body[data-mobile-tab="schedule"] .ag-row { padding-right: 72px; }
+  }
 
   /* Tooltip */
   .cal-tooltip {
@@ -2598,6 +2626,7 @@
       max-height: 80vh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
       font-size: 15px;
       line-height: 1.55;
       transform: translateY(100%);
@@ -2944,7 +2973,10 @@
   /* ========== SPLASH SCREEN ==========
      Nucleus stacked lockup: block-knot mark over the lowercase wordmark,
      tagline, three pulsing dots near the bottom. Paper ground in light
-     mode, black in dark mode (matches the app's dark surface). */
+     mode, Ink in dark mode. Both grounds, and the mark's size and position,
+     match the iOS launch screen (ios/App/App/Base.lproj/LaunchScreen.storyboard
+     and its LaunchGround colour), so the native launch hands over to this
+     without a flash or a jump. Keep the two in step. */
   .splash-screen {
     position: fixed;
     inset: 0;
@@ -2959,7 +2991,7 @@
     transition: opacity 0.4s ease;
   }
   @media (prefers-color-scheme: dark) {
-    .splash-screen { background: #000000; color: #fff; }
+    .splash-screen { background: #14201E; color: #fff; }  /* Nucleus Ink */
   }
   .splash-screen.fade-out { opacity: 0; pointer-events: none; }
   .splash-glow {

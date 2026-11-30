@@ -18,60 +18,69 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
   :root {
-    /* Surfaces (dark default, iOS HIG) */
-    --bg: #000000;
-    --bg-elev: #1C1C1E;
-    --bg-elev2: #2C2C2E;
-    --panel: #1C1C1E;            /* legacy alias */
-    --panel-2: #2C2C2E;          /* legacy alias */
-    --border: rgba(84,84,88,0.6);
-    --sep: rgba(84,84,88,0.6);
-    --scrim: rgba(255,255,255,0.05);
+    /* Surfaces — Nucleus Ink UI, the dark default. The same values as the Mac
+       app's themeTokens(true) in desktop/src/theme.ts: the page a shade deeper
+       than Ink, cards on Ink, tracks a step up, 1px hairlines. */
+    --bg: #0E1715;
+    --bg-elev: #15201E;          /* Ink — cards, cells */
+    --bg-elev2: #1D2A27;         /* track, quiet fills */
+    --panel: #15201E;            /* legacy alias */
+    --panel-2: #1D2A27;          /* legacy alias */
+    --border: #2A3733;           /* hairlines, not shadows */
+    --sep: #2A3733;
+    --scrim: rgba(241,240,236,0.05);
 
-    /* Text */
-    --text: #ffffff;
-    --text-2: rgba(235,235,245,0.6);
-    /* Raised from 0.3 → 0.5 so captions/labels clear WCAG AA (~4.6:1 on --bg).
-       0.3 was ~2.25:1 — the single biggest contrast liability. */
-    --text-3: rgba(235,235,245,0.5);
-    --text-dim: rgba(235,235,245,0.6);  /* legacy alias */
+    /* Text — warm Paper-white. Every text colour clears 4.5:1 on every
+       surface (--text-3 is 4.9:1 on the track, 5.5:1 on a card). */
+    --text: #F1F0EC;
+    --text-2: #A9B3B0;
+    --text-3: #8A9693;
+    --text-dim: #A9B3B0;         /* legacy alias */
 
-    /* Person + intensity palette (Modern) */
-    --color-g: #0A84FF;          /* Gage   — iOS systemBlue */
-    --color-k: #FF375F;          /* Kaylene — iOS systemPink */
-    --color-both: #BF5AF2;       /* both working — systemPurple */
-    --color-off: #34C759;        /* off — systemGreen (used sparingly) */
-    /* Canonical PERSON palette (the calendar / "life" scheme) — the ONE place
-       these values live. Everything that colours a person on the calendar
-       (shift pills, day/week blocks, today rings, chip dots) derives from these.
-       Theme-independent. Kept SEPARATE from --color-* above (the accent /
-       avatar scheme, blue/pink) on purpose. Mirrored in JS as PERSON_HEX. */
-    --person-g: #30D158;         /* Gage — green */
-    --person-k: #BF5AF2;         /* Kaylene — purple */
-    --person-both: #5E5CE6;      /* both working — indigo */
-    --person-d: #0A84FF;         /* Daisy — blue */
+    /* Person palette (Nucleus): a person owns a hue. On the dark ground the
+       hues lighten so text, dots and rings stay legible: Gage Teal Light,
+       Kaylene Clay Light, Daisy Grey. "Both / the household" is not a person,
+       so it takes the text colour. --color-* (avatars, accents) and
+       --person-* (the calendar) carry the same values; the light theme
+       overrides them all below. Mirrored for the widget in JS as PERSON_HEX. */
+    --color-g: #56B7A9;
+    --color-k: #D78F77;
+    --color-both: #F1F0EC;
+    --color-off: #56B7A9;        /* off / free — Teal-Mid, tints and rings only */
+    --person-g: #56B7A9;
+    --person-k: #D78F77;
+    --person-both: #F1F0EC;
+    --person-d: #A9B3B0;
+    /* Fills that carry white text (buttons, initial avatars, count badges)
+       keep the deep hues on both grounds, where white clears 6:1. Never put
+       white text on the lightened hues above. */
+    --person-g-fill: #0F6E64;
+    --person-k-fill: #8A4B38;
+    --person-d-fill: #5A6663;
+    --person-both-fill: #3A4744;
+    --clay-fill: #8A4B38;
     /* Nucleus brand. Teal is the brand; on the dark ground the mark and
        accent text lighten to Teal Light (7.0:1 on Ink). Filled buttons stay
        Teal with white text on both grounds (6.1:1). */
     --brand: #56B7A9;
     --brand-fill: #0F6E64;
     --brand-fill-hover: #0A4F48;
-    --brand-tint: #D8E7E4;
-    /* Clay — reserved time (schedule block) and "needs attention" edges.
-       Clay-Light on the dark ground for a 3px rule to clear 3:1. */
+    --brand-tint: rgba(86,183,169,0.16);
+    /* Clay — reserved time (schedule block) and "needs attention". Clay Light
+       on the dark ground (6.4:1 on Ink). */
     --clay: #D78F77;
     --clay-tint: rgba(215,143,119,0.16);
     --accent: var(--brand);
     --accent-hover: #7CCABF;
-    --ot: #FF453A;
-    --ok: #30D158;
+    --ot: #D78F77;               /* overtime / alarm → Clay Light (no red token) */
+    --ok: #56B7A9;               /* success / confirmed → Teal Light */
     --stretch-red: #F87171;      /* Kaylene's stretch fire; flag red on Paper */
-    --both-off: rgba(52,199,89,0.20);      /* both parents off (month grid) */
-    --both-off-edge: rgba(52,199,89,0.55);
-    --covered: #30D158;          /* confirmed-childcare bar (Teal in light) */
-    /* Import-review accents — brighter green on the dark default. */
-    --import-green: #30D158;
-    --import-red: #FF453A;
+    --both-off: rgba(140,193,126,0.16);    /* both parents off (month grid) */
+    --both-off-edge: rgba(140,193,126,0.55);
+    --covered: #56B7A9;          /* confirmed-childcare bar */
+    /* Import-review accents. No red token: Clay is the alarm, Teal the "fine". */
+    --import-green: #56B7A9;
+    --import-red: #D78F77;
 
     /* Shape & motion */
     --radius: 14px;              /* legacy default */
@@ -91,9 +100,9 @@
     :root {
       /* ============================================================
          NUCLEUS PAPER UI — the design board "Schedule screen".
-         The light theme is the Nucleus target. Dark mode is left on
-         the prior scheme for now (recoloured in a later stage), so the
-         two can be compared side by side. All pairs below are measured:
+         The light theme. The dark default above is the same design on
+         the Ink ground, so anything structural belongs in the shared rules,
+         not in here. All pairs below are measured:
          Ink/Paper 15.5:1, Ink-Muted/Paper 5.5:1, Ink-Dim/Paper 4.9:1,
          white on Teal/Clay/Ink-Muted 6.1 / 6.7 / 6.0:1.
          ============================================================ */
@@ -110,6 +119,7 @@
       --text-3: #6E6B64;          /* Ink-Dim */
       --text-dim: #5A6663;
       --brand: #0F6E64;           /* Teal — primary action */
+      --brand-tint: #D8E7E4;      /* Teal-Tint — selected fills */
       --clay: #8A4B38;
       --clay-tint: #EFDFDB;
       --accent-hover: #0A4F48;
@@ -133,6 +143,7 @@
       --color-g: #0F6E64;
       --color-k: #8A4B38;
       --color-both: #14201E;
+      --person-both-fill: #14201E;   /* Ink carries white text on Paper */
       --color-off: #56B7A9;       /* off / free — Teal-Mid, used for tints/rings only */
 
       --ok: #0F6E64;              /* success / confirmed → Teal */
@@ -458,7 +469,7 @@
   /* Buttons */
   button {
     padding: 9px 14px;
-    background: var(--color-g);
+    background: var(--brand-fill);
     color: white;
     border: none;
     border-radius: 12px;
@@ -756,33 +767,32 @@
   .comp-down { color: #FF6961;     font-weight: 600; }
   .comp-flat { color: var(--text-3); }
 
-  /* Calendar-specific color tokens — Apple-style soft per-day cell tints.
-     The person washes match --person-* (Gage green, Kaylene purple, both
-     indigo). NOTE: these are still frozen rgba literals — deriving them from
-     --person-* is a later Phase C step, not done here. */
+  /* Calendar-specific colour tokens for the dark ground: person washes from
+     the same hues as --person-*, and analytic ramps that run Teal (good) to
+     Clay (attention) with no green, amber or red. */
   :root {
-    --cal-self:    rgba(48,209,88,0.14);   /* Gage works → soft green */
-    --cal-partner: rgba(191,90,242,0.15);  /* Kaylene works → soft purple */
-    --cal-both:    rgba(94,92,230,0.15);   /* Both → soft indigo */
-    --cal-off:     transparent;            /* No tint for off days */
-    --cal-fatigue-ok: rgba(48, 209, 88, 0.35);
-    --cal-fatigue-mid: rgba(255, 159, 10, 0.4);
-    --cal-fatigue-bad: rgba(255, 69, 58, 0.45);
-    --cal-care-ok: rgba(48, 209, 88, 0.35);
-    --cal-care-solo: rgba(255, 159, 10, 0.4);
-    --cal-care-gap: rgba(255, 69, 58, 0.45);
-    --cal-couple-hi: rgba(48, 209, 88, 0.45);
-    --cal-couple-med: rgba(48, 209, 88, 0.25);
-    --cal-couple-lo: rgba(255, 159, 10, 0.35);
-    --cal-couple-none: rgba(255, 69, 58, 0.35);
-    --pill-short: rgba(48, 209, 88, 0.7);
-    --pill-medium: rgba(255, 159, 10, 0.75);
-    --pill-long: rgba(255, 159, 10, 0.75);
-    --pill-extra: rgba(255, 69, 58, 0.75);
+    --cal-self:    rgba(86,183,169,0.16);   /* Gage works → Teal wash */
+    --cal-partner: rgba(215,143,119,0.16);  /* Kaylene works → Clay wash */
+    --cal-both:    rgba(241,240,236,0.08);  /* Both / household → Paper wash */
+    --cal-off:     transparent;             /* No tint for off days */
+    --cal-fatigue-ok:  rgba(86,183,169,0.20);
+    --cal-fatigue-mid: rgba(215,143,119,0.18);
+    --cal-fatigue-bad: rgba(215,143,119,0.38);
+    --cal-care-ok:     rgba(86,183,169,0.22);
+    --cal-care-solo:   rgba(215,143,119,0.18);
+    --cal-care-gap:    rgba(215,143,119,0.38);
+    --cal-couple-hi:   rgba(86,183,169,0.32);
+    --cal-couple-med:  rgba(86,183,169,0.18);
+    --cal-couple-lo:   rgba(215,143,119,0.16);
+    --cal-couple-none: rgba(215,143,119,0.34);
+    --pill-short:  rgba(86,183,169,0.70);
+    --pill-medium: rgba(215,143,119,0.55);
+    --pill-long:   rgba(215,143,119,0.55);
+    --pill-extra:  rgba(215,143,119,0.80);
   }
   /* Nucleus Paper overrides for the calendar tokens. This MUST come after the
      :root above — same specificity, so source order decides, and the block
-     above would otherwise win in light and keep the old green/amber/red. */
+     above would otherwise win in light. */
   @media (prefers-color-scheme: light) {
     :root {
       --cal-self:    #D8E7E4;                 /* Gage → Teal-Tint */
@@ -886,7 +896,6 @@
     box-shadow: none;
   }
   .layout-tab:hover { background: var(--scrim); }
-  .layout-thumb { display: none; }   /* light mode draws it; dark keeps the lifted pill */
   /* The view you just switched to fades in rather than popping. */
   @keyframes layoutIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .layout-enter { animation: layoutIn 0.22s ease-out; }
@@ -896,49 +905,47 @@
     color: var(--text);
     box-shadow: 0 1px 2px rgba(20,32,30,0.08);
   }
-  @media (prefers-color-scheme: light) {
-    /* Nucleus segmented control: one hairline box, hairline dividers, the
-       selected segment filled Teal-Tint with Teal text. No lifted pill. */
-    .layout-tabs {
-      gap: 0;
-      padding: 0;
-      background: var(--bg-elev);
-      border-color: var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    .layout-tab {
-      min-height: 44px;
-      border-radius: 0;
-      font-weight: 400;
-      color: var(--text-2);
-    }
-    .layout-tab + .layout-tab { border-left: 1px solid var(--border); }
-    .layout-tabs { position: relative; touch-action: pan-y; }
-    /* The selection is one Teal-Tint thumb that slides (and can be dragged)
-       between segments; syncLayoutTabsUI() places it. */
-    .layout-thumb {
-      display: block;
-      position: absolute;
-      top: 0; bottom: 0; left: 0;
-      width: 50%;
-      background: var(--brand-tint);
-      transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.3, 1);
-      pointer-events: none;
-      z-index: 0;
-    }
-    .layout-tab { position: relative; z-index: 1; background: transparent; transition: color 0.2s; }
-    .layout-tab.active,
-    .layout-tab.active:hover {
-      background: transparent;
-      color: var(--brand);
-      font-weight: 600;
-      box-shadow: none;
-    }
-    /* iOS keeps :hover on the last tapped button; the global button:hover
-       brightness would wash the tint out. */
-    .layout-tab:hover { filter: none; background: transparent; }
+  /* Nucleus segmented control: one hairline box, hairline dividers, the
+     selected segment filled Teal-Tint with Teal text. No lifted pill. */
+  .layout-tabs {
+    gap: 0;
+    padding: 0;
+    background: var(--bg-elev);
+    border-color: var(--border);
+    border-radius: 8px;
+    overflow: hidden;
   }
+  .layout-tab {
+    min-height: 44px;
+    border-radius: 0;
+    font-weight: 400;
+    color: var(--text-2);
+  }
+  .layout-tab + .layout-tab { border-left: 1px solid var(--border); }
+  .layout-tabs { position: relative; touch-action: pan-y; }
+  /* The selection is one Teal-Tint thumb that slides (and can be dragged)
+     between segments; syncLayoutTabsUI() places it. */
+  .layout-thumb {
+    display: block;
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: 50%;
+    background: var(--brand-tint);
+    transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.3, 1);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .layout-tab { position: relative; z-index: 1; background: transparent; transition: color 0.2s; }
+  .layout-tab.active,
+  .layout-tab.active:hover {
+    background: transparent;
+    color: var(--brand);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  /* iOS keeps :hover on the last tapped button; the global button:hover
+     brightness would wash the tint out. */
+  .layout-tab:hover { filter: none; background: transparent; }
 
   /* Month navigation header (prev / month label / next) */
   .month-nav {
@@ -1327,7 +1334,7 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--color-g);
+    background: var(--person-g-fill);
     color: #fff;
     display: inline-flex;
     align-items: center;
@@ -1341,11 +1348,11 @@
     background-size: cover;
     background-position: center;
   }
-  .sb-avatar.k { background-color: var(--color-k); box-shadow: 0 0 0 1.5px var(--color-k); }
+  .sb-avatar.k { background-color: var(--person-k-fill); box-shadow: 0 0 0 1.5px var(--color-k); }
   /* Daisy — supporting caregiver. Uses her own person hue (Ink-Muted in the
      Nucleus light theme), not the "off/free" colour. */
-  .sb-avatar.d { background-color: var(--person-d); box-shadow: 0 0 0 1.5px var(--person-d); }
-  .sb-avatar.both { background-color: var(--color-both); box-shadow: 0 0 0 1.5px var(--color-both); }
+  .sb-avatar.d { background-color: var(--person-d-fill); box-shadow: 0 0 0 1.5px var(--person-d); }
+  .sb-avatar.both { background-color: var(--person-both-fill); box-shadow: 0 0 0 1.5px var(--color-both); }
   .sb-avatar[data-photo="g"] { background-image: url("/assets/gage.jpg"); color: transparent; }
   .sb-avatar[data-photo="k"] { background-image: url("/assets/kaylene.jpeg"); color: transparent; }
   /* _senderBucket() has returned "d" for Daisy all along; without this rule
@@ -1666,32 +1673,30 @@
   body.ask-claude-open .parse-fab { display: none; }
   /* Keep the FAB visible while its own speed-dial menu is open, and rotate the
      "+" into an "×". */
-  @media (prefers-color-scheme: light) {
-    /* Nucleus: "+" is the primary action, so it takes the thumb spot at the
-       bottom as a flat Teal circle; Ask sits above it as a quiet Surface
-       circle with a Teal mark. They float, so they keep a shadow. */
-    .parse-fab {
-      bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      background: var(--brand-fill);
-      box-shadow: 0 8px 22px rgba(15,110,100,0.34);
-    }
-    .ask-claude-fab {
-      right: 20px;
-      bottom: calc(env(safe-area-inset-bottom, 0px) + 160px);
-      width: 48px;
-      height: 48px;
-      padding: 13px;
-      border-radius: 50%;
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      color: var(--brand);
-      box-shadow: 0 6px 18px rgba(20,32,30,0.14);
-    }
-    body.add-menu-open .ask-claude-fab { display: none; }
+  /* Nucleus: "+" is the primary action, so it takes the thumb spot at the
+     bottom as a flat Teal circle; Ask sits above it as a quiet Surface
+     circle with a Teal mark. They float, so they keep a shadow. */
+  .parse-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--brand-fill);
+    box-shadow: 0 8px 22px rgba(15,110,100,0.34);
   }
+  .ask-claude-fab {
+    right: 20px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 160px);
+    width: 48px;
+    height: 48px;
+    padding: 13px;
+    border-radius: 50%;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    color: var(--brand);
+    box-shadow: 0 6px 18px rgba(20,32,30,0.14);
+  }
+  body.add-menu-open .ask-claude-fab { display: none; }
   body.add-menu-open .parse-fab { display: inline-flex !important; }
   body.add-menu-open .parse-fab .parse-plus { transform: rotate(45deg); }
   .parse-fab .parse-plus { transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1); }
@@ -2196,18 +2201,16 @@
      ~2:1 against white). */
   .cal-pay-chip.g { background: #157A3C; }
   .cal-pay-chip.k { background: #6B21A8; }
-  @media (prefers-color-scheme: light) {
-    /* A person owns a hue: the "$" takes the payee's colour on a quiet Track
-       chip (Teal 5.2:1, Clay 5.7:1 on Track) — no purple, no lift. */
-    .cal-pay-chip {
-      border-radius: 3px;
-      background: #EFEDE7;
-      box-shadow: none;
-      font-weight: 700;
-    }
-    .cal-pay-chip.g { background: #EFEDE7; color: var(--person-g); }
-    .cal-pay-chip.k { background: #EFEDE7; color: var(--person-k); }
+  /* A person owns a hue: the "$" takes the payee's colour on a quiet Track
+     chip (Teal 5.2:1, Clay 5.7:1 on Track) — no purple, no lift. */
+  .cal-pay-chip {
+    border-radius: 3px;
+    background: var(--bg-elev2);
+    box-shadow: none;
+    font-weight: 700;
   }
+  .cal-pay-chip.g { background: var(--bg-elev2); color: var(--person-g); }
+  .cal-pay-chip.k { background: var(--bg-elev2); color: var(--person-k); }
 
   /* Confirmed-childcare bar — green strip along the bottom edge of any
      calendar cell whose coverage request has been accepted. */
@@ -2731,9 +2734,9 @@
   .dds-tile-value.muted { color: var(--text-3); }
   .dds-tile-value .u { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 3px; }
   /* Severity tints (rest low, childcare state) */
-  .dds-tile.warn { background: color-mix(in srgb, #8A4B38 15%, var(--panel)); }
+  .dds-tile.warn { background: color-mix(in srgb, var(--clay) 15%, var(--panel)); }
   .dds-tile.warn .dds-tile-label,
-  .dds-tile.warn .dds-tile-value { color: #8A4B38; }
+  .dds-tile.warn .dds-tile-value { color: var(--clay); }
   .dds-tile.crit { background: color-mix(in srgb, var(--ot) 13%, var(--panel)); }
   .dds-tile.crit .dds-tile-label,
   .dds-tile.crit .dds-tile-value { color: var(--ot); }
@@ -2746,8 +2749,8 @@
     font-size: 14px; font-weight: 700; flex-shrink: 0;
   }
   .dds-tile.good .dds-badge { background: var(--color-off); }
-  .dds-tile.warn .dds-badge { background: #8A4B38; }
-  .dds-tile.crit .dds-badge { background: var(--ot); }
+  .dds-tile.warn .dds-badge { background: var(--clay-fill); }
+  .dds-tile.crit .dds-badge { background: var(--clay-fill); }
 
   .dds-extra { padding: 0 16px 16px; }
   /* Health-calendar appointment rows on the day card. */
@@ -2964,10 +2967,6 @@
     display: flex; justify-content: flex-end; gap: 12px;
   }
   .mc-empty { padding: 16px 4px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
-  @media (prefers-color-scheme: dark) {
-    .mc-delta.good, .mc-insight-text .good-v { color: #30D158; }
-    .mc-delta.bad,  .mc-insight-text .bad-v  { color: #FF453A; }
-  }
 
 
   /* ========== SPLASH SCREEN ==========
@@ -3460,8 +3459,8 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
-  .user-bar .user-role.admin   { background: var(--color-g);    color: white; }
-  .user-bar .user-role.partner { background: var(--color-both);  color: white; }
+  .user-bar .user-role.admin   { background: var(--brand-fill); color: white; }
+  .user-bar .user-role.partner { background: var(--person-both-fill); color: white; }
   .signout-btn {
     padding: 5px 12px;
     font-size: 12px;
@@ -3504,7 +3503,7 @@
     right: -4px;
     width: 20px;
     height: 20px;
-    background: var(--ot);
+    background: var(--clay-fill);
     color: white;
     font-size: 11px;
     font-weight: 700;
@@ -3811,49 +3810,21 @@
     right: 0;
     bottom: 0;
     z-index: 800;
-    padding: 8px 16px max(10px, env(safe-area-inset-bottom, 10px));
-    background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.85) 40%);
-    pointer-events: none;
-  }
-  @media (prefers-color-scheme: light) {
-    .bottom-tabs { background: linear-gradient(to bottom, rgba(242,242,247,0), rgba(242,242,247,0.95) 40%); }
+    /* Nucleus: a flat Surface bar with a hairline top edge on both grounds —
+       hairlines, not shadows, and no floating pill. */
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    background: var(--bg-elev);
+    border-top: 1px solid var(--border);
   }
   .bottom-tabs-inner {
     display: flex;
     justify-content: space-around;
-    padding: 6px 4px;
-    border-radius: 22px;
-    background: rgba(40,40,42,0.85);
-    border: 0.5px solid rgba(255,255,255,0.08);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
-    pointer-events: auto;
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
     transform: translateZ(0);
     will-change: transform;
   }
-  @media (prefers-color-scheme: light) {
-    /* Nucleus: a flat Surface bar with a hairline top edge — hairlines, not
-       shadows, and no floating pill. */
-    .bottom-tabs {
-      padding: 0 0 env(safe-area-inset-bottom, 0px);
-      background: var(--bg-elev);
-      border-top: 1px solid var(--border);
-      pointer-events: auto;
-    }
-    .bottom-tabs-inner {
-      padding: 0;
-      border-radius: 0;
-      background: transparent;
-      border: 0;
-      box-shadow: none;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-    .bottom-tab { min-height: 58px; justify-content: center; }
-    .bottom-tab.active,
-    .bottom-tab.active .bt-label { color: var(--brand); }
-  }
+  .bottom-tab { min-height: 58px; justify-content: center; }
+  .bottom-tab.active,
+  .bottom-tab.active .bt-label { color: var(--brand); }
   .bottom-tab {
     flex: 1;
     padding: 8px 6px;
@@ -3887,7 +3858,7 @@
     height: 16px;
     padding: 0 4px;
     border-radius: 8px;
-    background: var(--ot);
+    background: var(--clay-fill);
     color: #fff;
     font-size: 10px;
     font-weight: 700;
@@ -3956,7 +3927,7 @@
     gap: 8px;
     width: 100%;
     padding: 14px 18px;
-    background: var(--color-g);
+    background: var(--brand-fill);
     color: #FFFFFF;
     border: 0;
     border-radius: 14px;
@@ -4053,7 +4024,7 @@
   .pf-primary {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     width: calc(100% - 32px); margin: 0 16px 26px; height: 50px;
-    border: 0; border-radius: 25px; background: var(--color-g); color: #fff;
+    border: 0; border-radius: 25px; background: var(--brand-fill); color: #fff;
     font-size: 17px; font-weight: 600; letter-spacing: -0.02em;
     font-family: var(--font); cursor: pointer;
     box-shadow: 0 6px 18px rgba(15,110,100,0.35);
@@ -4200,10 +4171,10 @@
   }
   .code-modal-copy {
     border: 0;
-    background: var(--color-g);
+    background: var(--brand-fill);
     color: #FFFFFF;
   }
-  .code-modal-copy.copied { background: var(--ok); }
+  .code-modal-copy.copied { background: var(--brand-fill); }
   .code-modal-close {
     background: transparent;
     color: var(--text);
@@ -4509,12 +4480,6 @@
   /* Consequence line — say what a decline MEANS. Daisy is the only caregiver,
      so a decline is not a status, it is a hole in coverage. */
   .mc-consequence { font-size: 12px; font-weight: 700; color: var(--clay); margin-top: 4px; letter-spacing: -0.01em; }
-  @media (prefers-color-scheme: dark) {
-    .mc-card2.confirmed { --ct: #30D158; }
-    .mc-card2.pending   { --ct: #FFB340; }
-    .mc-card2.declined  { --ct: #FF6961; }
-    .mc-card2.issue     { --ct: #FF6961; }
-  }
 
   /* ==================== Caregiver-only screen (role: supporting) ==================== */
   .cg-screen {
@@ -4608,8 +4573,8 @@
     letter-spacing: 0.06em;
     padding: 3px 8px;
     border-radius: 999px;
-    background: rgba(138,75,56,0.18);
-    color: #8A4B38;
+    background: color-mix(in srgb, var(--clay) 18%, transparent);
+    color: var(--clay);
   }
   .cg-status.confirmed { background: rgba(15,110,100,0.18); color: var(--ok); }
   .cg-status.declined  { background: rgba(138,75,56,0.18);  color: var(--ot); }
@@ -4650,7 +4615,7 @@
     font-family: inherit;
     letter-spacing: -0.01em;
   }
-  .cg-btn-accept  { background: var(--ok); color: #fff; }
+  .cg-btn-accept  { background: var(--brand-fill); color: #fff; }
   .cg-btn-decline { background: rgba(138,75,56,0.14); color: var(--ot); }
   .cg-btn-issue   {
     background: transparent;
@@ -4673,8 +4638,8 @@
     gap: 6px;
     padding: 10px;
     border-radius: 10px;
-    background: rgba(20,32,30,0.10);
-    border: 1px dashed rgba(20,32,30,0.55);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--text) 55%, transparent);
   }
   .cg-change-title {
     font-size: 10.5px;
@@ -5003,7 +4968,7 @@
     min-width: 16px; height: 16px;
     padding: 0 4px;
     border-radius: 8px;
-    background: var(--ot);
+    background: var(--clay-fill);
     color: #fff;
     font-size: 10px; font-weight: 700;
     display: inline-flex; align-items: center; justify-content: center;
@@ -5108,7 +5073,7 @@
   }
   .cgr-submit {
     height: 50px; border-radius: 25px; border: 0;
-    background: var(--color-g); color: #fff;
+    background: var(--brand-fill); color: #fff;
     font-size: 17px; font-weight: 600; letter-spacing: -0.02em;
     font-family: var(--font); cursor: pointer;
     box-shadow: 0 6px 18px rgba(15,110,100,0.35);
@@ -5212,7 +5177,7 @@
     cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   .wbp-dur.active {
-    background: var(--color-g); border-color: var(--color-g);
+    background: var(--brand-fill); border-color: var(--brand-fill);
     color: #fff; font-weight: 600;
   }
   .wbp-err { font-size: 13px; color: var(--ot); padding: 0 4px 8px; }
@@ -5240,7 +5205,7 @@
   }
   .wbp-submit {
     height: 50px; border-radius: 25px; border: 0;
-    background: var(--color-g); color: #fff;
+    background: var(--brand-fill); color: #fff;
     font-size: 17px; font-weight: 600; letter-spacing: -0.02em;
     font-family: var(--font); cursor: pointer;
     box-shadow: 0 6px 18px rgba(15,110,100,0.35);
@@ -5253,28 +5218,26 @@
     cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   /* ===== Nucleus Paper: status families (light only) =====
-     Kept out of the base rules (which stay the iOS scheme for dark) and placed
-     last so it wins in light. Strict palette: accepted/confirmed = Teal, and
-     everything needing attention (pending / declined / issue) = Clay. The words
-     and shapes already distinguish them, so colour need not. */
-  @media (prefers-color-scheme: light) {
-    .mc-card.confirmed { border-left-color: #0F6E64; }
-    .mc-card.pending, .mc-card.declined, .mc-card.issue { border-left-color: #8A4B38; }
+     Placed last so it wins over the older per-status colours above, on both
+     grounds. Strict palette: accepted/confirmed = Teal, and everything needing
+     attention (pending / declined / issue) = Clay. The words and shapes
+     already distinguish them, so colour need not. */
+  .mc-card.confirmed { border-left-color: var(--ok); }
+  .mc-card.pending, .mc-card.declined, .mc-card.issue { border-left-color: var(--clay); }
 
-    .mc-pill.confirmed, .cg-status.confirmed, .cg-sched-status.confirmed {
-      background: rgba(15,110,100,0.14); color: #0F6E64;
-    }
-    .mc-pill.pending,   .cg-sched-status.pending {
-      background: rgba(138,75,56,0.12); color: #8A4B38;
-    }
-    .mc-pill.declined,  .cg-status.declined,  .cg-sched-status.declined,
-    .mc-pill.issue,     .cg-status.issue,     .cg-sched-status.issue {
-      background: rgba(138,75,56,0.16); color: #8A4B38;
-    }
-
-    .mc-card2.confirmed { --c: #0F6E64; --ct: #0F6E64; }
-    .mc-card2.pending, .mc-card2.declined, .mc-card2.issue { --c: #8A4B38; --ct: #8A4B38; }
+  .mc-pill.confirmed, .cg-status.confirmed, .cg-sched-status.confirmed {
+    background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok);
   }
+  .mc-pill.pending,   .cg-sched-status.pending {
+    background: color-mix(in srgb, var(--clay) 12%, transparent); color: var(--clay);
+  }
+  .mc-pill.declined,  .cg-status.declined,  .cg-sched-status.declined,
+  .mc-pill.issue,     .cg-status.issue,     .cg-sched-status.issue {
+    background: color-mix(in srgb, var(--clay) 16%, transparent); color: var(--clay);
+  }
+
+  .mc-card2.confirmed { --c: var(--ok); --ct: var(--ok); }
+  .mc-card2.pending, .mc-card2.declined, .mc-card2.issue { --c: var(--clay); --ct: var(--clay); }
 </style>
 </head>
 <body>
@@ -5689,22 +5652,22 @@
       <div class="ask-suggestions" id="askSuggestions">
         <div class="ask-sug-label">Suggested for this week</div>
         <button type="button" class="ask-sug-card" data-ask-prompt="What does my next 2 weeks look like?">
-          <span class="ask-sug-glyph" style="background:rgba(15,110,100,0.14);color:#0F6E64;">14</span>
+          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--brand) 14%, transparent);color:var(--brand);">14</span>
           <span class="ask-sug-body"><span class="ask-sug-t">What does my next 2 weeks look like?</span><span class="ask-sug-sub">Shifts, daycare &amp; couple time at a glance</span></span>
           <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button type="button" class="ask-sug-card" data-ask-prompt="I picked up an OT shift this Friday night">
-          <span class="ask-sug-glyph" style="background:rgba(15,110,100,0.16);color:#0F6E64;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--brand) 16%, transparent);color:var(--brand);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
           <span class="ask-sug-body"><span class="ask-sug-t">I picked up an OT shift this Friday night</span><span class="ask-sug-sub">Adds a shift · checks for conflicts</span></span>
           <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button type="button" class="ask-sug-card" data-ask-prompt="Move my Monday shift next week to Wednesday">
-          <span class="ask-sug-glyph" style="background:rgba(90,102,99,0.16);color:#5A6663;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span>
+          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--text-2) 16%, transparent);color:var(--text-2);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span>
           <span class="ask-sug-body"><span class="ask-sug-t">Move my Monday shift next week to Wednesday</span><span class="ask-sug-sub">Swaps a shift to another day</span></span>
           <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button type="button" class="ask-sug-card" data-ask-prompt="Kaylene is off the rest of this week">
-          <span class="ask-sug-glyph" style="background:rgba(138,75,56,0.15);color:#8A4B38;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></span>
+          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--clay) 15%, transparent);color:var(--clay);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></span>
           <span class="ask-sug-body"><span class="ask-sug-t">Kaylene is off the rest of this week</span><span class="ask-sug-sub">Clears shifts · flags childcare gaps</span></span>
           <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -5739,7 +5702,7 @@
       <div class="pf-group-label">Family</div>
       <div class="pf-card">
         <button class="pf-row" id="profileInsightsBtn" type="button">
-          <span class="pf-row-icon" style="background:var(--color-g)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="8" width="3.4" height="6" rx="1" fill="#fff"/><rect x="6.3" y="4" width="3.4" height="10" rx="1" fill="#fff"/><rect x="12.6" y="0" width="3.4" height="14" rx="1" fill="#fff"/></svg></span>
+          <span class="pf-row-icon" style="background:var(--brand-fill)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="8" width="3.4" height="6" rx="1" fill="#fff"/><rect x="6.3" y="4" width="3.4" height="10" rx="1" fill="#fff"/><rect x="12.6" y="0" width="3.4" height="14" rx="1" fill="#fff"/></svg></span>
           <span class="pf-row-label">Schedule Insights</span>
           <svg class="pf-chev" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>

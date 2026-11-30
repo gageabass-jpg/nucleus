@@ -149,12 +149,12 @@ Typecheck (`npx tsc --noEmit -p .`) first; say in the reply that the app was reb
 - **Day detail sheet** — iOS/web day card is a redesigned bottom sheet; opens on `touchend` (iOS `:hover` causes double-tap). Don't revert to click-only.
 - **Calendar people** — Daisy is a first-class person alongside Gage/Kaylene with her own cells and school-schedule coverage timeline.
 - **Billing** — if wall shows "Network error" + all functions 503, project fell off Blaze to Spark; fix is re-upgrade to Blaze (user-only). Hosting stays up.
-
-## Where the current session picked up
 - **iOS shell uses the scene life cycle** — anything built with the iOS 27 SDK (Xcode 27) crashes at launch without it. `ios/App/App/SceneDelegate.swift` makes the window with `MainViewController` (in `WidgetBridge.swift`; it registers the WidgetBridge plugin and paints the launch ground behind the web view), `Info.plist` has the scene manifest and no main-storyboard key, and `Main.storyboard` is no longer loaded. Needs Capacitor ≥ 8.5 (`SceneDelegateProxy`; the repo is on 8.6). URL opens and foreground/background changes arrive in SceneDelegate, not AppDelegate.
 - **iOS launch screen and the web splash are a pair** — `LaunchScreen.storyboard` is the ground (`LaunchGround` colour set: Paper, Ink in dark) with the mark (`LaunchMark`) at 168pt, 53pt above centre, which is exactly where `.splash-mark` sits in `public/index.html`; the splash's grounds match too. `SplashScreen.launchShowDuration: 600` holds the launch screen over the web view while the page loads, so the mark never blinks. Change one side, change the other. `ios.backgroundColor` is left unset on purpose (it can't hold a light/dark pair).
 - **iOS build number comes from App Store Connect**, not the repo — ask before setting `CURRENT_PROJECT_VERSION` (the repo said 5 when the next upload had to be 8). App and widget targets must carry the same number.
 - **Simulator test builds must be signed** — with `CODE_SIGNING_ALLOWED=NO` the simulator refuses the launch storyboard's resources and shows a black launch screen that looks like a bug.
+
+## Where the current session picked up
 
 The user's uncommitted changes are:
 ```

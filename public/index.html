@@ -5238,6 +5238,506 @@
 
   .mc-card2.confirmed { --c: var(--ok); --ct: var(--ok); }
   .mc-card2.pending, .mc-card2.declined, .mc-card2.issue { --c: var(--clay); --ct: var(--clay); }
+
+  /* ==================================================================
+     LIQUID GLASS (phone) — Nucleus iOS.
+     Glass is for what floats: the top bar, the tab bar, the add button,
+     the month card and menus. Content sits on paper: cards and rows keep
+     the ground colour and 1px hairlines.
+     Glass never carries state: dots, rings, dashes and words still do, so
+     every glass control reads the same in greyscale.
+     Legibility before shine: the fill stays dense enough that labels hold
+     4.5:1 over Teal or Clay content, and Reduce Transparency swaps it for
+     a solid surface.
+     ================================================================== */
+  :root {
+    --glass-bg: rgba(29,42,39,0.62);
+    --glass-bg-dense: rgba(21,32,30,0.80);
+    --glass-border: rgba(255,255,255,0.10);
+    --glass-shadow: 0 12px 32px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(255,255,255,0.03);
+    --glass-solid: #15201E;
+    /* Who works, as a cell tint in the month (Gage, Kaylene, both). */
+    --lg-tint-g: rgba(126,200,140,0.24);
+    --lg-tint-k: rgba(170,144,232,0.28);
+    --lg-tint-both: rgba(240,134,122,0.28);
+    --lg-blob-g: rgba(126,200,140,0.20);
+    --lg-blob-k: rgba(170,144,232,0.22);
+    --lg-tab-on: rgba(86,183,169,0.20);
+    --lg-warn-bg: rgba(246,231,176,0.16);
+    --lg-warn: #E8CF7A;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --glass-bg: rgba(255,255,255,0.58);
+      --glass-bg-dense: rgba(255,255,255,0.78);
+      --glass-border: rgba(255,255,255,0.78);
+      --glass-shadow: 0 12px 32px rgba(20,32,30,0.16), inset 0 1px 0 rgba(255,255,255,0.92), inset 0 -1px 0 rgba(255,255,255,0.4);
+      --glass-solid: #FFFFFF;
+      --lg-tint-g: #D7EEDB;
+      --lg-tint-k: #E6DCF7;
+      --lg-tint-both: #F7D6D3;
+      --lg-blob-g: #D7EEDB;
+      --lg-blob-k: #E6DCF7;
+      --lg-tab-on: rgba(216,231,228,0.92);
+      --lg-warn-bg: #F6E7B0;
+      --lg-warn: #6B4E00;
+    }
+  }
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+
+  /* Shared type and pieces */
+  .lg-eyebrow {
+    font-size: 10px; line-height: 14px; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2);
+  }
+  .lg-eyebrow.alert { color: var(--clay); }
+  .lg-h1 {
+    margin: 0; font-family: var(--font-display);
+    font-size: 34px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; color: var(--text);
+  }
+  .lg-titleblock { display: flex; flex-direction: column; gap: 4px; }
+  .lg-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+  }
+  /* A face with the person's ring: a gap of the ground, then their hue. */
+  .sb-avatar.lg-av {
+    width: 28px; height: 28px; font-size: 11px; flex: none;
+    box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-g);
+  }
+  .sb-avatar.lg-av.k { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-k); }
+  .sb-avatar.lg-av.d { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-d); }
+  .sb-avatar.lg-av.lg-av-md { width: 32px; height: 32px; font-size: 12px; }
+  .sb-avatar.lg-av.lg-av-lg { width: 40px; height: 40px; font-size: 15px; }
+  .lg-fam {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--person-both-fill); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  @media (prefers-color-scheme: light) { .lg-fam { background: #14201E; } }
+  .lg-chip {
+    flex: none; display: inline-flex; align-items: center;
+    height: 22px; padding: 0 9px; border-radius: 11px;
+    font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap;
+    background: var(--bg-elev2); color: var(--text);
+  }
+  .lg-chip.care { background: var(--brand-tint); color: var(--brand); }
+  .lg-chip.rest { background: var(--clay-tint); color: var(--clay); }
+  .lg-chip.off { color: var(--text-2); }
+  .lg-chip.pending { background: var(--lg-warn-bg); color: var(--lg-warn); }
+  .lg-leaf { flex: none; width: 12px; height: 12px; }
+
+  /* A day as a timeline: face, name, what, when; a hairline joins the faces. */
+  .lg-tl { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .lg-tl.quiet { padding: 4px 0 2px; gap: 14px; }
+  .lg-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 28px; }
+  .lg-row-btn {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+    min-height: 28px; margin: 0; padding: 0; border: 0; background: transparent;
+    color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .lg-row:not(:last-child)::before {
+    content: ""; position: absolute; left: 13.5px; top: 32px; bottom: -8px; width: 1px;
+    background: var(--brand);
+  }
+  .lg-tl.quiet .lg-row:not(:last-child)::before { bottom: -14px; background: var(--text-3); opacity: 0.6; }
+  .lg-row-name {
+    flex: 0 1 auto; min-width: 0; font-size: 14px; line-height: 21px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lg-row-fill { flex: 1; }
+  .lg-row-time { flex: none; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+  .lg-row.lg-now { min-height: 20px; }
+  .lg-now-dot { flex: none; width: 28px; display: flex; justify-content: center; }
+  .lg-now-dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+  .lg-row.lg-now .lg-eyebrow { color: var(--brand); }
+  .lg-row.lg-quiet { color: var(--text-2); font-size: 14px; }
+
+  /* The goo filter and other defs: zero-size, never in the layout. */
+  .lg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  /* These pieces are phone-only. */
+  .lg-top, .pane-today, .lg-cal-blob, .qm-nav { display: none; }
+
+  @media (max-width: 768px) {
+    /* ── Shell: content runs under the floating bars ── */
+    #appScreen .container { padding: 72px 8px calc(118px + env(safe-area-inset-bottom, 0px)); }
+    .pane-today, .pane-schedule, .pane-childcare { gap: 16px; }
+    #appScreen .header-row { display: none; }
+
+    .lg-top {
+      position: fixed; z-index: 790;
+      top: max(env(safe-area-inset-top, 0px), 12px); left: 16px; right: 16px;
+      height: 56px; box-sizing: border-box; border-radius: 28px;
+      padding: 0 6px 0 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .lg-brand { display: flex; align-items: center; gap: 8px; color: var(--brand); min-width: 0; }
+    .lg-mark { flex: none; }
+    .lg-wordmark {
+      font-family: "Sora", var(--font-display); font-size: 17px; font-weight: 600;
+      letter-spacing: -0.02em; color: var(--text); white-space: nowrap;
+    }
+    .lg-account {
+      height: 44px; border: 0; border-radius: 22px; background: transparent;
+      padding: 0 5px 0 8px; margin: 0; cursor: pointer; min-width: 0;
+      display: flex; align-items: center; gap: 12px; text-align: right;
+      font: inherit; color: inherit; -webkit-tap-highlight-color: transparent;
+    }
+    .lg-account-text { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+    .lg-account-name {
+      font-size: 14px; line-height: 18px; font-weight: 600; color: var(--text);
+      max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .lg-role {
+      display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px;
+      background: var(--brand-tint); color: var(--brand);
+      font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap;
+    }
+    .sb-avatar.lg-account-av {
+      width: 34px; height: 34px; font-size: 13px; flex: none;
+      box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 4.5px var(--person-g), 0 3px 8px 3px rgba(20,32,30,0.28);
+    }
+    .sb-avatar.lg-account-av.k { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 4.5px var(--person-k), 0 3px 8px 3px rgba(20,32,30,0.28); }
+
+    /* ── Tab bar: a glass pill of three, and the glass "+" beside it ── */
+    .bottom-tabs.glass {
+      display: block;
+      left: 16px; right: 90px;
+      bottom: max(calc(env(safe-area-inset-bottom, 0px) - 6px), 16px);
+      height: 62px; box-sizing: border-box; padding: 4px;
+      border-radius: 31px;
+      background: var(--glass-bg-dense);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 14px 36px rgba(20,32,30,0.20), inset 0 1px 0 rgba(255,255,255,0.14);
+      -webkit-backdrop-filter: blur(16px) saturate(1.8);
+      backdrop-filter: blur(16px) saturate(1.8);
+    }
+    .bottom-tabs.glass .bottom-tabs-inner { gap: 2px; height: 100%; }
+    .bottom-tabs.glass .bottom-tab {
+      flex: 1 1 0; min-height: 0; height: 52px; padding: 0; gap: 2px;
+      border-radius: 26px; color: var(--text);
+    }
+    .bottom-tabs.glass .bottom-tab .bt-label { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0; color: inherit; }
+    .bottom-tabs.glass .bottom-tab.active { background: var(--lg-tab-on); color: var(--brand); }
+    .bottom-tabs.glass .bottom-tab.active .bt-label { color: var(--brand); }
+    .bottom-tabs.glass .bt-badge { top: 4px; transform: translateX(6px); }
+
+    .parse-fab.glass {
+      display: inline-flex;
+      right: 16px;
+      bottom: max(calc(env(safe-area-inset-bottom, 0px) - 6px), 16px);
+      width: 62px; height: 62px; border-radius: 31px; padding: 0;
+      z-index: 801;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 14px 36px rgba(20,32,30,0.20), inset 0 1px 0 rgba(255,255,255,0.14);
+      -webkit-backdrop-filter: blur(16px) saturate(1.8);
+      backdrop-filter: blur(16px) saturate(1.8);
+      color: var(--brand);
+    }
+    body[data-mobile-tab="profile"] .parse-fab.glass { display: none; }
+    /* The bars belong to the app screen only (not sign-in or the caregiver's). */
+    body:not([data-screen="app"]) .bottom-tabs.glass,
+    body:not([data-screen="app"]) .parse-fab.glass { display: none; }
+    body.parse-open .parse-fab.glass,
+    body.ask-claude-open .parse-fab.glass { display: none; }
+    .ask-claude-fab { display: none !important; }
+    .add-menu { right: 23px; bottom: calc(max(calc(env(safe-area-inset-bottom, 0px) - 6px), 16px) + 78px); z-index: 802; }
+    .add-menu-backdrop { z-index: 800; }
+    .add-menu-item .ami-icon { border-radius: 24px; color: var(--brand); }
+    @media (prefers-reduced-transparency: reduce) {
+      .bottom-tabs.glass, .parse-fab.glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    }
+
+    /* ── Panes: which one shows ── */
+    .pane-today { display: none; flex-direction: column; }
+    body[data-mobile-tab="today"] .pane-today { display: flex; }
+    body[data-mobile-tab="today"] .pane-schedule,
+    body[data-mobile-tab="today"] .pane-childcare,
+    body[data-mobile-tab="today"] .pane-profile { display: none; }
+    .pane-schedule { display: flex; flex-direction: column; }
+    body[data-mobile-tab] .container { padding-bottom: 48px; }
+
+    /* ── Today ── */
+    .td-who { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .td-who-top { display: flex; flex-direction: column; gap: 10px; }
+    .td-faces { display: flex; align-items: center; padding-left: 3px; }
+    .td-faces .sb-avatar + .sb-avatar { margin-left: -12px; }
+    .td-head {
+      margin: 0; font-family: var(--font-display);
+      font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--text);
+    }
+    .td-who .mdc-chips { justify-content: flex-start; }
+    .td-care {
+      display: flex; align-items: center; gap: 10px;
+      border-top: 1px solid var(--border); padding: 12px 0 0 3px;
+      font-size: 14px; line-height: 21px; font-weight: 600; color: var(--text);
+    }
+    .td-care.alert { color: var(--clay); }
+    .td-commutes { display: flex; flex-direction: column; gap: 16px; }
+    .td-commutes:empty { display: none; }
+    .td-day { display: flex; flex-direction: column; gap: 8px; }
+    .td-day > .lg-eyebrow { padding-left: 2px; }
+
+    .cm-card { overflow: hidden; display: flex; flex-direction: column; }
+    .cm-top { display: flex; align-items: center; gap: 10px; padding: 12px; }
+    .cm-edge { width: 3px; flex: none; border-radius: 2px; background: var(--person-g); align-self: stretch; }
+    .cm-card.k .cm-edge { background: var(--person-k); }
+    .cm-where { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .cm-to-line { font-size: 14px; line-height: 21px; color: var(--text-2); }
+    .cm-to-line b { font-weight: 600; color: var(--text); }
+    .cm-exit { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--text); }
+    .cm-mins { flex: none; display: flex; align-items: baseline; gap: 4px; }
+    .cm-mins b { font-family: var(--font-display); font-size: 25px; line-height: 25px; font-weight: 600; color: var(--text); }
+    .cm-mins span { font-size: 12px; line-height: 18px; color: var(--text-2); }
+    .cm-grid { display: flex; border-top: 1px solid var(--border); }
+    .cm-cell { flex: 1 1 0; min-width: 0; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+    .cm-cell + .cm-cell { border-left: 1px solid var(--border); }
+    .cm-val { display: flex; align-items: baseline; gap: 6px; }
+    .cm-val b { font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 600; color: var(--text); }
+    .cm-val span { font-size: 12px; line-height: 18px; color: var(--text-2); }
+    .cm-map { display: block; width: 100%; height: auto; background: var(--bg-elev2); border-top: 1px solid var(--border); }
+    .cm-alt { fill: none; stroke: var(--border); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .cm-route { fill: none; stroke: var(--brand-fill); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .cm-from { fill: var(--bg-elev); stroke: var(--text); stroke-width: 2.5; }
+    .cm-to { fill: var(--brand-fill); stroke: var(--bg-elev); stroke-width: 2; }
+    .cm-pill { fill: var(--brand-fill); }
+    .cm-pill-t { fill: #fff; font: 600 12px var(--font); }
+
+    /* ── Month: a glass card over two soft colour fields ── */
+    .pane-schedule .cal-header-panel,
+    .pane-schedule .today-ribbon,
+    .pane-schedule .layout-tabs,
+    .pane-schedule .agenda-view { display: none !important; }
+    .lg-cal-stage { position: relative; }
+    .lg-cal-blob { display: block; position: absolute; z-index: 0; border-radius: 50%; pointer-events: none; }
+    .lg-cal-stage > .cal-wrap { position: relative; z-index: 1; }
+    .lg-cal-blob.g { left: 8px; top: 20px; width: 190px; height: 190px; background: var(--lg-blob-g); }
+    .lg-cal-blob.k { right: 4px; top: 126px; width: 180px; height: 180px; background: var(--lg-blob-k); }
+    .lg-cal-stage > .cal-wrap {
+      margin: 0; padding: 8px 10px; border-radius: 26px;
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(18px) saturate(1.7);
+      backdrop-filter: blur(18px) saturate(1.7);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .lg-cal-stage > .cal-wrap { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    }
+    .qm-nav { display: flex; align-items: center; justify-content: space-between; }
+    .qm-nav-btn {
+      width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--text);
+      display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .qm-nav-title {
+      margin: 0; font-family: var(--font-display);
+      font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--text);
+    }
+    .cal-grid.quiet .qm-hdrs { gap: 0; background: none; border: 0; border-radius: 0; }
+    .cal-grid.quiet .qm-hdrs .cal-hdr {
+      height: 22px; padding: 0; background: none; border: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2);
+    }
+    .cal-grid.quiet .qm-page { position: relative; gap: 0; background: none; border: 0; border-radius: 0; overflow: visible; }
+    .cal-grid.quiet .qm-cell {
+      position: relative; z-index: 1;
+      min-height: 0; height: 44px; margin: 1px; padding: 0;
+      border-radius: 12px; background: transparent;
+      justify-content: center; gap: 2px;
+    }
+    .cal-grid.quiet .qm-cell .qm-dots { display: none; }
+    .cal-grid.quiet .qm-cell .qm-num {
+      min-width: 0; height: auto; padding: 0 3px; border-radius: 8px; background: none;
+      font-family: var(--font-display); font-size: 14px; line-height: 18px; font-weight: 600; color: inherit;
+    }
+    .cal-grid.quiet .qm-cell.qm-g { background: var(--lg-tint-g); }
+    .cal-grid.quiet .qm-cell.qm-k { background: var(--lg-tint-k); }
+    .cal-grid.quiet .qm-cell.qm-both { background: var(--lg-tint-both); }
+    .cal-grid.quiet .qm-cell.qm-both-off { background: transparent; }
+    .cal-grid.quiet .qm-cell.outside { background: transparent; color: var(--text-3); }
+    .cal-grid.quiet .qm-cell.outside .qm-num { color: var(--text-3); font-weight: 600; }
+    /* Today wears a ring; the selected day is the Teal blob under the cell. */
+    .cal-grid.quiet .qm-cell.today { border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--text); }
+    .cal-grid.quiet .qm-cell.today .qm-num,
+    .cal-grid.quiet .qm-cell.outside.today .qm-num { background: none; color: inherit; }
+    .cal-grid.quiet .qm-cell.selected,
+    .cal-grid.quiet .qm-cell.selected.qm-both-off { background: transparent; color: #fff; box-shadow: none; }
+    .cal-grid.quiet .qm-cell.selected .qm-num { color: #fff; }
+    /* A schedule block is a dash under the date: solid when someone has it,
+       open (outlined) when nobody does yet. */
+    .cal-grid.quiet .qm-cell.has-block { background-color: transparent; }
+    .cal-grid.quiet .qm-cell.has-block.qm-g { background: var(--lg-tint-g); }
+    .cal-grid.quiet .qm-cell.has-block.qm-k { background: var(--lg-tint-k); }
+    .cal-grid.quiet .qm-cell.has-block.qm-both { background: var(--lg-tint-both); }
+    .cal-grid.quiet .qm-cell.has-block.selected { background: transparent; }
+    .cal-grid.quiet .qm-cell.has-block::before {
+      left: 50%; top: auto; bottom: 5px; width: 14px; height: 3px; margin-left: -7px;
+      border-radius: 2px; background: var(--clay); z-index: 1;
+    }
+    .cal-grid.quiet .qm-cell.has-block.block-open::before {
+      background: none; box-sizing: border-box; border: 1px solid var(--clay);
+    }
+    .cal-grid.quiet .qm-cell.selected.has-block::before { background: #fff; border-color: #fff; }
+    .cal-grid.quiet .qm-cell.selected.has-block.block-open::before { background: none; }
+    .cal-grid.quiet .qm-cell.selected.qm-gap .qm-num { outline-color: #fff; }
+    .cal-grid.quiet .qm-cell.selected .oncall-mark { color: #fff; }
+
+    .qm-goo { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; filter: url(#lg-goo); }
+    .qm-goo.on { opacity: 1; }
+    .qm-goo i { position: absolute; display: block; box-sizing: border-box; border: 1px solid transparent; background: var(--brand-fill); background-clip: padding-box; border-radius: 12px; }
+    .qm-goo .b1 { transition: left .28s cubic-bezier(.3,1.5,.5,1), top .28s cubic-bezier(.3,1.5,.5,1); }
+    .qm-goo .b2 { transform: scale(0.9); border-radius: 10px; transition: left .6s cubic-bezier(.25,1.35,.4,1), top .6s cubic-bezier(.25,1.35,.4,1); }
+    .qm-goo.still i { transition: none; }
+    @media (prefers-reduced-motion: reduce) { .qm-goo i { transition: none; } }
+
+    .cal-grid.quiet + .cal-legend {
+      justify-content: flex-start; gap: 4px 12px;
+      border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+      margin-top: 8px; padding: 6px 4px 0;
+      font-size: 12px; line-height: 18px; color: var(--text-2);
+    }
+    .cal-legend span { gap: 5px; }
+    .cal-legend i.lg-sw { width: 12px; height: 12px; border: 0; border-radius: 4px; }
+    .cal-legend i.lg-sw.g { background: var(--lg-tint-g); }
+    .cal-legend i.lg-sw.k { background: var(--lg-tint-k); }
+    .cal-legend i.lg-sw.both { background: var(--lg-tint-both); }
+    .cal-legend i.lg-block { width: 14px; height: 3px; border: 0; border-radius: 2px; background: var(--clay); }
+
+    /* Life events: a card with a row of pills that scrolls sideways. */
+    .lg-life { padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+    .lg-life[hidden] { display: none; }
+    .lg-life-head { display: flex; align-items: center; gap: 6px; padding: 0 14px; color: var(--brand); }
+    .lg-life-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px 14px; -webkit-overflow-scrolling: touch; }
+    .lg-life-row::-webkit-scrollbar { display: none; }
+    .lg-life-pill {
+      flex: none; height: 44px; padding: 0 14px 0 8px; border-radius: 22px;
+      display: flex; align-items: center; gap: 8px; cursor: pointer; text-align: left;
+      font: inherit; color: var(--text);
+      background: var(--bg-elev2); border: 1px solid var(--border);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .lg-life-pill.g { background: var(--brand-tint); border-color: color-mix(in srgb, var(--person-g) 40%, transparent); }
+    .lg-life-pill.k { background: var(--clay-tint); border-color: color-mix(in srgb, var(--person-k) 40%, transparent); }
+    .lg-life-pill .sb-avatar.lg-av { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-g); }
+    .lg-life-pill .sb-avatar.lg-av.k { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-k); }
+    .lg-life-pill .sb-avatar.lg-av.d { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-d); }
+    .lg-life-text { display: flex; flex-direction: column; }
+    .lg-life-title { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--text); white-space: nowrap; }
+    .lg-life-when { font-size: 11px; line-height: 14px; color: var(--text-2); white-space: nowrap; }
+    .lg-life-none { margin: 0; padding: 0 14px; min-height: 44px; display: flex; align-items: center; font-size: 14px; line-height: 21px; color: var(--text-2); }
+
+    /* The selected day, on paper. */
+    body[data-mobile-tab="schedule"] .month-daycard,
+    .month-daycard {
+      margin: 0; padding: 12px 14px 12px; gap: 10px;
+      border: 1px solid var(--border); border-radius: 20px;
+    }
+    .mdc-head { padding-top: 0; }
+    .mdc-headtext { display: flex; flex-direction: column; min-width: 0; }
+    .mdc-date {
+      margin: 0; padding: 0; font-family: var(--font-display);
+      font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--text);
+    }
+    .mdc-summary { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+    .month-daycard .mdc-leave { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+    .mdc-more { margin: -6px 0 -10px -8px; }
+
+    /* Profile opens from the top bar; it keeps its own layout under it. */
+    .pf-view-main, .pf-view-account { padding-top: 8px; }
+  }
+  /* ── Requests (every width) ── */
+  .pane-childcare { flex-direction: column; gap: 20px; }
+  .mc-header { padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .mc-eyebrow {
+    font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--text-2); margin: 0; padding: 0 2px;
+  }
+  .mc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .mc-title {
+    margin: 0; font-family: var(--font-display);
+    font-size: 34px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em; color: var(--text);
+  }
+  .mc-filters { margin: 0; padding: 0; display: block; flex: none; }
+  .mc-dd { position: relative; }
+  .mc-dd-btn {
+    height: 44px; padding: 0 10px 0 14px; border-radius: 22px;
+    border: 1px solid var(--border); background: var(--bg-elev); color: var(--text);
+    display: inline-flex; align-items: center; gap: 6px;
+    font: 600 14px var(--font); cursor: pointer; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mc-dd-chev { transition: transform .2s ease-in-out; }
+  .mc-dd-btn[aria-expanded="true"] .mc-dd-chev { transform: rotate(180deg); }
+  .mc-dd-menu.glass {
+    display: none; position: absolute; top: calc(100% + 8px); right: 0; left: auto;
+    width: 200px; min-width: 0; padding: 0; margin: 0; box-sizing: border-box;
+    border-radius: 18px; overflow: hidden; z-index: 60;
+    background: color-mix(in srgb, var(--glass-solid) 88%, transparent);
+    transform-origin: top right;
+  }
+  .mc-dd-menu.glass.open { display: flex; flex-direction: column; animation: lg-dd-in .2s ease-out both; }
+  .mc-dd-menu.glass .mc-dd-item {
+    width: 100%; height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--border);
+    border-radius: 0; background: transparent; color: var(--text);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font: 400 14px var(--font); text-align: left; cursor: pointer;
+    animation: lg-dd-item .2s ease-out both;
+  }
+  .mc-dd-menu.glass .mc-dd-item:last-child { border-bottom: 0; }
+  .mc-dd-menu.glass .mc-dd-item.on { font-weight: 600; color: var(--brand); }
+  @media (prefers-reduced-motion: reduce) {
+    .mc-dd-chev { transition: none; }
+    .mc-dd-menu.glass.open, .mc-dd-menu.glass .mc-dd-item { animation: none; }
+  }
+  .mc-list { gap: 20px; }
+  .rq-group { display: flex; flex-direction: column; gap: 8px; }
+  .rq-group > .lg-eyebrow { padding-left: 2px; }
+  .rq-rows { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
+  .rq-row { padding: 6px 12px 6px 15px; }
+  .rq-row + .rq-row { border-top: 1px solid var(--border); }
+  .rq-main { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .rq-row .sb-avatar.rq-av {
+    width: 32px; height: 32px; font-size: 12px; flex: none;
+    box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 3px var(--person-d);
+  }
+  .rq-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rq-date {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 14px; line-height: 21px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rq-time { font-size: 13px; line-height: 18px; font-weight: 400; color: var(--text); }
+  .rq-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+  .rq-total { font-family: var(--font-display); font-size: 14px; line-height: 18px; font-weight: 600; color: var(--text); }
+  .rq-pill {
+    display: inline-flex; align-items: center; gap: 5px; height: 24px; margin-top: 3px; padding: 0 9px;
+    border-radius: 12px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap;
+    background: var(--bg-elev2); color: var(--text-2);
+  }
+  .rq-pill.confirmed { background: var(--brand-tint); color: var(--brand); }
+  .rq-pill.issue { background: var(--lg-warn-bg); color: var(--lg-warn); }
+  .rq-pill.declined { background: var(--clay-tint); color: var(--clay); }
+  .rq-foot { padding: 4px 0 6px 42px; display: flex; flex-direction: column; gap: 4px; }
+  .rq-foot .mc-cg-note { margin: 0; padding: 0; border: 0; }
+  .rq-foot .mc-consequence { margin: 0; }
+  .mc-empty { margin: 0; padding: 0 2px; font-size: 14px; line-height: 21px; color: var(--text-2); }
+
+  @keyframes lg-dd-in { from { opacity: 0; transform: translateY(-10px) scale(.95); } to { opacity: 1; transform: none; } }
+  @keyframes lg-dd-item { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
@@ -5393,7 +5893,42 @@
 
 <!-- ==================== MAIN APP ==================== -->
 <div id="appScreen" style="display:none;">
+<!-- The "goo" filter: melts the two blobs of the month's selected day together
+     while they travel (after the Slot Week Picker on 21st.dev). -->
+<svg class="lg-defs" width="0" height="0" aria-hidden="true"><filter id="lg-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter></svg>
 <div class="container">
+  <!-- Phone: the frosted top bar (Liquid Glass). The wordmark on the left, the
+       signed-in person on the right; tapping them opens Profile. -->
+  <header class="lg-top glass" id="lgTop">
+    <div class="lg-brand">
+      <svg class="lg-mark" width="22" height="22" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+        <path d="M40 25 L40 75 L40 90 L10 90 L10 60 L75 60 L90 60 L90 90 L60 90 L60 25 L60 10 L90 10 L90 40 L25 40 L10 40 L10 10 L40 10 Z" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="lg-wordmark">nucleus</span>
+    </div>
+    <button type="button" class="lg-account" id="lgAccountBtn" aria-label="Profile">
+      <span class="lg-account-text">
+        <span class="lg-account-name" id="lgAccountName"></span>
+        <span class="lg-role" id="lgAccountRole"></span>
+      </span>
+      <span class="sb-avatar lg-account-av" id="lgAccountAvatar" aria-hidden="true"></span>
+    </button>
+  </header>
+
+  <!-- ===== Today pane (phone; the first tab) — renderTodayPane() ===== -->
+  <div class="pane-today" id="paneToday">
+    <div class="lg-titleblock">
+      <span class="lg-eyebrow" id="tdEyebrow"></span>
+      <h1 class="lg-h1">Today</h1>
+    </div>
+    <section class="lg-card td-who" id="tdWho" aria-label="Who works and who has the kids"></section>
+    <div class="td-commutes" id="tdCommutes"></div>
+    <section class="td-day" aria-label="The whole day">
+      <span class="lg-eyebrow">The whole day</span>
+      <ol class="lg-card lg-tl" id="tdDay"></ol>
+    </section>
+  </div>
+
   <div class="header-row">
     <div class="brand">
       <svg class="brand-mark" width="24" height="24" viewBox="0 0 100 100" fill="none" aria-hidden="true">
@@ -5588,17 +6123,24 @@
     <button class="layout-tab" data-layout="agenda" role="tab" aria-selected="false">Agenda</button>
   </div>
 
-  <!-- Calendar grid (Month) -->
+  <!-- Calendar grid (Month). On phones the card is glass over two soft
+       colour fields (.lg-cal-stage), so the frost has something to show. -->
+  <div class="lg-cal-stage">
+  <span class="lg-cal-blob g" aria-hidden="true"></span>
+  <span class="lg-cal-blob k" aria-hidden="true"></span>
   <div class="cal-wrap" data-layout="month">
     <div class="cal-grid" id="calGrid"></div>
     <!-- Key for the month grid. Populated per active view (Schedule /
          Childcare) by renderCalLegend(), or renderQuietLegend() on
          phones; the persistent block-edge mark is always shown. -->
     <div class="cal-legend" id="calLegend" aria-label="Calendar key"></div>
-    <!-- Phone: the selected day in words (renderMonthDayCard). -->
-    <div class="month-daycard" id="monthDayCard" hidden aria-live="polite"></div>
     <div class="cal-tooltip" id="calTooltipHover" style="display:none;"></div>
   </div>
+  </div>
+  <!-- Phone: this month's life events, as a row of pills (renderLifeStrip). -->
+  <section class="lg-card lg-life" id="lifeStrip" aria-label="Life events" hidden></section>
+  <!-- Phone: the selected day in words (renderMonthDayCard). -->
+  <div class="month-daycard" id="monthDayCard" hidden aria-live="polite"></div>
   <!-- Dimmed backdrop behind the mobile day sheet; tap to dismiss. -->
   <div class="cal-sheet-backdrop" id="calSheetBackdrop"></div>
 
@@ -5610,12 +6152,12 @@
   <!-- ===== Childcare pane (manager-only view of every coverage request) ===== -->
   <div class="pane-childcare">
     <header class="mc-header">
-      <div class="mc-eyebrow">Childcare coverage</div>
-      <h1 class="mc-title">Assigned shifts</h1>
-      <div class="mc-sub" id="mcSubLine">Every request you've sent the caregiver — pending, accepted, declined, or flagged.</div>
+      <div class="mc-eyebrow">Childcare</div>
+      <div class="mc-title-row">
+        <h1 class="mc-title">Requests</h1>
+        <div class="mc-filters" id="mcFilters" aria-label="Filter by month"><!-- month dropdown, built by renderManagerChildcare --></div>
+      </div>
     </header>
-
-    <div class="mc-filters" id="mcFilters" aria-label="Filters"><!-- status + month dropdowns, built by renderManagerChildcare --></div>
 
     <div class="mc-list" id="mcList">
       <div class="mc-empty">No coverage requests yet. Use the Manager on your Mac to send a batch.</div>
@@ -5701,9 +6243,14 @@
 
       <div class="pf-group-label">Family</div>
       <div class="pf-card">
-        <button class="pf-row" id="profileInsightsBtn" type="button">
-          <span class="pf-row-icon" style="background:var(--brand-fill)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="8" width="3.4" height="6" rx="1" fill="#fff"/><rect x="6.3" y="4" width="3.4" height="10" rx="1" fill="#fff"/><rect x="12.6" y="0" width="3.4" height="14" rx="1" fill="#fff"/></svg></span>
-          <span class="pf-row-label">Schedule Insights</span>
+        <button class="pf-row" id="profileFamilyBtn" type="button">
+          <span class="pf-row-icon" style="background:var(--brand-fill)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="pf-row-label">Family Members</span>
+          <svg class="pf-chev" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="pf-row" id="profileWallBtn" type="button">
+          <span class="pf-row-icon" style="background:var(--brand-fill)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <span class="pf-row-label">Post to Wall Display</span>
           <svg class="pf-chev" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button class="pf-row" id="viewFamilyCodeBtn" type="button">
@@ -5773,51 +6320,48 @@
 
 <!-- (Feedback chat removed) -->
 
-<!-- ===== Bottom tab bar (mobile only) ===== -->
-<nav class="bottom-tabs" id="bottomTabs" aria-label="App sections">
+<!-- ===== Bottom tab bar (mobile only): Liquid Glass ===== -->
+<!-- A floating glass pill of three tabs, and the glass "+" beside it. Glass is
+     for chrome only; the active tab is still marked by its tint and colour. -->
+<nav class="bottom-tabs glass" id="bottomTabs" aria-label="Main">
   <div class="bottom-tabs-inner">
-    <button class="bottom-tab active" data-tab="schedule" aria-label="Schedule">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/>
-        <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      </svg>
-      <span class="bt-label">Schedule</span>
+    <button class="bottom-tab active" data-tab="today" aria-label="Today">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><circle cx="12" cy="15.5" r="2"/></svg>
+      <span class="bt-label">Today</span>
     </button>
-    <!-- Chat tab removed — In-Basket Messages is reached from the header
-         inbox button (#inboxBtn) instead. -->
-    <button class="bottom-tab" data-tab="childcare" aria-label="Childcare">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.7"/>
-        <path d="M5 20c0-3.4 3.1-6 7-6s7 2.6 7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-        <circle cx="17.5" cy="6" r="1.5" fill="currentColor"/>
-      </svg>
-      <span class="bt-label">Childcare</span>
+    <button class="bottom-tab" data-tab="schedule" aria-label="Month">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>
+      <span class="bt-label">Month</span>
+    </button>
+    <button class="bottom-tab" data-tab="childcare" aria-label="Requests">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      <span class="bt-label">Requests</span>
       <span id="mcTabBadge" class="bt-badge" hidden></span>
-    </button>
-    <button class="bottom-tab" data-tab="profile" aria-label="Profile">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.7"/>
-        <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      </svg>
-      <span class="bt-label">Profile</span>
     </button>
   </div>
 </nav>
 
-<!-- Floating Ask Claude button — Schedule tab only, sits above the bottom tabs -->
-<button class="ask-claude-fab" id="askClaudeBtn" type="button" aria-label="Ask Nucleus">
+<!-- nucleusAI is opened from the "+" menu now (Ask nucleusAI); the button is
+     kept, hidden, so its wiring and any deep links still have a target. -->
+<button class="ask-claude-fab" id="askClaudeBtn" type="button" aria-label="Ask Nucleus" hidden>
   <svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M40 25 L40 75 L40 90 L10 90 L10 60 L75 60 L90 60 L90 90 L60 90 L60 25 L60 10 L90 10 L90 40 L25 40 L10 40 L10 10 L40 10 Z" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </button>
 
-<!-- "+" Import schedule from photo (shining ring), stacked above the Claude FAB -->
-<button class="parse-fab" id="parseFab" type="button" aria-label="Add to schedule">
-  <span class="parse-plus">+</span>
+<!-- The glass "+": opens the add menu (shifts, life events, nucleusAI). -->
+<button class="parse-fab glass" id="parseFab" type="button" aria-label="Add to schedule">
+  <svg class="parse-plus" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 </button>
 <input type="file" id="parseFileInput" accept="image/*" style="display:none;">
 
 <!-- "+" speed-dial: add a shift or a life event -->
 <div class="add-menu-backdrop" id="addMenuBackdrop"></div>
 <div class="add-menu" id="addMenu">
+  <button type="button" class="add-menu-item" id="addMenuAsk">
+    <span class="ami-label">Ask nucleusAI</span>
+    <span class="ami-icon">
+      <svg width="22" height="22" viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M40 25 L40 75 L40 90 L10 90 L10 60 L75 60 L90 60 L90 90 L60 90 L60 25 L60 10 L90 10 L90 40 L25 40 L10 40 L10 10 L40 10 Z" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+  </button>
   <button type="button" class="add-menu-item" id="addMenuShift">
     <span class="ami-label">Add Shifts</span>
     <span class="ami-icon">
@@ -6471,6 +7015,7 @@ auth.onAuthStateChanged(async (user) => {
 });
 
 function showScreen(which) {
+  document.body.dataset.screen = which;
   $authScreen.style.display = which === "auth" ? "flex" : "none";
   $householdScreen.style.display = which === "household" ? "flex" : "none";
   $appScreen.style.display = which === "app" ? "block" : "none";
@@ -8238,6 +8783,7 @@ function _confirmAddShift() {
 
 function wireAddMenu() {
   const wire = (id, fn) => { const el = document.getElementById(id); if (el && !el.__wired) { el.__wired = true; el.addEventListener("click", fn); } };
+  wire("addMenuAsk", () => { closeAddMenu(); openAskClaude(); });
   wire("addMenuShift", () => { closeAddMenu(); openAddShiftSheet(); });
   wire("addMenuEvent", () => { closeAddMenu(); openCaregiverRequestModal(); });
   wire("addMenuBackdrop", closeAddMenu);
@@ -8536,13 +9082,9 @@ async function handleCaregiverChangeResponse(id, approve) {
 // Read-only view of every coverage request the household has sent. The
 // caregiver-only screen (role: supporting) is a separate top-level surface;
 // this pane lives inside the regular app for admins and partners.
-let _mcFilter = "all";
-// Default to the current month rather than YTD — the month you're actually
-// working in. Falls back to YTD in _mcRenderFilters if it holds no requests.
-let _mcMonth = (() => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-})();
+// Every month by default: the list is split into Coming up and Earlier, so
+// the month you are in is already at the top.
+let _mcMonth = "all";
 
 // --- "Just accepted" highlighting -------------------------------------------
 // Shifts Daisy accepted since the last time this pane was opened get a green
@@ -8594,38 +9136,38 @@ function renderManagerChildcare(requests) {
     else { badge.hidden = true; }
   }
 
-  // Status + month filter dropdowns (month options derived from the full list).
+  // The month dropdown (options derived from the full list).
   _mcRenderFilters(requests);
 
-  let filtered = requests.slice();
-  if (_mcFilter !== "all") filtered = filtered.filter(r => r && r.status === _mcFilter);
-  if (_mcMonth !== "all")  filtered = filtered.filter(r => (r && r.date || "").slice(0, 7) === _mcMonth);
+  let filtered = requests.filter(r => r && r.date);
+  if (_mcMonth !== "all") filtered = filtered.filter(r => r.date.slice(0, 7) === _mcMonth);
 
-  // A fresh acceptance surfaces even when the filters would hide it — an
+  // A fresh acceptance surfaces even when the filter would hide it — an
   // accepted shift in another month would otherwise go unnoticed, which
   // defeats the point of flagging it.
-  const seen = new Set(filtered.map(r => r && r.id));
+  const seen = new Set(filtered.map(r => r.id));
   for (const r of requests) {
-    if (_mcIsNewlyAccepted(r) && !seen.has(r.id)) filtered.push(r);
+    if (r && r.date && _mcIsNewlyAccepted(r) && !seen.has(r.id)) filtered.push(r);
   }
 
-  filtered.sort((a, b) => {
-    const an = _mcIsNewlyAccepted(a) ? 0 : 1;
-    const bn = _mcIsNewlyAccepted(b) ? 0 : 1;
-    if (an !== bn) return an - bn;                    // new acceptances first
-    return (a.date || "").localeCompare(b.date || "");
-  });
-
   if (filtered.length === 0) {
-    list.innerHTML = `<div class="mc-empty">${
+    const label = _mcMonth === "all" ? "" : _mcMonthLabel(_mcMonth, false);
+    list.innerHTML = `<p class="mc-empty">${
       requests.length === 0
         ? "No coverage requests yet. Use the Manager on your Mac to send a batch."
-        : "No requests match these filters."
-    }</div>`;
+        : `No requests in ${escapeHtml(label)}.`
+    }</p>`;
     return;
   }
 
-  list.innerHTML = filtered.map(mcCardHTML).join("");
+  // Coming up: today on, soonest first. Earlier: most recent first.
+  const todayISO = toISODate(new Date());
+  const up = filtered.filter(r => r.date >= todayISO).sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime || "").localeCompare(String(b.startTime || "")));
+  const earlier = filtered.filter(r => r.date < todayISO).sort((a, b) => b.date.localeCompare(a.date));
+  const group = (title, rows) => rows.length
+    ? `<section class="rq-group" aria-label="${title}"><span class="lg-eyebrow">${title}</span><div class="rq-rows">${rows.map(mcCardHTML).join("")}</div></section>`
+    : "";
+  list.innerHTML = group("Coming up", up) + group("Earlier", earlier);
   list.querySelectorAll("[data-mc-clear]").forEach(btn => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-mc-clear");
@@ -8850,25 +9392,49 @@ function _mcHours(r) {
 const _MC_MONTHS_UP = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
 const _MC_MONTHS_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
+// "5h", "5h 15m", "13h 30m"
+function _mcDuration(r) {
+  const hrs = _mcHours(r);
+  if (hrs == null) return "";
+  const mins = Math.round(hrs * 60);
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+// "Today, Dec 1" / "Wednesday, Dec 2"
+function _mcDateLabel(iso) {
+  const d = parseISODate(iso);
+  if (!d) return iso || "";
+  const md = `${_MC_MONTHS_FULL[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+  if (iso === toISODate(new Date())) return `Today, ${md}`;
+  if (iso === toISODate(addDays(new Date(), 1))) return `Tomorrow, ${md}`;
+  return `${_ES_DAYS[d.getDay()]}, ${md}`;
+}
+function _mcMonthLabel(k, short) {
+  const [yy, mm] = k.split("-").map(Number);
+  const name = _MC_MONTHS_FULL[mm - 1] || k;
+  return short ? name : `${name} ${yy}`;
+}
+const _MC_ICON = {
+  confirmed: `<svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M173.66 98.34a8 8 0 0 1 0 11.32l-56 56a8 8 0 0 1-11.32 0l-24-24a8 8 0 0 1 11.32-11.32L112 148.69l50.34-50.35a8 8 0 0 1 11.32 0M232 128A104 104 0 1 1 128 24a104.11 104.11 0 0 1 104 104m-16 0a88 88 0 1 0-88 88a88.1 88.1 0 0 0 88-88"/></svg>`,
+  issue: `<svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M236.8 188.09L149.35 36.22a24.76 24.76 0 0 0-42.7 0L19.2 188.09a23.51 23.51 0 0 0 0 23.72A24.35 24.35 0 0 0 40.55 224h174.9a24.35 24.35 0 0 0 21.33-12.19a23.51 23.51 0 0 0 .02-23.72m-13.87 15.71a8.5 8.5 0 0 1-7.48 4.2H40.55a8.5 8.5 0 0 1-7.48-4.2a7.59 7.59 0 0 1 0-7.72l87.45-151.87a8.75 8.75 0 0 1 15 0l87.45 151.87a7.59 7.59 0 0 1-.04 7.72M120 144v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-16 0m20 36a12 12 0 1 1-12-12a12 12 0 0 1 12 12"/></svg>`,
+  declined: `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0"/></svg>`,
+  pending: `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
+
+// One request as a row: the caregiver's face, the date and hours, then the
+// length and a status pill. Flagged rows carry the caregiver's note and Clear.
 function mcCardHTML(r) {
-  const status = r.status || "pending";
+  const status = ["confirmed", "declined", "issue"].includes(r.status) ? r.status : "pending";
   const statusLabel =
-    status === "confirmed" ? "Accepted" :
+    status === "confirmed" ? "Approved" :
     status === "declined"  ? "Declined" :
     status === "issue"     ? "Issue"    : "Pending";
 
-  const [y, m, d] = (r.date || "").split("-").map(Number);
-  const mon = (m >= 1 && m <= 12) ? _MC_MONTHS_UP[m - 1] : "";
-  const day = d ? String(d) : "";
+  const start = r.arriveBy || r.startTime || "";
+  const end = r.endTime || "";
+  const fmt = t => /^\d{1,2}:\d{2}$/.test(t) ? compactTimeHM(t) : t;
+  const time = start && end ? `${fmt(start)} – ${fmt(end)}${r.endsNextDay ? " (+1 day)" : ""}` : "";
 
-  const startDisp = r.arriveBy || r.startTime || "";
-  const endDisp = r.endTime || "";
-  const nd = r.endsNextDay ? `<span class="nd">+1d</span>` : "";
-
-  const hrs = _mcHours(r);
-  const hoursNum = hrs == null ? "—" : (Number.isInteger(hrs) ? String(hrs) : hrs.toFixed(1));
-
-  // Footer (only for flagged requests): caregiver's note + Clear/Reviewed.
   const cgNote = r.caregiverNote
     ? `<div class="mc-cg-note"><b>${
         status === "declined" ? "Caregiver said:" :
@@ -8878,10 +9444,11 @@ function mcCardHTML(r) {
   const needsReview = (status === "declined" || status === "issue") && !r.managerReviewed;
   const clearBtn = needsReview
     ? `<button type="button" class="mc-clear-btn" data-mc-clear="${escapeHtml(r.id || "")}">Clear</button>`
-    : (status === "declined" || status === "issue") && r.managerReviewed
-      ? `<span class="mc-reviewed">Reviewed</span>` : "";
-  const footer = (cgNote || clearBtn)
-    ? `<div class="mc-card2-foot">${cgNote}${clearBtn ? `<div class="mc-actions">${clearBtn}</div>` : ""}</div>`
+    : "";
+  const consequence = status === "declined" && needsReview
+    ? `<div class="mc-consequence">Nobody has the kids. Daisy is the only caregiver.</div>` : "";
+  const footer = (cgNote || clearBtn || consequence)
+    ? `<div class="rq-foot">${consequence}${cgNote}${clearBtn ? `<div class="mc-actions">${clearBtn}</div>` : ""}</div>`
     : "";
 
   // Green dot for a shift accepted since this pane was last opened.
@@ -8891,83 +9458,53 @@ function mcCardHTML(r) {
     : "";
 
   return `
-    <article class="mc-card2 ${status}${justAccepted ? " just-accepted" : ""}">
-      <div class="mc-accent"></div>
-      <div class="mc-card2-body">
-        <div class="mc-card2-main">
-          <div class="mc-datebk"><div class="mc-mon">${mon}</div><div class="mc-day">${day}</div></div>
-          <div class="mc-detail">
-            <div class="mc-times"><b>${escapeHtml(startDisp)}</b> <span class="arrow">→</span> <b>${escapeHtml(endDisp)}</b> ${nd}</div>
-            <div><span class="mc-pill2">${statusLabel}</span>${newDot}</div>
-            ${status === "declined" ? `<div class="mc-consequence">Nobody has the kids — Daisy is the only caregiver.</div>` : ""}
-          </div>
-          <div class="mc-hours"><div class="mc-hnum">${hoursNum}</div><div class="mc-hlbl">HOURS</div></div>
+    <article class="rq-row ${status}${justAccepted ? " just-accepted" : ""}">
+      <div class="rq-main">
+        ${personAvatarHTML("Daisy", "rq-av")}
+        <div class="rq-text">
+          <span class="rq-date">${escapeHtml(_mcDateLabel(r.date))}${newDot}</span>
+          <span class="rq-time">${escapeHtml(time)}</span>
         </div>
-        ${footer}
+        <div class="rq-side">
+          <span class="rq-total">${escapeHtml(_mcDuration(r))}</span>
+          <span class="rq-pill ${status}">${_MC_ICON[status]}${statusLabel}</span>
+        </div>
       </div>
+      ${footer}
     </article>`;
 }
 
-// Build the Status + Month filter dropdowns into #mcFilters.
+// The month dropdown in the Requests header: All months, then each month
+// that holds a request, newest first.
 function _mcRenderFilters(requests) {
   const el = document.getElementById("mcFilters");
   if (!el) return;
 
-  const monthKeys = [...new Set((requests || []).map(r => (r && r.date || "").slice(0, 7)).filter(Boolean))].sort();
-  // Fall back to YTD if the selected month holds no requests — but only once
-  // we actually have data. On the first render the list is empty, and
-  // resetting there would silently discard the current-month default before
-  // the Firestore snapshot ever arrives.
+  const monthKeys = [...new Set((requests || []).map(r => (r && r.date || "").slice(0, 7)).filter(Boolean))].sort().reverse();
   if (_mcMonth !== "all" && monthKeys.length > 0 && !monthKeys.includes(_mcMonth)) _mcMonth = "all";
-  const multiYear = new Set(monthKeys.map(k => k.slice(0, 4))).size > 1;
-  const monthLabel = (k) => {
-    const [yy, mm] = k.split("-").map(Number);
-    const name = _MC_MONTHS_FULL[mm - 1] || k;
-    return multiYear ? `${name} ${yy}` : name;
-  };
-
-  const statusOpts = [
-    { key: "all", label: "All statuses" },
-    { key: "pending", label: "Pending" },
-    { key: "confirmed", label: "Accepted" },
-    { key: "declined", label: "Declined" },
-    { key: "issue", label: "Issue" },
-  ];
-  const monthOpts = [{ key: "all", label: "YTD" }, ...monthKeys.map(k => ({ key: k, label: monthLabel(k) }))];
-
-  const statusBtn = (statusOpts.find(o => o.key === _mcFilter) || statusOpts[0]).label;
-  const monthBtn = (monthOpts.find(o => o.key === _mcMonth) || monthOpts[0]).label;
-
-  const item = (o, activeKey, attr) =>
-    `<button type="button" class="mc-dd-item" ${attr}="${escapeHtml(o.key)}"><span>${escapeHtml(o.label)}</span>${
-      o.key === activeKey ? `<span class="mc-dd-check">✓</span>` : ""}</button>`;
+  const opts = [{ key: "all", label: "All months" }, ...monthKeys.map(k => ({ key: k, label: _mcMonthLabel(k, false) }))];
+  const cur = opts.find(o => o.key === _mcMonth) || opts[0];
+  const wasOpen = !!el.querySelector(".mc-dd-menu.open");
 
   el.innerHTML = `
     <div class="mc-dd">
-      <button type="button" class="mc-dd-btn" data-mc-dd-toggle="status"><span>${escapeHtml(statusBtn)}</span><span class="mc-dd-caret">▾</span></button>
-      <div class="mc-dd-menu" data-mc-dd-menu="status">${statusOpts.map(o => item(o, _mcFilter, "data-mc-status")).join("")}</div>
-    </div>
-    <div class="mc-dd">
-      <button type="button" class="mc-dd-btn" data-mc-dd-toggle="month"><span>${escapeHtml(monthBtn)}</span><span class="mc-dd-caret">▾</span></button>
-      <div class="mc-dd-menu" data-mc-dd-menu="month">${monthOpts.map(o => item(o, _mcMonth, "data-mc-month")).join("")}</div>
+      <button type="button" class="mc-dd-btn" data-mc-dd-toggle="month" aria-haspopup="listbox" aria-expanded="${wasOpen}" aria-label="Month: ${escapeHtml(cur.label)}"><span>${escapeHtml(cur.label)}</span><svg class="mc-dd-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="mc-dd-menu glass${wasOpen ? " open" : ""}" role="listbox" aria-label="Month" data-mc-dd-menu="month">${opts.map((o, i) =>
+        `<button type="button" role="option" class="mc-dd-item${o.key === _mcMonth ? " on" : ""}" style="animation-delay:${i * 30}ms" aria-selected="${o.key === _mcMonth}" data-mc-month="${escapeHtml(o.key)}"><span>${escapeHtml(o.label)}</span>${
+          o.key === _mcMonth ? `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>` : ""}</button>`).join("")}</div>
     </div>`;
 
-  el.querySelectorAll("[data-mc-dd-toggle]").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const which = btn.getAttribute("data-mc-dd-toggle");
-      const menu = el.querySelector(`.mc-dd-menu[data-mc-dd-menu="${which}"]`);
-      const wasOpen = menu.classList.contains("open");
-      el.querySelectorAll(".mc-dd-menu").forEach(m => m.classList.remove("open"));
-      if (!wasOpen) menu.classList.add("open");
-    });
+  const btn = el.querySelector("[data-mc-dd-toggle]");
+  const menu = el.querySelector(".mc-dd-menu");
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = !menu.classList.contains("open");
+    menu.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
   });
-  el.querySelectorAll("[data-mc-status]").forEach(it => it.addEventListener("click", () => {
-    _mcFilter = it.getAttribute("data-mc-status") || "all";
-    renderManagerChildcare((state && state.coverageRequests) || []);
-  }));
   el.querySelectorAll("[data-mc-month]").forEach(it => it.addEventListener("click", () => {
     _mcMonth = it.getAttribute("data-mc-month") || "all";
+    menu.classList.remove("open");
     renderManagerChildcare((state && state.coverageRequests) || []);
   }));
 }
@@ -9001,6 +9538,18 @@ function updateUserBar() {
   if (lower.includes("gage"))                                      photoKey = "g";
   else if (lower.includes("kaylene") || lower.includes("kayl"))    photoKey = "k";
   const initial = (name[0] || "?").toUpperCase();
+
+  // Phone: the glass top bar names who is signed in.
+  const lgName = document.getElementById("lgAccountName");
+  const lgRole = document.getElementById("lgAccountRole");
+  const lgAv = document.getElementById("lgAccountAvatar");
+  if (lgName) lgName.textContent = name;
+  if (lgRole) lgRole.textContent = userRole === "admin" ? "Admin" : "Partner";
+  if (lgAv) {
+    lgAv.className = `sb-avatar lg-account-av${photoKey === "k" ? " k" : ""}`;
+    if (photoKey) lgAv.setAttribute("data-photo", photoKey); else lgAv.removeAttribute("data-photo");
+    lgAv.textContent = initial;
+  }
 
   document.getElementById("userDisplayName").textContent = name;
   const badge = document.getElementById("userRoleBadge");
@@ -9875,6 +10424,7 @@ function initCommuteSync() {
       _commute = {};
       snap.forEach(d => { _commute[d.id] = d.data(); });
       if (typeof renderCalendar === "function") renderCalendar();
+      else if (typeof renderTodayPane === "function") renderTodayPane();
     }, err => console.warn("commute listener:", err));
 }
 // "Leave 5–5:15a · latest 5:36a · 14 min drive", led by how much earlier
@@ -10599,6 +11149,12 @@ function _apptRowHTML(ev) {
     </div>
   </div>`;
 }
+// "8:00a", "2:30p": the Liquid Glass rows always show minutes.
+function compactTimeHM(t) {
+  const [h, m] = String(t || "").split(":").map(Number);
+  if (isNaN(h)) return t || "";
+  return `${(h % 12) || 12}:${String(m || 0).padStart(2, "0")}${h >= 12 ? "p" : "a"}`;
+}
 function compactTime(t) {
   const [h,m] = t.split(":").map(Number);
   const suffix = h >= 12 ? "p" : "a";
@@ -11099,10 +11655,14 @@ function renderCalendar() {
 
   // Compute today's ribbon + the always-visible big-title regardless of layout
   renderTodayRibbon(gageEvts, kayEvts, daisyEvts);
+  // Phone: the Today tab reads the same events.
+  _lgEvts = { g: gageEvts, k: kayEvts, d: daisyEvts };
+  renderTodayPane();
   updateMonthTitle();
   syncLayoutTabsUI();
 
-  if (ui.calLayout === "agenda") renderAgendaView(gageEvts, kayEvts, daisyEvts, view);
+  // Phones have one calendar now (the glass Month); Agenda stays on wide screens.
+  if (ui.calLayout === "agenda" && !_isSheetMode()) renderAgendaView(gageEvts, kayEvts, daisyEvts, view);
   else                                renderMonthView(gageEvts, kayEvts, daisyEvts, view);
 
   scheduleWidgetPush();
@@ -11355,6 +11915,8 @@ function renderMonthView(gageEvts, kayEvts, daisyEvts, view) {
   grid.classList.remove("quiet");
   const dayCard = document.getElementById("monthDayCard");
   if (dayCard) dayCard.hidden = true;
+  const life = document.getElementById("lifeStrip");
+  if (life) life.hidden = true;
 
   // Key for the tints of the active view + the persistent block/care marks.
   renderCalLegend(view);
@@ -11389,7 +11951,9 @@ function _quietPageHTML(monthDate, evts, view, period, isCur) {
     });
   }
   // Neighbour pages are only there to be peeked at while dragging.
-  return `<div class="qm-page${isCur ? " cur" : ""}"${isCur ? "" : ' aria-hidden="true" inert'}>${html}</div>`;
+  // The selected day is a teal blob that flows to the next pick (goo filter).
+  const goo = isCur ? `<span class="qm-goo" aria-hidden="true"><i class="b1"></i><i class="b2"></i></span>` : "";
+  return `<div class="qm-page${isCur ? " cur" : ""}"${isCur ? "" : ' aria-hidden="true" inert'}>${goo}${html}</div>`;
 }
 
 // The phone month: fixed weekday row, then a track of three pages (previous,
@@ -11406,8 +11970,14 @@ function renderQuietMonth(monthDate, evts, view) {
 
   const grid = document.getElementById("calGrid");
   grid.classList.add("quiet");
+  const mLabel = `${_ES_MONTHS[m]} ${y}`;
+  const chev = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   grid.innerHTML =
-    `<div class="qm-hdrs">${CAL_DAYS.map(d => `<div class="cal-hdr">${d}</div>`).join("")}</div>` +
+    // The month's name and arrows live in the glass card on phones.
+    `<div class="qm-nav"><button type="button" class="qm-nav-btn" data-qm-nav="-1" aria-label="Previous month">${chev("m15 18-6-6 6-6")}</button>` +
+    `<h2 class="qm-nav-title">${mLabel}</h2>` +
+    `<button type="button" class="qm-nav-btn" data-qm-nav="1" aria-label="Next month">${chev("m9 18 6-6-6-6")}</button></div>` +
+    `<div class="qm-hdrs">${CAL_DAYS.map(d => `<div class="cal-hdr">${d.slice(0, 2)}</div>`).join("")}</div>` +
     `<div class="qm-track">` +
       _quietPageHTML(new Date(y, m - 1, 1), evts, view, period, false) +
       _quietPageHTML(monthDate, evts, view, period, true) +
@@ -11415,8 +11985,14 @@ function renderQuietMonth(monthDate, evts, view) {
     `</div>`;
   const track = grid.querySelector(".qm-track");
   track.style.height = track.children[1].offsetHeight + "px";
+  grid.querySelectorAll("[data-qm-nav]").forEach(b => b.addEventListener("click", () => {
+    const dir = Number(b.dataset.qmNav);
+    if (!_monthPagerGo(dir)) shiftViewMonth(dir);
+  }));
+  _placeMonthGoo(false);
 
   renderQuietLegend();
+  renderLifeStrip(monthDate);
   _wireQuietCells();
   renderMonthDayCard(_monthSelISO);
 }
@@ -11541,6 +12117,11 @@ function _quietMonthCellHTML(day, cell, da, o) {
   const bothOff = !o.otherMonth && o.period && dISO >= o.period.from && dISO <= o.period.to &&
     !cell.gOnDay.length && !cell.kOnDay.length;
   if (bothOff) cls.push("qm-both-off");
+  // Who works tints the cell (Liquid Glass month): Gage, Kaylene, or both.
+  if (!o.otherMonth) {
+    const gw = cell.gOnDay.length > 0, kw = cell.kOnDay.length > 0;
+    if (gw && kw) cls.push("qm-both"); else if (gw) cls.push("qm-g"); else if (kw) cls.push("qm-k");
+  }
 
   const names = [];
   if (cell.gOnDay.length) names.push(_eventWhoMeta("G").name);
@@ -11563,10 +12144,9 @@ function _quietMonthCellHTML(day, cell, da, o) {
 function renderQuietLegend() {
   const el = document.getElementById("calLegend");
   if (!el) return;
-  const who = (w, k) => `<span><i class="lg-dot ${k}"></i>${escapeHTML(_eventWhoMeta(w).name)}</span>`;
+  const sw = (k, label) => `<span><i class="lg-sw ${k}"></i>${escapeHTML(label)}</span>`;
   el.innerHTML =
-    who("G", "g") + who("K", "k") + who("Daisy", "d") +
-    `<span><i class="lg-both-off"></i>Both off</span>` +
+    sw("g", _eventWhoMeta("G").name) + sw("k", _eventWhoMeta("K").name) + sw("both", "Both") +
     `<span><i class="lg-block"></i>Schedule block</span>`;
 }
 
@@ -11577,7 +12157,25 @@ function _selectMonthDay(iso) {
     c.classList.toggle("selected", on);
     if (on) c.setAttribute("aria-pressed", "true"); else c.removeAttribute("aria-pressed");
   });
+  _placeMonthGoo(true);
   renderMonthDayCard(iso);
+}
+// Move the goo blob onto the selected cell. Two blobs ride different springs,
+// and the goo filter melts them together while they travel.
+function _placeMonthGoo(animate) {
+  const page = document.querySelector("#calGrid .qm-page.cur");
+  const goo = page && page.querySelector(".qm-goo");
+  if (!goo) return;
+  const cell = page.querySelector(".qm-cell.selected");
+  goo.classList.toggle("on", !!cell);
+  if (!cell) return;
+  goo.classList.toggle("still", !animate);
+  for (const b of goo.children) {
+    b.style.left = `${cell.offsetLeft}px`;
+    b.style.top = `${cell.offsetTop}px`;
+    b.style.width = `${cell.offsetWidth}px`;
+    b.style.height = `${cell.offsetHeight}px`;
+  }
 }
 
 // Same first-tap rule as the chip grid: act on touchend (iOS would otherwise
@@ -11737,32 +12335,282 @@ function daySentence(dISO, g, k, period) {
 
 // The day card: payday and friends in the corner, who works (with faces),
 // then one sentence that says what the day means.
+// ─────────────── Liquid Glass phone: one day as a timeline ───────────────
+// Today and the Month day card both list a day as rows: a face, a name, what
+// they are doing (Work, Childcare, Recovering, Class, Off) and when. Glass never
+// carries state here; the chip's words and colour do.
+let _lgEvts = null;   // { g, k, d } from the last renderCalendar()
+function _lgEvtsNow() {
+  if (!_lgEvts) _lgEvts = { g: generateEvents(), k: partnerEvents(), d: daisyEvents() };
+  return _lgEvts;
+}
+const _LG_KIND = {
+  work:  { label: "Work",       cls: "work" },
+  care:  { label: "Childcare",  cls: "care" },
+  rest:  { label: "Recovering", cls: "rest" },
+  class: { label: "Class",      cls: "work" },
+  off:   { label: "Off",        cls: "off" },
+  event: { label: "",           cls: "" },
+};
+function _lgMin(hhmm) { const [h, m] = String(hhmm || "").split(":").map(Number); return isNaN(h) ? 0 : h * 60 + (m || 0); }
+function _lgClock(min) { const m = ((min % 1440) + 1440) % 1440; return compactTimeHM(`${Math.floor(m / 60)}:${m % 60}`); }
+
+// The rows for one day, in time order; all-day rows last.
+function lgDayRows(dISO, evts) {
+  evts = evts || _lgEvtsNow();
+  const rows = [];
+  const types = state.shiftTypes || [];
+  const yISO = toISODate(addDays(parseISODate(dISO), -1));
+  const status = {};
+  for (const [who, list] of [["G", evts.g], ["K", evts.k]]) {
+    const today = eventsOnDate(list, dISO);
+    for (const e of today) {
+      rows.push({ who, kind: "work", start: _lgMin(e.startTime), time: `${compactTimeHM(e.startTime)} – ${compactTimeHM(e.endTime)}`, pending: e.pending });
+    }
+    // Sleep after a night that ended this morning (the shift type's sleepHours).
+    let resting = false;
+    for (const e of eventsOnDate(list, yISO)) {
+      if (e.endDate !== dISO) continue;
+      const t = types.find(x => x.id === e.shiftTypeId);
+      const sleep = t && Number(t.sleepHours) > 0 ? Number(t.sleepHours) : 0;
+      if (!sleep) continue;
+      const from = _lgMin(e.endTime), to = from + Math.round(sleep * 60);
+      rows.push({ who, kind: "rest", start: from, time: `${_lgClock(from)} – ${_lgClock(to)}` });
+      resting = true;
+    }
+    status[who] = today.length ? "work" : resting ? "rest" : "off";
+  }
+  for (const e of eventsOnDate(evts.d || [], dISO)) {
+    rows.push({ who: "Daisy", kind: "class", start: _lgMin(e.startTime), time: `${compactTimeHM(e.startTime)} – ${compactTimeHM(e.endTime)}`, pending: e.pending });
+  }
+  for (const r of ((state && state.coverageRequests) || [])) {
+    if (!r || r.date !== dISO || r.status !== "confirmed" || !r.startTime || !r.endTime) continue;
+    const s0 = r.arriveBy || r.startTime;
+    rows.push({ who: "Daisy", kind: "care", start: _lgMin(s0), time: `${compactTimeHM(s0)} – ${compactTimeHM(r.endTime)}` });
+  }
+  for (const ev of getEventsForDate(dISO)) {
+    const who = ["G", "K", "Daisy"].includes(ev.who) ? ev.who : "family";
+    rows.push({ who, kind: "event", title: ev.title || "Event", eventId: ev.id, pending: ev.pending,
+      start: ev.startTime ? _lgMin(ev.startTime) : null,
+      time: ev.startTime ? (ev.endTime ? `${compactTimeHM(ev.startTime)} – ${compactTimeHM(ev.endTime)}` : compactTimeHM(ev.startTime)) : "All day" });
+  }
+  // A parent who isn't working or sleeping has the kids while the other is
+  // busy; on a day neither works, they are both simply off.
+  const evts2 = evts;
+  const period = _postedPeriod(evts2.g, evts2.k);
+  const posted = !!period && dISO >= period.from && dISO <= period.to;
+  if (posted) {
+    const busy = w => status[w] === "work" || status[w] === "rest";
+    for (const [w, other] of [["G", "K"], ["K", "G"]]) {
+      if (status[w] !== "off") continue;
+      rows.push({ who: w, kind: busy(other) ? "care" : "off", start: null, time: "All day" });
+    }
+  }
+  rows.sort((a, b) => (a.start == null) - (b.start == null) || (a.start || 0) - (b.start || 0));
+  return { rows, status, posted };
+}
+
+// "Gage and Kaylene work." / "Kaylene works." / "Nobody works."
+function lgWhoWorks(status, tail) {
+  const names = ["G", "K"].filter(w => status[w] === "work").map(w => _eventWhoMeta(w).name);
+  if (!names.length) return `Nobody works${tail || ""}`;
+  return `${names.join(names.length === 2 ? " and " : "")} ${names.length > 1 ? "work" : "works"}${tail || ""}`;
+}
+
+function lgRowsHTML(rows, opts) {
+  opts = opts || {};
+  const items = rows.map(r => {
+    const m = _eventWhoMeta(r.who);
+    const kind = _LG_KIND[r.kind] || _LG_KIND.work;
+    const name = r.kind === "event" ? escapeHTML(r.title) : escapeHTML(m.name);
+    const av = r.who === "family"
+      ? `<span class="lg-fam" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>`
+      : personAvatarHTML(r.who, "lg-av");
+    const chip = r.kind === "event"
+      ? `<img class="lg-leaf" src="assets/green-leaf.png" alt="" width="12" height="12">`
+      : `<span class="lg-chip ${kind.cls}">${kind.label}</span>`;
+    const pend = r.pending ? `<span class="lg-chip pending">Pending</span>` : "";
+    const tag = r.kind === "event" && r.eventId ? "button" : "li";
+    const inner = `${av}<span class="lg-row-name">${name}</span>${chip}${pend}<span class="lg-row-fill"></span><time class="lg-row-time">${escapeHTML(r.time)}</time>`;
+    return r.kind === "event" && r.eventId
+      ? `<li class="lg-row"><button type="button" class="lg-row-btn" data-ev-id="${escapeAttr(r.eventId)}" aria-label="${escapeAttr(`${r.who === "family" ? "Family" : m.name}: ${r.title}, ${r.time}`)}">${inner}</button></li>`
+      : `<li class="lg-row">${inner}</li>`;
+  });
+  if (opts.nowMin != null) {
+    const idx = rows.findIndex(r => r.start == null || r.start > opts.nowMin);
+    const now = `<li class="lg-row lg-now"><span class="lg-now-dot" aria-hidden="true"></span><span class="lg-eyebrow">Now · ${escapeHTML(_lgClock(opts.nowMin).toUpperCase())}</span></li>`;
+    items.splice(idx < 0 ? items.length : idx, 0, now);
+  }
+  return items.join("");
+}
+function _lgWireEventRows(root) {
+  root.querySelectorAll("[data-ev-id]").forEach(b => b.addEventListener("click", () => openEventSheet(b.dataset.evId)));
+}
+
+// ── Today ──
+function renderTodayPane() {
+  const pane = document.getElementById("paneToday");
+  if (!pane || !state) return;
+  const now = new Date();
+  const tISO = toISODate(now);
+  const { rows, status, posted } = lgDayRows(tISO);
+  document.getElementById("tdEyebrow").textContent =
+    now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+
+  // Who works, with their faces; then who has the kids.
+  const workers = ["G", "K"].filter(w => status[w] === "work")
+    .sort((a, b) => (rows.find(r => r.who === a && r.kind === "work") || {}).start - (rows.find(r => r.who === b && r.kind === "work") || {}).start);
+  const faces = (workers.length ? workers : ["G", "K"]).map(w => personAvatarHTML(w, "lg-av lg-av-lg")).join("");
+  const names = workers.map(w => _eventWhoMeta(w).name);
+  const head = !posted && !workers.length ? "No schedule posted yet"
+    : names.length === 2 ? `${names[0]} & ${names[1]} work today`
+    : names.length === 1 ? `${names[0]} works today`
+    : "Nobody works today";
+  const hhmm = t => String(t || "").replace(":", "").padStart(4, "0");
+  const covers = ((state.coverageRequests) || [])
+    .filter(r => r && r.date === tISO && r.status === "confirmed" && r.startTime && r.endTime)
+    .map(r => `${hhmm(r.arriveBy || r.startTime)} to ${hhmm(r.endTime)}`);
+  const da = _dayAnalysis[tISO] || {};
+  let care = "";
+  if (covers.length) {
+    care = `<div class="td-care">${personAvatarHTML("Daisy", "lg-av lg-av-md")}<span>${escapeHTML(_eventWhoMeta("Daisy").name)} covers ${escapeHTML(covers.join(" and "))}</span></div>`;
+  } else if (da.childcare === "gap") {
+    const when = (da.gapRanges || []).map(r => _fmtRange(r[0], r[1])).join(", ");
+    care = `<div class="td-care alert"><i class="lg-gap" aria-hidden="true"></i><span>Nobody has the kids${when ? ` ${escapeHTML(when)}` : ""}</span></div>`;
+  }
+  const chips = [];
+  const pd = state.paydays || {};
+  if (pd.G && isPaydayOnIso(tISO, pd.G)) chips.push(`<span class="mdc-chip">${escapeHTML(_eventWhoMeta("G").name)}'s payday</span>`);
+  if (pd.K && isPaydayOnIso(tISO, pd.K)) chips.push(`<span class="mdc-chip">${escapeHTML(_eventWhoMeta("K").name)}'s payday</span>`);
+  const game = wvuGameOn(tISO);
+  if (game) chips.push(`<span class="mdc-chip"><img src="assets/wvu.png" alt="" aria-hidden="true" width="14" height="13">${escapeHTML(wvuGameTitle(game))}</span>`);
+  if (onCallEntry(tISO)) chips.push(onCallPillHTML(tISO));
+  document.getElementById("tdWho").innerHTML = `
+    <div class="td-who-top">
+      <div class="td-faces">${faces}</div>
+      <p class="td-head">${escapeHTML(head)}</p>
+      ${chips.length ? `<div class="mdc-chips">${chips.join("")}</div>` : ""}
+    </div>${care}`;
+
+  // Commute: the signed-in person's first, while the shift is still ahead.
+  const own = userRole === "partner" ? "K" : "G";
+  const cards = [own, own === "G" ? "K" : "G"]
+    .map(w => _commute[`${tISO}_${w}`])
+    .filter(c => c && !(c.shiftStartMs && Date.now() > c.shiftStartMs))
+    .map(commuteCardHTML).join("");
+  document.getElementById("tdCommutes").innerHTML = cards;
+
+  const list = document.getElementById("tdDay");
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  list.innerHTML = rows.length
+    ? lgRowsHTML(rows, { nowMin })
+    : `<li class="lg-row lg-quiet">${posted ? "Nothing on today." : "No schedule posted yet."}</li>`;
+  _lgWireEventRows(list);
+}
+
+// ── Commute card: where, how long, the leave window, and the route ──
+function _decodePolyline(str) {
+  const pts = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let shift = 0, result = 0, b;
+      do { b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && i < str.length);
+      const d = (result & 1) ? ~(result >> 1) : (result >> 1);
+      if (k === 0) lat += d; else lng += d;
+    }
+    pts.push([lat / 1e5, lng / 1e5]);
+  }
+  return pts;
+}
+function _routeSVG(c) {
+  const routes = (c.routes || []).map(r => r && r.polyline ? _decodePolyline(r.polyline) : []).filter(p => p.length > 1);
+  if (!routes.length) return "";
+  const W = 356, H = 84, PX = 36, PT = 34, PB = 12;
+  const all = routes.flat();
+  const lats = all.map(p => p[0]), lngs = all.map(p => p[1]);
+  const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const kx = Math.cos(midLat * Math.PI / 180);
+  const x0 = Math.min(...lngs) * kx, x1 = Math.max(...lngs) * kx, y0 = Math.min(...lats), y1 = Math.max(...lats);
+  const sc = Math.min((W - 2 * PX) / Math.max(x1 - x0, 1e-9), (H - PT - PB) / Math.max(y1 - y0, 1e-9));
+  const ox = (W - (x1 - x0) * sc) / 2, oy = PT + ((H - PT - PB) - (y1 - y0) * sc) / 2;
+  const pt = p => [ox + (p[1] * kx - x0) * sc, oy + (y1 - p[0]) * sc];
+  const path = pts => pts.map((p, i) => { const [x, y] = pt(p); return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; }).join("");
+  const main = routes[0];
+  const [sx, sy] = pt(main[0]), [ex, ey] = pt(main[main.length - 1]);
+  const mid = pt(main[Math.floor(main.length / 2)]);
+  const label = `${c.durationMin} min`;
+  const lw = 14 + label.length * 6.4;
+  const lx = Math.min(W - lw - 6, Math.max(6, mid[0] - lw / 2));
+  return `<svg class="cm-map" role="img" aria-label="${escapeAttr(`Route to ${c.placeLabel || "work"}, ${label}`)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+    ${routes.slice(1).map(r => `<path class="cm-alt" d="${path(r)}"/>`).join("")}
+    <path class="cm-route" d="${path(main)}"/>
+    <circle class="cm-from" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5.5"/>
+    <circle class="cm-to" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="6"/>
+    <rect class="cm-pill" x="${lx.toFixed(1)}" y="6" width="${lw.toFixed(1)}" height="22" rx="11"/>
+    <text class="cm-pill-t" x="${(lx + lw / 2).toFixed(1)}" y="21" text-anchor="middle">${escapeHTML(label)}</text>
+  </svg>`;
+}
+function commuteCardHTML(c) {
+  const name = _eventWhoMeta(c.who).name;
+  const traffic = c.heavy && c.earlierMin ? ` · Traffic +${c.earlierMin} min` : "";
+  const exit = c.exit && c.exit.number ? `<span class="cm-exit">Take exit ${escapeHTML(String(c.exit.number))}</span>` : "";
+  const cell = (k, v, note) => `<div class="cm-cell"><span class="lg-eyebrow">${k}</span><span class="cm-val"><b>${escapeHTML(compactTimeHM(v))}</b><span>${note}</span></span></div>`;
+  return `<section class="lg-card cm-card${c.who === "K" ? " k" : ""}${c.heavy ? " heavy" : ""}" aria-label="${escapeAttr(`${name}'s commute`)}">
+    <div class="cm-top">
+      <span class="cm-edge" aria-hidden="true"></span>
+      <div class="cm-where">
+        <span class="lg-eyebrow${c.heavy ? " alert" : ""}">${escapeHTML(name)} · Commute${escapeHTML(traffic)}</span>
+        <span class="cm-to-line">To <b>${escapeHTML(c.placeLabel || "work")}</b></span>
+        ${exit}
+      </div>
+      <div class="cm-mins"><b>${escapeHTML(String(c.durationMin))}</b><span>min</span></div>
+    </div>
+    <div class="cm-grid">${c.windowFrom ? cell("Leave from", c.windowFrom, "Earliest") : ""}${cell("Leave by", c.leaveBy, "Latest")}</div>
+    ${_routeSVG(c)}
+  </section>`;
+}
+
+// ── Month: this month's life events as a row of pills ──
+function renderLifeStrip(monthDate) {
+  const el = document.getElementById("lifeStrip");
+  if (!el) return;
+  const y = monthDate.getFullYear(), m = monthDate.getMonth();
+  const key = `${y}-${String(m + 1).padStart(2, "0")}`;
+  const evs = (Array.isArray(state.events) ? state.events : [])
+    .filter(e => e && typeof e.date === "string" && e.date.slice(0, 7) === key)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime || "").localeCompare(String(b.startTime || "")));
+  const mName = _ES_MONTHS[m];
+  const pill = ev => {
+    const who = ["G", "K", "Daisy"].includes(ev.who) ? ev.who : "family";
+    const d = parseISODate(ev.date);
+    const when = `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${mName.slice(0, 3)} ${d.getDate()} · ${ev.startTime ? compactTimeHM(ev.startTime) : "All day"}`;
+    const av = who === "family"
+      ? `<span class="lg-fam" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>`
+      : personAvatarHTML(who, "lg-av");
+    const whoName = who === "family" ? "Family" : _eventWhoMeta(who).name;
+    return `<button type="button" class="lg-life-pill ${who === "family" ? "fam" : _eventWhoMeta(who).cls || "g"}${ev.pending ? " pending" : ""}" data-ev-id="${escapeAttr(ev.id || "")}" aria-label="${escapeAttr(`${whoName}: ${ev.title || "Event"}, ${when}${ev.pending ? ", pending" : ""}`)}">${av}<span class="lg-life-text"><span class="lg-life-title">${escapeHTML(ev.title || "Event")}${ev.pending ? " (pending)" : ""}</span><span class="lg-life-when">${escapeHTML(when)}</span></span></button>`;
+  };
+  el.hidden = false;
+  el.innerHTML = `<div class="lg-life-head"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg><span class="lg-eyebrow">Life events · ${escapeHTML(mName)}</span></div>` +
+    (evs.length
+      ? `<div class="lg-life-row">${evs.map(pill).join("")}</div>`
+      : `<p class="lg-life-none">No life events in ${escapeHTML(mName)} ${y}.</p>`);
+  _lgWireEventRows(el);
+}
+
+// The day card: the date, who works in one line, the day as a timeline, then
+// the one sentence that matters when something needs attention.
 function renderMonthDayCard(dISO) {
   const el = document.getElementById("monthDayCard");
   if (!el || !dISO) return;
   const d = parseISODate(dISO);
   const g = eventsOnDate(_monthEvts.g, dISO);
   const k = eventsOnDate(_monthEvts.k, dISO);
-  const dz = eventsOnDate(_monthEvts.d, dISO);
   const isToday = dISO === toISODate(new Date());
-  const head = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  const kStretch = stretchesFor(_monthEvts.k).get(dISO);
-
-  const personRow = (who, evts) => {
-    if (!evts.length) return "";
-    const times = evts.map(e => `${compactTime(e.startTime)} – ${compactTime(e.endTime)}${e.pending ? ` <span class="mdc-tag">pending</span>` : ""}`).join(", ");
-    const fire = who === "K" ? stretchBadgeHTML(kStretch, _eventWhoMeta("K").name) : "";
-    const leave = (who === "G" || who === "K") ? leaveByHTML(dISO, who, evts[0].startTime) : "";
-    return `<div class="mdc-row">${personAvatarHTML(who, "mdc-av")}<span class="mdc-name">${escapeHTML(_eventWhoMeta(who).name)}</span><span class="mdc-time">${times}</span>${fire}</div>${leave ? `<div class="mdc-leave">${leave}</div>` : ""}`;
-  };
+  const head = `${isToday ? "Today, " : `${_ES_DAYS[d.getDay()]}, `}${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
   const period = _postedPeriod(_monthEvts.g, _monthEvts.k);
-  const unposted = !period || dISO < period.from || dISO > period.to;
-  let rows = personRow("G", g) + personRow("K", k) + personRow("Daisy", dz);
-  // One grid for everyone's row, so each person's hours start in the same column
-  // however long their name is.
-  rows = rows
-    ? `<div class="mdc-people">${rows}</div>`
-    : `<div class="mdc-row mdc-quiet">${unposted ? "No schedule posted yet" : "Nobody's working"}</div>`;
+  const { rows, status, posted } = lgDayRows(dISO, _monthEvts);
+  const summary = posted || g.length || k.length ? lgWhoWorks(status, ".") : "No schedule posted yet.";
 
   // Small facts ride in the top-right corner as chips.
   const chips = [];
@@ -11772,15 +12620,30 @@ function renderMonthDayCard(dISO) {
   const game = wvuGameOn(dISO);
   if (game) chips.push(`<span class="mdc-chip"><img src="assets/wvu.png" alt="" aria-hidden="true" width="14" height="13">${escapeHTML(wvuGameTitle(game))}</span>`);
   if (onCallEntry(dISO)) chips.push(onCallPillHTML(dISO));
+  const kStretch = stretchesFor(_monthEvts.k).get(dISO);
+  const fire = kStretch ? stretchBadgeHTML(kStretch, _eventWhoMeta("K").name) : "";
 
+  // The consequence, only when it needs attention (a gap or an open block).
   const sentence = daySentence(dISO, g, k, period);
+  const leave = ["G", "K"].map(w => {
+    const ev = (w === "G" ? g : k)[0];
+    return ev ? leaveByHTML(dISO, w, ev.startTime, true) : "";
+  }).join("");
 
   el.hidden = false;
   el.innerHTML = `
-    <div class="mdc-head"><span class="mdc-date">${isToday ? "Today · " : ""}${escapeHTML(head)}</span>${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}</div>
-    ${rows}
-    ${sentence ? `<div class="mdc-verdict${sentence.tone ? ` ${sentence.tone}` : ""}">${sentence.html}</div>` : ""}
+    <div class="mdc-head">
+      <div class="mdc-headtext">
+        <h2 class="mdc-date">${escapeHTML(head)}</h2>
+        <span class="mdc-summary">${escapeHTML(summary)}${fire}</span>
+      </div>
+      ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
+    </div>
+    ${rows.length ? `<ol class="lg-tl quiet">${lgRowsHTML(rows)}</ol>` : ""}
+    ${leave ? `<div class="mdc-leave">${leave}</div>` : ""}
+    ${sentence && sentence.tone === "alert" ? `<div class="mdc-verdict alert">${sentence.html}</div>` : ""}
     <button type="button" class="mdc-more" id="mdcMore">Day details ›</button>`;
+  _lgWireEventRows(el);
   const more = document.getElementById("mdcMore");
   if (more) more.addEventListener("click", e => {
     e.stopPropagation();
@@ -12585,12 +13448,20 @@ const _mp = document.getElementById("monthPrev");
 const _mn = document.getElementById("monthNext");
 if (_mp) _mp.addEventListener("click", () => { if (!_monthPagerGo(-1)) shiftViewMonth(-1); });
 if (_mn) _mn.addEventListener("click", () => { if (!_monthPagerGo(+1)) shiftViewMonth(+1); });
-// Bottom tab bar (mobile)
+// Bottom tab bar (mobile). Tabs: today, schedule (Month), childcare
+// (Requests); profile opens from the account button in the top bar.
 function setMobileTab(tab) {
   document.body.dataset.mobileTab = tab;
   document.querySelectorAll(".bottom-tab").forEach(b => {
-    b.classList.toggle("active", b.dataset.tab === tab);
+    const on = b.dataset.tab === tab;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
+  closeAddMenu();
+  if (tab === "today") renderTodayPane();
+  // The month measures itself (pager height, the selected-day blob), which it
+  // can't do while its pane is hidden, so lay it out again when it shows.
+  if (tab === "schedule" && typeof renderCalendar === "function") renderCalendar();
   // Scroll to top on tab change
   window.scrollTo({ top: 0, behavior: "smooth" });
   // Entering Childcare captures the "just accepted" threshold for this visit
@@ -12608,6 +13479,7 @@ function setMobileTab(tab) {
 document.querySelectorAll(".bottom-tab").forEach(btn => {
   btn.addEventListener("click", () => setMobileTab(btn.dataset.tab));
 });
+document.getElementById("lgAccountBtn")?.addEventListener("click", () => setMobileTab("profile"));
 // Swipe in from the left edge to go back to Schedule. The chat pane hides the
 // header (and its inbox button), so this restores the familiar iOS back
 // gesture instead of forcing a trip to the bottom tabs.
@@ -12622,7 +13494,7 @@ document.querySelectorAll(".bottom-tab").forEach(btn => {
     tracking = false;
     if (e.touches.length !== 1) return;
     const tab = document.body.dataset.mobileTab;
-    if (!tab || tab === "schedule") return;                 // already home
+    if (!tab || tab === "today") return;                    // already home
     // Don't hijack the gesture while a drawer is open — they have their own
     // dismissal and sit above the pane.
     if (document.querySelector(".settings-drawer.open, .partner-drawer.open, .family-drawer.open")) return;
@@ -12640,11 +13512,11 @@ document.querySelectorAll(".bottom-tab").forEach(btn => {
     if (Date.now() - startedAt > MAX_MS) return;
     if (t.clientX - startX < MIN_DX) return;
     if (Math.abs(t.clientY - startY) > MAX_DY) return;
-    setMobileTab("schedule");
+    setMobileTab("today");
   }, { passive: true });
 })();
 // Initialize default mobile tab
-if (!document.body.dataset.mobileTab) document.body.dataset.mobileTab = "schedule";
+if (!document.body.dataset.mobileTab) document.body.dataset.mobileTab = "today";
 document.querySelectorAll("#drawerNav .drawer-nav li[data-page]").forEach(li => {
   li.addEventListener("click", () => showDrawerPage(li.dataset.page));
 });
@@ -12720,8 +13592,10 @@ function closeFamilyDrawer() {
 }
 
 if (_familyBtn)   _familyBtn.addEventListener("click", openFamilyDrawer);
-const _profileInsightsBtn = document.getElementById("profileInsightsBtn");
-if (_profileInsightsBtn) _profileInsightsBtn.addEventListener("click", () => setMobileTab("stats"));
+// Profile rows for what the old header held: the family drawer and the wall
+// message board.
+document.getElementById("profileFamilyBtn")?.addEventListener("click", openFamilyDrawer);
+document.getElementById("profileWallBtn")?.addEventListener("click", () => openWallPost());
 if (_familyClose) _familyClose.addEventListener("click", closeFamilyDrawer);
 if (_familyBackdrop) _familyBackdrop.addEventListener("click", closeFamilyDrawer);
 

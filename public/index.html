@@ -5736,6 +5736,107 @@
   .rq-foot .mc-consequence { margin: 0; }
   .mc-empty { margin: 0; padding: 0 2px; font-size: 14px; line-height: 21px; color: var(--text-2); }
 
+
+  /* ── Sheet close buttons: one round button with a drawn X ── */
+  .as-close, .parse-close, .cgr-close, .wbp-close {
+    position: relative; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--bg-elev2); color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0; line-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: transform .15s ease, background-color .15s ease;
+  }
+  .as-close::after, .parse-close::after, .cgr-close::after, .wbp-close::after { content: ""; position: absolute; inset: -4px; }
+  .as-close:active, .parse-close:active, .cgr-close:active, .wbp-close:active { transform: scale(0.92); }
+  .as-close svg, .parse-close svg, .cgr-close svg, .wbp-close svg { width: 14px; height: 14px; display: block; }
+  .cgr-frow input[type="time"].cgr-input { min-width: 92px; min-height: 34px; text-align: center; box-sizing: border-box; }
+
+  /* ── Date picker (Add Event: life events and schedule blocks) ── */
+  .cgr-scroll > * { flex-shrink: 0; }
+  button.cgr-frow { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .cgr-date-val { display: inline-flex; align-items: center; min-height: 34px; box-sizing: border-box; font-weight: 600; white-space: nowrap; }
+  .cgr-date-row[aria-expanded="true"] .cgr-date-val { background: var(--brand-tint); }
+  .dp-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(0.32,0.72,0,1); position: relative; }
+  .dp-wrap.open { grid-template-rows: 1fr; }
+  .dp-wrap.open::after { content: ""; position: absolute; left: 16px; right: 0; bottom: 0; height: 0.5px; background: var(--sep); }
+  .dp-wrap-in { overflow: hidden; min-height: 0; }
+  .dp { margin: 4px 10px 12px; padding: 16px; border-radius: 24px; background: var(--bg-elev); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 12px 32px -12px rgba(0,0,0,0.18); }
+  .dp-head { display: flex; align-items: center; justify-content: space-between; }
+  .dp-headl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .dp-ico { flex: none; width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-elev2); color: var(--text); display: grid; place-items: center; }
+  .dp-title-clip { position: relative; height: 24px; overflow: hidden; min-width: 0; }
+  .dp-title { margin: 0; font-family: var(--font-display); font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
+  .dp-title span { font-weight: 400; color: var(--text-3); }
+  .dp-title.dp-up { animation: dp-up .32s cubic-bezier(0.22,1,0.36,1); }
+  .dp-title.dp-down { animation: dp-down .32s cubic-bezier(0.22,1,0.36,1); }
+  .dp-nav { display: flex; gap: 4px; }
+  .dp-nav button { width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text-2); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .dp-nav button:active { background: var(--bg-elev2); color: var(--text); }
+  .dp-presets { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .dp-presets button { height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: 600 12px var(--font); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+  .dp-presets button[aria-pressed="true"] { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+  .dp-wd { margin-top: 12px; display: grid; grid-template-columns: repeat(7, 1fr); }
+  .dp-wd span { padding: 4px 0; text-align: center; font-size: 11px; font-weight: 600; color: var(--text-3); }
+  .dp-grid-clip { overflow: hidden; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+  .dp-grid.dp-next { animation: dp-next .34s cubic-bezier(0.22,1,0.36,1); }
+  .dp-grid.dp-prev { animation: dp-prev .34s cubic-bezier(0.22,1,0.36,1); }
+  .dp-cell { position: relative; height: 40px; display: grid; place-items: center; }
+  .dp-band { position: absolute; top: 3px; bottom: 3px; left: 0; right: 0; background: var(--brand-tint); }
+  .dp-band.s { left: 50%; } .dp-band.e { right: 50%; }
+  .dp-band.rl { border-radius: 12px 0 0 12px; } .dp-band.rr { border-radius: 0 12px 12px 0; }
+  .dp-day { position: relative; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: 500 14px var(--font); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+  .dp-day.out { color: var(--text-3); opacity: 0.6; }
+  .dp-day.range { color: var(--brand); font-weight: 600; }
+  .dp-day.edge { background: var(--brand-fill); color: #fff; font-weight: 600; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--brand-fill) 70%, transparent); opacity: 1; }
+  .dp-day.today:not(.edge) { box-shadow: inset 0 0 0 1px var(--text); }
+  .dp-day:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .dp-dot { position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--brand); }
+  .dp-day.edge .dp-dot { background: #fff; }
+  .dp-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .dp-sel { min-width: 0; }
+  .dp-sel-k { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+  .dp-sel-v { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dp-sel-v span { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-3); }
+  .dp-sel-v span.none { margin: 0; font-size: 14px; }
+  .dp-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+  .dp-actions button { height: 36px; padding: 0 12px; border-radius: 10px; border: 0; font: 600 13px var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, opacity .15s; }
+  .dp-actions button:active { transform: scale(0.97); }
+  .dp-actions button:disabled { opacity: 0.4; pointer-events: none; }
+  .dp-clear { background: transparent; color: var(--text-2); }
+  .dp-apply { background: var(--brand-fill); color: #fff; }
+  @keyframes dp-up { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes dp-down { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes dp-next { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes dp-prev { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* ── Motion: tabs, panes and cards ease in ── */
+  @keyframes lg-pane-in { from { opacity: 0; transform: translate3d(calc(var(--lg-dir, 1) * 22px), 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes lg-swap { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes lg-pop-in { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+  .bt-ind { display: none; }
+  @media (max-width: 768px) {
+    .lg-pane-in { animation: lg-pane-in .34s cubic-bezier(0.22,1,0.36,1); }
+    .month-daycard.lg-swap { animation: lg-swap .26s cubic-bezier(0.22,1,0.36,1); }
+    .bottom-tabs.glass .bottom-tabs-inner { position: relative; }
+    .bottom-tabs.glass .bt-ind {
+      display: block; position: absolute; top: 0; left: 0; height: 52px; width: 0; opacity: 0;
+      border-radius: 26px; background: var(--lg-tab-on); pointer-events: none;
+      transition: transform .38s cubic-bezier(0.32,0.72,0,1), width .38s cubic-bezier(0.32,0.72,0,1), opacity .2s ease;
+    }
+    .bottom-tabs.glass .bottom-tab { position: relative; z-index: 1; transition: color .2s ease; }
+    .bottom-tabs.glass .bottom-tab.active { background: transparent; }
+    .bottom-tabs.glass .bottom-tab:active svg { transform: scale(0.92); }
+    .bottom-tabs.glass .bottom-tab svg { transition: transform .15s ease; }
+    body.parse-open .parse-modal { animation: lg-pop-in .32s cubic-bezier(0.22,1,0.36,1); }
+    body.parse-open .parse-backdrop { animation: sbFadeIn .28s ease; }
+    .lg-life-pill, .rq-row, .lg-row-btn, .mc-dd-btn { transition: transform .15s ease, background-color .2s ease; }
+    .lg-life-pill:active, .mc-dd-btn:active { transform: scale(0.97); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lg-pane-in, .month-daycard.lg-swap, .dp-title, .dp-grid, body.parse-open .parse-modal, body.parse-open .parse-backdrop { animation: none !important; }
+    .bottom-tabs.glass .bt-ind, .dp-wrap, .as-close, .parse-close, .cgr-close, .wbp-close { transition: none; }
+  }
+
   @keyframes lg-dd-in { from { opacity: 0; transform: translateY(-10px) scale(.95); } to { opacity: 1; transform: none; } }
   @keyframes lg-dd-item { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
 </style>
@@ -6325,6 +6426,7 @@
      for chrome only; the active tab is still marked by its tint and colour. -->
 <nav class="bottom-tabs glass" id="bottomTabs" aria-label="Main">
   <div class="bottom-tabs-inner">
+    <span class="bt-ind" id="btInd" aria-hidden="true"></span>
     <button class="bottom-tab active" data-tab="today" aria-label="Today">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><circle cx="12" cy="15.5" r="2"/></svg>
       <span class="bt-label">Today</span>
@@ -6382,7 +6484,7 @@
   <div class="as-grab"></div>
   <div class="as-head">
     <div class="as-title">Add a shift</div>
-    <button type="button" class="as-close" id="asCloseBtn" aria-label="Close">✕</button>
+    <button type="button" class="as-close" id="asCloseBtn" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="as-scroll">
     <div class="as-seclabel">Who</div>
@@ -6424,7 +6526,7 @@
       <div class="parse-title">Import from photo</div>
       <div class="parse-sub">Snap a schedule; Nucleus reads the days. Nothing is added until you confirm.</div>
     </div>
-    <button type="button" class="parse-close" id="parseCloseBtn" aria-label="Close">✕</button>
+    <button type="button" class="parse-close" id="parseCloseBtn" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="parse-scroll" id="parseScroll">
     <div class="parse-seg-label">Import for</div>
@@ -6579,7 +6681,7 @@
         <div class="cgr-title" id="cgrTitle">Add Event</div>
         <div class="cgr-sub">Tell the family about a block, conflict, or anything else.</div>
       </div>
-      <button type="button" class="cgr-close" id="cgrCloseBtn" aria-label="Close">✕</button>
+      <button type="button" class="cgr-close" id="cgrCloseBtn" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <div class="cgr-scroll">
@@ -6599,7 +6701,8 @@
 
       <span class="cgr-label">When</span>
       <div class="cgr-group">
-        <div class="cgr-frow"><span class="cgr-frow-label">Date</span><input type="date" class="cgr-input" id="cgrDate"></div>
+        <button type="button" class="cgr-frow cgr-date-row" id="cgrDateRow" aria-expanded="false" aria-controls="cgrDpWrap"><span class="cgr-frow-label">Date</span><span class="cgr-input cgr-date-val" id="cgrDateLabel">—</span></button>
+        <div class="dp-wrap" id="cgrDpWrap"><div class="dp-wrap-in"><div class="dp" id="cgrDp"></div></div></div>
         <div class="cgr-frow"><span class="cgr-frow-label">Starts</span><input type="time" class="cgr-input" id="cgrStart" placeholder="Optional"></div>
         <div class="cgr-frow last"><span class="cgr-frow-label">Ends</span><input type="time" class="cgr-input" id="cgrEnd" placeholder="Optional"></div>
       </div>
@@ -7386,6 +7489,163 @@ function initCaregiverScreen() {
   wireCaregiverRequestModal();
 }
 
+
+// ==================== DATE PICKER (compact, one day or a range) ====================
+// A plain-JS build of the 21st.dev "DatePickerCompact": month title that rolls,
+// a grid that slides, quick dates, and a footer with the selection. First tap
+// sets the first day; a second tap sets the last (either order).
+function createDatePicker(host, opts) {
+  opts = opts || {};
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const WD = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const day0 = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const same = (a, b) => !!a && !!b && a.getTime() === b.getTime();
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fromISO = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const fmt = (d, y) => d.toLocaleDateString("en-US", Object.assign({ month: "short", day: "numeric" }, y ? { year: "numeric" } : {}));
+  const today = day0(new Date());
+  const st = { start: today, end: null, view: new Date(today.getFullYear(), today.getMonth(), 1), focused: today };
+  const PRESETS = [
+    ["today", "Today", () => [today, null]],
+    ["tomorrow", "Tomorrow", () => [add(today, 1), null]],
+    ["week", "Next 7 days", () => [today, add(today, 6)]],
+  ];
+  const CHEV = d => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+  function label() {
+    if (!st.start) return "";
+    if (!st.end || same(st.start, st.end)) return fmt(st.start, true);
+    return `${fmt(st.start)} – ${fmt(st.end, true)}`;
+  }
+  function days() {
+    if (!st.start) return [];
+    const out = [], last = st.end || st.start;
+    for (let d = st.start; d <= last && out.length < 400; d = add(d, 1)) out.push(iso(d));
+    return out;
+  }
+  function showDate(d) {
+    if (d.getMonth() === st.view.getMonth() && d.getFullYear() === st.view.getFullYear()) return 0;
+    const delta = (d.getFullYear() - st.view.getFullYear()) * 12 + d.getMonth() - st.view.getMonth();
+    st.view = new Date(d.getFullYear(), d.getMonth(), 1);
+    return Math.sign(delta);
+  }
+  function changed() { if (opts.onChange) opts.onChange({ start: st.start ? iso(st.start) : "", end: st.end ? iso(st.end) : "" }); }
+
+  function render(dir, refocus) {
+    const v = st.view, first = add(v, -v.getDay());
+    const lo = st.start, hi = st.end || st.start;
+    const cells = Array.from({ length: 42 }, (_, i) => add(first, i));
+    const focusInView = cells.some(d => same(d, st.focused) && d.getMonth() === v.getMonth());
+    const count = st.start ? Math.round(((st.end || st.start) - st.start) / 86400000) + 1 : 0;
+    const active = PRESETS.find(([, , f]) => { const [a, b] = f(); return same(a, st.start) && (b ? same(b, st.end) : !st.end || same(st.end, st.start)); });
+    const grid = cells.map((d, i) => {
+      const inMonth = d.getMonth() === v.getMonth();
+      const isStart = same(d, lo), isEnd = same(d, hi);
+      const inRange = !!lo && d >= lo && d <= hi;
+      const edge = isStart || isEnd, col = i % 7, isToday = same(d, today);
+      const tab = focusInView ? same(d, st.focused) : inMonth && d.getDate() === 1;
+      const band = inRange && !same(lo, hi)
+        ? `<span class="dp-band${isStart ? " s" : ""}${isEnd ? " e" : ""}${!isStart && col === 0 ? " rl" : ""}${!isEnd && col === 6 ? " rr" : ""}" aria-hidden="true"></span>` : "";
+      const cls = ["dp-day", inMonth ? "in" : "out"];
+      if (edge) cls.push("edge"); else if (inRange) cls.push("range");
+      if (isToday) cls.push("today");
+      const al = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (isToday ? ", today" : "");
+      return `<div role="gridcell" aria-selected="${inRange}" class="dp-cell">${band}<button type="button" class="${cls.join(" ")}" data-dp-day="${d.getTime()}" tabindex="${tab ? 0 : -1}" aria-label="${al}"${isToday ? ' aria-current="date"' : ""}>${d.getDate()}${isToday ? '<span class="dp-dot" aria-hidden="true"></span>' : ""}</button></div>`;
+    }).join("");
+    host.innerHTML = `
+      <div class="dp-head">
+        <div class="dp-headl">
+          <span class="dp-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg></span>
+          <span class="dp-title-clip"><h3 class="dp-title${dir > 0 ? " dp-up" : dir < 0 ? " dp-down" : ""}" aria-live="polite">${MONTHS[v.getMonth()]} <span>${v.getFullYear()}</span></h3></span>
+        </div>
+        <div class="dp-nav">
+          <button type="button" data-dp-nav="-1" aria-label="Previous month">${CHEV("m15 18-6-6 6-6")}</button>
+          <button type="button" data-dp-nav="1" aria-label="Next month">${CHEV("m9 18 6-6-6-6")}</button>
+        </div>
+      </div>
+      <div class="dp-presets" role="group" aria-label="Quick dates">${PRESETS.map(([k, l]) => `<button type="button" data-dp-preset="${k}" aria-pressed="${active && active[0] === k ? "true" : "false"}">${l}</button>`).join("")}</div>
+      <div class="dp-wd" aria-hidden="true">${WD.map(w => `<span>${w}</span>`).join("")}</div>
+      <div class="dp-grid-clip"><div class="dp-grid${dir > 0 ? " dp-next" : dir < 0 ? " dp-prev" : ""}" role="grid" aria-label="${MONTHS[v.getMonth()]} ${v.getFullYear()}">${grid}</div></div>
+      <div class="dp-foot">
+        <div class="dp-sel">
+          <p class="dp-sel-k">Selected</p>
+          <p class="dp-sel-v" aria-live="polite">${st.start ? `${label()}<span>${count} ${count === 1 ? "day" : "days"}</span>` : '<span class="none">No dates selected</span>'}</p>
+        </div>
+        <div class="dp-actions">
+          <button type="button" class="dp-clear" data-dp-clear${st.start ? "" : " disabled"}>Clear</button>
+          <button type="button" class="dp-apply" data-dp-done${st.start ? "" : " disabled"}>Done</button>
+        </div>
+      </div>`;
+    if (refocus) { const b = host.querySelector(`[data-dp-day="${st.focused.getTime()}"]`); if (b) b.focus(); }
+  }
+
+  function select(d) {
+    st.focused = d;
+    // The day the sheet opened with is a default, so the first tap replaces it.
+    if (!st.start || st.end || st.fresh) { st.start = d; st.end = null; st.fresh = false; }
+    else if (d < st.start) { st.end = st.start; st.start = d; }
+    else if (same(d, st.start)) { st.end = null; }
+    else st.end = d;
+    render(showDate(d), true);
+    changed();
+  }
+
+  host.addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!t || !host.contains(t)) return;
+    if (t.dataset.dpDay) return select(new Date(+t.dataset.dpDay));
+    if (t.dataset.dpNav) {
+      const n = +t.dataset.dpNav;
+      st.view = new Date(st.view.getFullYear(), st.view.getMonth() + n, 1);
+      render(n);
+      const b = host.querySelector(`[data-dp-nav="${n}"]`); if (b) b.focus();
+      return;
+    }
+    if (t.dataset.dpPreset) {
+      const pr = PRESETS.find(x => x[0] === t.dataset.dpPreset); if (!pr) return;
+      const [a, b] = pr[2]();
+      st.start = a; st.end = b; st.focused = b || a;
+      render(showDate(a)); changed();
+      return;
+    }
+    if (t.hasAttribute("data-dp-clear")) { st.start = null; st.end = null; render(0); changed(); return; }
+    if (t.hasAttribute("data-dp-done")) { if (opts.onDone) opts.onDone(); }
+  });
+  host.addEventListener("keydown", e => {
+    if (!e.target.closest || !e.target.closest("[data-dp-day]")) return;
+    const f = st.focused, moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    let next = null;
+    if (e.key in moves) next = add(f, moves[e.key]);
+    else if (e.key === "PageUp") next = new Date(f.getFullYear(), f.getMonth() - 1, f.getDate());
+    else if (e.key === "PageDown") next = new Date(f.getFullYear(), f.getMonth() + 1, f.getDate());
+    else if (e.key === "Home") next = add(f, -f.getDay());
+    else if (e.key === "End") next = add(f, 6 - f.getDay());
+    if (!next) return;
+    e.preventDefault();
+    st.focused = next;
+    render(showDate(next), true);
+  });
+  host.addEventListener("focusin", e => {
+    const b = e.target.closest && e.target.closest("[data-dp-day]");
+    if (b) st.focused = new Date(+b.dataset.dpDay);
+  });
+
+  render(0);
+  return {
+    el: host, label, days,
+    get: () => ({ start: st.start ? iso(st.start) : "", end: st.end ? iso(st.end) : "" }),
+    set(a, b) {
+      st.start = fromISO(a); st.end = fromISO(b);
+      st.fresh = !st.end;
+      const base = st.start || today;
+      st.focused = st.end || base;
+      st.view = new Date(base.getFullYear(), base.getMonth(), 1);
+      render(0); changed();
+    },
+  };
+}
+
 // ==================== REQUEST EVENT MODAL ====================
 // Opened from the "+" speed-dial (Add Event) and the caregiver Profile. Posts
 // straight to the calendar — no approval — and the Cloud Function notifies
@@ -7409,12 +7669,12 @@ function openCaregiverRequestModal() {
   // Default date = today
   const now = new Date();
   const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const dateEl = document.getElementById("cgrDate");
   const startEl = document.getElementById("cgrStart");
   const endEl = document.getElementById("cgrEnd");
   const notesEl = document.getElementById("cgrNotes");
   const err = document.getElementById("cgrErr");
-  if (dateEl)  dateEl.value = iso;
+  if (_cgrDP) _cgrDP.set(iso, null);
+  _cgrToggleDp(false);
   if (startEl) startEl.value = "";
   if (endEl)   endEl.value = "";
   if (notesEl) notesEl.value = "";
@@ -7422,6 +7682,23 @@ function openCaregiverRequestModal() {
   _syncCgrSegs();
   document.body.classList.remove("cgr-closing");
   document.body.classList.add("cgr-open");
+}
+
+// The date row's picker: one day, or a first and last day.
+let _cgrDP = null;
+function _cgrToggleDp(open) {
+  const row = document.getElementById("cgrDateRow"), wrap = document.getElementById("cgrDpWrap");
+  if (!row || !wrap) return;
+  const on = open == null ? !wrap.classList.contains("open") : !!open;
+  wrap.classList.toggle("open", on);
+  wrap.inert = !on;
+  row.setAttribute("aria-expanded", on ? "true" : "false");
+  if (on) setTimeout(() => wrap.scrollIntoView({ block: "nearest", behavior: "smooth" }), 240);
+}
+function _cgrSyncDateLabel() {
+  const el = document.getElementById("cgrDateLabel");
+  if (!el || !_cgrDP) return;
+  el.textContent = _cgrDP.label() || "Pick a date";
 }
 
 function closeCaregiverRequestModal() {
@@ -7456,6 +7733,15 @@ function wireCaregiverRequestModal() {
     typeSeg.querySelectorAll("[data-cgr-type]").forEach(b =>
       b.addEventListener("click", () => { _cgrType = b.dataset.cgrType; _syncCgrSegs(); }));
   }
+  const dpHost = document.getElementById("cgrDp");
+  if (dpHost && !_cgrDP) {
+    _cgrDP = createDatePicker(dpHost, {
+      onChange: _cgrSyncDateLabel,
+      onDone: () => _cgrToggleDp(false),
+    });
+    document.getElementById("cgrDateRow")?.addEventListener("click", () => _cgrToggleDp());
+    _cgrSyncDateLabel();
+  }
   const whoSeg = document.getElementById("cgrWhoSeg");
   if (whoSeg && !whoSeg.__wired) {
     whoSeg.__wired = true;
@@ -7466,7 +7752,6 @@ function wireCaregiverRequestModal() {
 
 async function submitCaregiverRequest() {
   if (!householdId || !currentUser) return;
-  const dateEl = document.getElementById("cgrDate");
   const startEl = document.getElementById("cgrStart");
   const endEl = document.getElementById("cgrEnd");
   const notesEl = document.getElementById("cgrNotes");
@@ -7476,8 +7761,10 @@ async function submitCaregiverRequest() {
   const showErr = (msg) => { if (err) { err.style.display = "block"; err.textContent = msg; } };
   if (err) { err.style.display = "none"; err.textContent = ""; }
 
-  const date = (dateEl && dateEl.value || "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { showErr("Pick a date."); return; }
+  // One day, or every day from the first to the last picked.
+  const dates = _cgrDP ? _cgrDP.days() : [];
+  if (!dates.length) { showErr("Pick a date."); return; }
+  if (dates.length > 31) { showErr("Pick 31 days or fewer."); return; }
   const startTime = (startEl && startEl.value) || "";
   const endTime = (endEl && endEl.value) || "";
   const comments = (notesEl && notesEl.value || "").trim();
@@ -7491,23 +7778,29 @@ async function submitCaregiverRequest() {
     : "Family";
 
   if (submit) submit.disabled = true;
+  let added = 0;
   try {
     // Posts straight to the calendar — no approval — through the
     // caregiverAction function. Its schedule-additions trigger notifies the
-    // household of new events.
-    if (_cgrType === "block") {
-      // Schedule Block → a red-striped day (household-wide). Person is folded
-      // into the label since blocks aren't per-person in the model.
-      const label = (_cgrWho !== "family" ? `${whoName}: ` : "") + (comments || "Schedule block");
-      await caregiverCall({ action: "addBlock", date, label });
-    } else {
-      // Life Event → state.events, attributed to the chosen person.
-      await caregiverCall({ action: "addEvent", date, title: comments, who: _cgrWho, startTime, endTime });
+    // household of new events. The function takes one day per call, so a
+    // range is one call per day.
+    for (const date of dates) {
+      if (_cgrType === "block") {
+        // Schedule Block → a red-striped day (household-wide). Person is folded
+        // into the label since blocks aren't per-person in the model.
+        const label = (_cgrWho !== "family" ? `${whoName}: ` : "") + (comments || "Schedule block");
+        await caregiverCall({ action: "addBlock", date, label });
+      } else {
+        // Life Event → state.events, attributed to the chosen person.
+        await caregiverCall({ action: "addEvent", date, title: comments, who: _cgrWho, startTime, endTime });
+      }
+      added++;
     }
     closeCaregiverRequestModal();
   } catch (e) {
     console.error("request-event submit failed:", e);
-    showErr(caregiverCallError(e, "Couldn't add it. Check your connection and try again."));
+    const msg = caregiverCallError(e, "Couldn't add it. Check your connection and try again.");
+    showErr(added ? `Added ${added} of ${dates.length} days. ${msg}` : msg);
   } finally {
     if (submit) submit.disabled = false;
   }
@@ -12137,7 +12430,6 @@ function _quietMonthCellHTML(day, cell, da, o) {
   return `<button type="button" class="${cls.join(" ")}" data-date="${dISO}" aria-label="${escapeAttr(aria.join(", "))}"${o.selected ? ' aria-pressed="true"' : ""}>
     <span class="qm-num">${day.getDate()}</span>
     <span class="qm-dots">${_quietDot("g", cell.gOnDay)}${_quietDot("k", cell.kOnDay)}${_quietDot("d", cell.dOnDay)}</span>
-    ${onCallMarkHTML(dISO)}
   </button>`;
 }
 
@@ -12622,6 +12914,7 @@ function renderMonthDayCard(dISO) {
   if (onCallEntry(dISO)) chips.push(onCallPillHTML(dISO));
   const kStretch = stretchesFor(_monthEvts.k).get(dISO);
   const fire = kStretch ? stretchBadgeHTML(kStretch, _eventWhoMeta("K").name) : "";
+  if (fire) chips.push(fire);   // the streak sits beside the on-call chip
 
   // The consequence, only when it needs attention (a gap or an open block).
   const sentence = daySentence(dISO, g, k, period);
@@ -12631,11 +12924,15 @@ function renderMonthDayCard(dISO) {
   }).join("");
 
   el.hidden = false;
+  if (el.dataset.day !== dISO) {
+    el.dataset.day = dISO;
+    el.classList.remove("lg-swap"); void el.offsetWidth; el.classList.add("lg-swap");
+  }
   el.innerHTML = `
     <div class="mdc-head">
       <div class="mdc-headtext">
         <h2 class="mdc-date">${escapeHTML(head)}</h2>
-        <span class="mdc-summary">${escapeHTML(summary)}${fire}</span>
+        <span class="mdc-summary">${escapeHTML(summary)}</span>
       </div>
       ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
     </div>
@@ -13450,7 +13747,29 @@ if (_mp) _mp.addEventListener("click", () => { if (!_monthPagerGo(-1)) shiftView
 if (_mn) _mn.addEventListener("click", () => { if (!_monthPagerGo(+1)) shiftViewMonth(+1); });
 // Bottom tab bar (mobile). Tabs: today, schedule (Month), childcare
 // (Requests); profile opens from the account button in the top bar.
+// The highlight under the active tab slides to it (no highlight on Profile).
+function _placeTabInd() {
+  const ind = document.getElementById("btInd");
+  if (!ind) return;
+  const on = document.querySelector("#bottomTabs .bottom-tab.active");
+  if (!on || !on.offsetWidth) { ind.style.opacity = "0"; return; }
+  ind.style.width = on.offsetWidth + "px";
+  ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  ind.style.opacity = "1";
+}
+const _TAB_ORDER = ["today", "schedule", "childcare", "profile"];
+function _animatePane(tab, from) {
+  if (!_isSheetMode() || tab === from) return;
+  const dir = _TAB_ORDER.indexOf(tab) >= _TAB_ORDER.indexOf(from) ? 1 : -1;
+  document.querySelectorAll(`.pane-${tab}`).forEach(el => {
+    el.style.setProperty("--lg-dir", dir);
+    el.classList.remove("lg-pane-in");
+    void el.offsetWidth;   // restart the animation
+    el.classList.add("lg-pane-in");
+  });
+}
 function setMobileTab(tab) {
+  const _from = document.body.dataset.mobileTab;
   document.body.dataset.mobileTab = tab;
   document.querySelectorAll(".bottom-tab").forEach(b => {
     const on = b.dataset.tab === tab;
@@ -13458,6 +13777,7 @@ function setMobileTab(tab) {
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   closeAddMenu();
+  _placeTabInd();
   if (tab === "today") renderTodayPane();
   // The month measures itself (pager height, the selected-day blob), which it
   // can't do while its pane is hidden, so lay it out again when it shows.
@@ -13475,7 +13795,13 @@ function setMobileTab(tab) {
     const p = document.getElementById("paneProfile");
     if (p) p.classList.remove("show-account");
   }
+  _animatePane(tab, _from);
 }
+(function () {
+  const nav = document.getElementById("bottomTabs");
+  if (nav && window.ResizeObserver) new ResizeObserver(_placeTabInd).observe(nav);
+  window.addEventListener("resize", _placeTabInd);
+})();
 document.querySelectorAll(".bottom-tab").forEach(btn => {
   btn.addEventListener("click", () => setMobileTab(btn.dataset.tab));
 });

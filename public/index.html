@@ -2412,13 +2412,6 @@
   /* Whose it is: her avatar, then the pill. */
   .mdc-oncall { display: inline-flex; align-items: center; gap: 6px; }
   .mdc-oncall-av { width: 24px; height: 24px; font-size: 10px; }
-  .oncall-mark { position: absolute; display: flex; color: var(--person-k); pointer-events: none; }
-  .oncall-mark[data-pending="1"] { color: #b26a00; }
-  .oncall-mark svg { display: block; }
-  .qm-cell .oncall-mark { top: 3px; right: 4px; }
-  .qm-cell .oncall-mark svg { width: 11px; height: 11px; }
-  .cal-cell:not(.qm-cell) .oncall-mark { left: 6px; bottom: 6px; }
-  .cal-cell:not(.qm-cell) .oncall-mark svg { width: 14px; height: 14px; }
   .oncall-list-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
   .oncall-list-row .oncall-date { flex: 1; font-size: 14px; }
 
@@ -2462,7 +2455,8 @@
     letter-spacing: -0.01em;
     padding-top: 2px;
   }
-  .mdc-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .mdc-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+  .mdc-oncall-group { display: inline-flex; align-items: center; gap: 6px; }
   .mdc-chip {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 3px 8px;
@@ -5594,7 +5588,6 @@
     .cal-grid.quiet .qm-cell.selected.has-block::before { background: #fff; border-color: #fff; }
     .cal-grid.quiet .qm-cell.selected.has-block.block-open::before { background: none; }
     .cal-grid.quiet .qm-cell.selected.qm-gap .qm-num { outline-color: #fff; }
-    .cal-grid.quiet .qm-cell.selected .oncall-mark { color: #fff; }
 
     .qm-goo { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; filter: url(#lg-goo); }
     .qm-goo.on { opacity: 1; }
@@ -5738,6 +5731,174 @@
 
   @keyframes lg-dd-in { from { opacity: 0; transform: translateY(-10px) scale(.95); } to { opacity: 1; transform: none; } }
   @keyframes lg-dd-item { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
+  /* ===== Sheet close button (Add Event, Add a shift, Import, nucleusAI) =====
+     One drawn X, centred in a 30px disc; the ::before keeps the 44px tap
+     target. `button.sheet-x` outranks each sheet's older rule. */
+  button.sheet-x {
+    position: relative; flex: none; align-self: flex-start;
+    width: 30px; height: 30px; margin: 2px 0 0; padding: 0; border: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s ease, transform .15s ease;
+  }
+  button.sheet-x::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+  button.sheet-x svg { display: block; width: 12px; height: 12px; }
+  button.sheet-x:active { transform: scale(0.92); background: color-mix(in srgb, var(--text) 16%, transparent); }
+  button.sheet-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .as-head button.sheet-x { align-self: center; margin: 0; }
+
+  .bt-thumb { display: none; }
+
+  /* ===== Compact date picker (createDatePicker) =====
+     Opens in place under a sheet's Date row: the panel folds open on a
+     grid-template-rows ease, months slide sideways, the title slides up. */
+  .ndp-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s cubic-bezier(.32,.72,0,1); }
+  .ndp-collapse.open { grid-template-rows: 1fr; }
+  .ndp-collapse > .ndp-clip { min-height: 0; overflow: hidden; }
+  .ndp-collapse:not(.open) > .ndp-clip { visibility: hidden; transition: visibility 0s .36s; }
+  .ndp { padding: 6px 14px 14px; color: var(--text); font-family: var(--font); }
+  .ndp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
+  .ndp-head-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ndp-icon {
+    width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px;
+    background: var(--brand-tint, color-mix(in srgb, var(--brand) 14%, transparent)); color: var(--brand);
+  }
+  .ndp-icon svg { width: 16px; height: 16px; display: block; }
+  .ndp-title-wrap { position: relative; height: 24px; width: 168px; overflow: hidden; }
+  .ndp-title {
+    position: absolute; inset: 0; margin: 0; white-space: nowrap;
+    font-family: var(--font-display); font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--text);
+  }
+  .ndp-title span { font-weight: 400; color: var(--text-3); }
+  .ndp-nav { display: flex; gap: 4px; }
+  .ndp-navbtn {
+    width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--sep); border-radius: 10px; background: transparent; color: var(--text-2);
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .15s ease, transform .15s ease;
+  }
+  .ndp-navbtn:active { transform: scale(0.94); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .ndp-navbtn svg { width: 16px; height: 16px; display: block; }
+  .ndp-presets { display: flex; gap: 6px; margin-top: 12px; }
+  .ndp-preset {
+    height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid var(--sep);
+    background: transparent; color: var(--text-2); font-family: var(--font); font-size: 12px; font-weight: 600;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .18s ease, color .18s ease, border-color .18s ease;
+  }
+  .ndp-preset[aria-pressed="true"] { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+  .ndp-wk { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 10px; }
+  .ndp-wk span { text-align: center; padding: 4px 0; font-size: 11px; font-weight: 600; color: var(--text-3); }
+  .ndp-gridwrap { position: relative; overflow: hidden; touch-action: pan-y; }
+  .ndp-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+  .ndp-day {
+    position: relative; justify-self: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 12px;
+    display: grid; place-items: center; background: transparent; color: var(--text);
+    font-family: var(--font); font-size: 14px; font-variant-numeric: tabular-nums;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s ease, color .15s ease, box-shadow .2s ease, transform .15s ease;
+  }
+  .ndp-day:active { transform: scale(0.92); }
+  .ndp-day.out { color: var(--text-3); opacity: .55; }
+  .ndp-day.today { box-shadow: inset 0 0 0 1px var(--text-2); }
+  .ndp-day.today::after {
+    content: ""; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px;
+    border-radius: 50%; background: var(--brand);
+  }
+  .ndp-day.sel {
+    background: var(--brand-fill); color: #fff; font-weight: 600;
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--brand-fill) 70%, transparent);
+  }
+  .ndp-day.sel::after { background: #fff; }
+  .ndp-day:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .ndp-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--sep);
+  }
+  .ndp-sel-label { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .ndp-sel { margin: 1px 0 0; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ndp-apply {
+    flex: none; height: 34px; padding: 0 16px; border: 0; border-radius: 17px;
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--brand-fill); color: #fff; font-family: var(--font); font-size: 14px; font-weight: 600;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, background-color .2s ease;
+  }
+  .ndp-apply:active { transform: scale(0.96); }
+  .ndp-apply svg { width: 13px; height: 13px; display: block; }
+  .ndp-enter-next { animation: ndpInNext .34s cubic-bezier(.32,.72,0,1) backwards; }
+  .ndp-enter-prev { animation: ndpInPrev .34s cubic-bezier(.32,.72,0,1) backwards; }
+  .ndp-exit { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }
+  .ndp-exit.ndp-exit-next { animation: ndpOutNext .3s cubic-bezier(.32,.72,0,1) forwards; }
+  .ndp-exit.ndp-exit-prev { animation: ndpOutPrev .3s cubic-bezier(.32,.72,0,1) forwards; }
+  .ndp-title.ndp-enter-next { animation-name: ndpUpIn; }
+  .ndp-title.ndp-enter-prev { animation-name: ndpDownIn; }
+  .ndp-title.ndp-exit-next { animation-name: ndpUpOut; }
+  .ndp-title.ndp-exit-prev { animation-name: ndpDownOut; }
+  @keyframes ndpInNext { from { opacity: 0; transform: translateX(40px); } }
+  @keyframes ndpInPrev { from { opacity: 0; transform: translateX(-40px); } }
+  @keyframes ndpOutNext { to { opacity: 0; transform: translateX(-40px); } }
+  @keyframes ndpOutPrev { to { opacity: 0; transform: translateX(40px); } }
+  @keyframes ndpUpIn { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes ndpDownIn { from { opacity: 0; transform: translateY(-14px); } }
+  @keyframes ndpUpOut { to { opacity: 0; transform: translateY(-14px); } }
+  @keyframes ndpDownOut { to { opacity: 0; transform: translateY(14px); } }
+  /* The sheets scroll in a flex column: keep their blocks from squeezing
+     (and clipping) when the picker adds height. */
+  .cgr-scroll > *, .as-scroll > * { flex-shrink: 0; }
+  /* The row that opens it */
+  .cgr-frow .cgr-date-btn { cursor: pointer; transition: background-color .2s ease; -webkit-tap-highlight-color: transparent; }
+  .cgr-frow .cgr-date-btn[aria-expanded="true"] { background: var(--brand-fill); color: #fff; }
+  .as-row[aria-expanded="true"] .as-row-val { color: var(--brand); }
+  .as-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+  /* ===== Smooth tab and card changes (phone) =====
+     setMobileTab() sets body.tab-switching for one beat: the arriving pane's
+     blocks ease in from the side you're heading to, a little staggered. The
+     glass pill's highlight slides between tabs (.bt-thumb). Fill is
+     backwards only, so nothing is left transformed (fixed sheets and
+     backdrop blur inside stay correct). */
+  @media (max-width: 768px) {
+    body.tab-switching .pane-today > *,
+    body.tab-switching .pane-schedule > :not(.cal-sheet-backdrop),
+    body.tab-switching .pane-childcare > *,
+    body.tab-switching .pane-profile > * { animation: nTabInNext .42s cubic-bezier(.32,.72,0,1) backwards; }
+    body.tab-switching[data-tab-dir="prev"] .pane-today > *,
+    body.tab-switching[data-tab-dir="prev"] .pane-schedule > :not(.cal-sheet-backdrop),
+    body.tab-switching[data-tab-dir="prev"] .pane-childcare > *,
+    body.tab-switching[data-tab-dir="prev"] .pane-profile > * { animation-name: nTabInPrev; }
+    body.tab-switching :is(.pane-today, .pane-schedule, .pane-childcare, .pane-profile) > :nth-child(2) { animation-delay: 25ms; }
+    body.tab-switching :is(.pane-today, .pane-schedule, .pane-childcare, .pane-profile) > :nth-child(3) { animation-delay: 50ms; }
+    body.tab-switching :is(.pane-today, .pane-schedule, .pane-childcare, .pane-profile) > :nth-child(n+4) { animation-delay: 75ms; }
+
+    .bottom-tabs.glass .bottom-tabs-inner { position: relative; }
+    .bottom-tabs.glass .bt-thumb {
+      display: block; position: absolute; top: 0; left: 0; height: 100%; width: 0; z-index: 0;
+      border-radius: 26px; background: var(--lg-tab-on); pointer-events: none; opacity: 0;
+      transition: transform .44s cubic-bezier(.32,.72,0,1), width .44s cubic-bezier(.32,.72,0,1), opacity .2s ease;
+    }
+    .bottom-tabs.glass .bt-thumb.ready { opacity: 1; }
+    .bottom-tabs.glass .bt-thumb.instant { transition: none; }
+    .bottom-tabs.glass.has-thumb .bottom-tab { position: relative; z-index: 1; background: transparent; transition: color .25s ease; }
+    .bottom-tabs.glass.has-thumb .bottom-tab.active { background: transparent; }
+    .bottom-tabs.glass .bottom-tab:active svg { transform: scale(0.9); }
+    .bottom-tabs.glass .bottom-tab svg { transition: transform .15s ease; }
+
+    /* The month's day card: the new day slides in from the side it's on. */
+    .month-daycard.mdc-swap-next > * { animation: nCardInNext .34s cubic-bezier(.32,.72,0,1) backwards; }
+    .month-daycard.mdc-swap-prev > * { animation: nCardInPrev .34s cubic-bezier(.32,.72,0,1) backwards; }
+    .month-daycard.mdc-swap-next > :nth-child(n+2),
+    .month-daycard.mdc-swap-prev > :nth-child(n+2) { animation-delay: 30ms; }
+  }
+  @keyframes nTabInNext { from { opacity: 0; transform: translateX(22px); } }
+  @keyframes nTabInPrev { from { opacity: 0; transform: translateX(-22px); } }
+  @keyframes nCardInNext { from { opacity: 0; transform: translateX(14px); } }
+  @keyframes nCardInPrev { from { opacity: 0; transform: translateX(-14px); } }
+  @media (prefers-reduced-motion: reduce) {
+    body.tab-switching :is(.pane-today, .pane-schedule, .pane-childcare, .pane-profile) > *,
+    .month-daycard[class*="mdc-swap"] > *,
+    .ndp-enter-next, .ndp-enter-prev, .ndp-exit { animation: none !important; }
+    .ndp-exit { display: none; }
+    .ndp-collapse, .bottom-tabs.glass .bt-thumb { transition: none; }
+  }
 </style>
 </head>
 <body>
@@ -6181,7 +6342,7 @@
         <div class="ask-title">nucleus<span style="opacity:0.55;font-weight:600;">AI</span></div>
         <div class="ask-sub">Schedule changes in plain English</div>
       </div>
-      <button type="button" class="ask-close" id="askCloseBtn" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="ask-close sheet-x" id="askCloseBtn" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
     </div>
     <div class="ask-weekstrip" id="askWeekStrip">
       <div class="ask-weekstrip-head">
@@ -6325,6 +6486,7 @@
      for chrome only; the active tab is still marked by its tint and colour. -->
 <nav class="bottom-tabs glass" id="bottomTabs" aria-label="Main">
   <div class="bottom-tabs-inner">
+    <span class="bt-thumb" id="btThumb" aria-hidden="true"></span>
     <button class="bottom-tab active" data-tab="today" aria-label="Today">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><circle cx="12" cy="15.5" r="2"/></svg>
       <span class="bt-label">Today</span>
@@ -6382,7 +6544,7 @@
   <div class="as-grab"></div>
   <div class="as-head">
     <div class="as-title">Add a shift</div>
-    <button type="button" class="as-close" id="asCloseBtn" aria-label="Close">✕</button>
+    <button type="button" class="as-close sheet-x" id="asCloseBtn" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
   </div>
   <div class="as-scroll">
     <div class="as-seclabel">Who</div>
@@ -6393,11 +6555,12 @@
     </div>
     <div class="as-seclabel">When</div>
     <div class="as-group">
-      <div class="as-row" id="asDateRow">
+      <div class="as-row" id="asDateRow" role="button" tabindex="0" aria-expanded="false" aria-controls="asDatePicker">
         <span class="as-row-key">Date</span>
         <span class="as-row-val" id="asDateLabel">—</span>
-        <input type="date" id="asDate" class="as-row-input" aria-label="Date">
+        <input type="hidden" id="asDate">
       </div>
+      <div class="ndp-collapse" id="asDatePicker"></div>
       <div class="as-row-sep"></div>
       <div class="as-row" id="asShiftRow">
         <span class="as-row-key">Shift</span>
@@ -6424,7 +6587,7 @@
       <div class="parse-title">Import from photo</div>
       <div class="parse-sub">Snap a schedule; Nucleus reads the days. Nothing is added until you confirm.</div>
     </div>
-    <button type="button" class="parse-close" id="parseCloseBtn" aria-label="Close">✕</button>
+    <button type="button" class="parse-close sheet-x" id="parseCloseBtn" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
   </div>
   <div class="parse-scroll" id="parseScroll">
     <div class="parse-seg-label">Import for</div>
@@ -6579,7 +6742,7 @@
         <div class="cgr-title" id="cgrTitle">Add Event</div>
         <div class="cgr-sub">Tell the family about a block, conflict, or anything else.</div>
       </div>
-      <button type="button" class="cgr-close" id="cgrCloseBtn" aria-label="Close">✕</button>
+      <button type="button" class="cgr-close sheet-x" id="cgrCloseBtn" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
     </div>
 
     <div class="cgr-scroll">
@@ -6599,7 +6762,8 @@
 
       <span class="cgr-label">When</span>
       <div class="cgr-group">
-        <div class="cgr-frow"><span class="cgr-frow-label">Date</span><input type="date" class="cgr-input" id="cgrDate"></div>
+        <div class="cgr-frow"><span class="cgr-frow-label" id="cgrDateLabel">Date</span><button type="button" class="cgr-input cgr-date-btn" id="cgrDateBtn" aria-expanded="false" aria-controls="cgrDatePicker" aria-describedby="cgrDateLabel">—</button><input type="hidden" id="cgrDate"></div>
+        <div class="ndp-collapse" id="cgrDatePicker"></div>
         <div class="cgr-frow"><span class="cgr-frow-label">Starts</span><input type="time" class="cgr-input" id="cgrStart" placeholder="Optional"></div>
         <div class="cgr-frow last"><span class="cgr-frow-label">Ends</span><input type="time" class="cgr-input" id="cgrEnd" placeholder="Optional"></div>
       </div>
@@ -7127,6 +7291,7 @@ function enterApp() {
     return;
   }
   showScreen("app");
+  requestAnimationFrame(() => _placeTabThumb(false));
   updateUserBar();
   applyRoleRestrictions();
   initFirestoreSync();
@@ -7386,6 +7551,243 @@ function initCaregiverScreen() {
   wireCaregiverRequestModal();
 }
 
+// ==================== COMPACT DATE PICKER ====================
+// The date picker in the Add Event and Add a shift sheets (after the
+// DatePickerCompact component the user picked, re-drawn in Nucleus tokens and
+// trimmed to one date). It folds open under the sheet's Date row: a month
+// title that slides up or down, prev/next, quick picks, a grid that slides
+// sideways (buttons, arrow keys or a swipe), and Apply. Apply hands back an
+// ISO date and folds the panel shut.
+var _NDP_MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+var _NDP_WEEKDAYS = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+var _ndpReduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var _ndpISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+var _ndpDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+var _ndpAdd = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+function createDatePicker(mount, { onApply, onToggle } = {}) {
+  const today = () => _ndpDay(new Date());
+  let selected = today();
+  let view = new Date(selected.getFullYear(), selected.getMonth(), 1);
+  let focused = selected;
+  let applyTimer = 0;
+
+  mount.innerHTML = `
+    <div class="ndp-clip">
+      <div class="ndp" role="group" aria-label="Choose a date">
+        <div class="ndp-head">
+          <div class="ndp-head-l">
+            <span class="ndp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg></span>
+            <div class="ndp-title-wrap" aria-live="polite"></div>
+          </div>
+          <div class="ndp-nav">
+            <button type="button" class="ndp-navbtn" data-ndp-go="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button type="button" class="ndp-navbtn" data-ndp-go="1" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+          </div>
+        </div>
+        <div class="ndp-presets" role="group" aria-label="Quick picks">
+          <button type="button" class="ndp-preset" data-ndp-preset="0">Today</button>
+          <button type="button" class="ndp-preset" data-ndp-preset="1">Tomorrow</button>
+          <button type="button" class="ndp-preset" data-ndp-preset="7">In a week</button>
+        </div>
+        <div class="ndp-wk" aria-hidden="true">${_NDP_WEEKDAYS.map(w => `<span>${w}</span>`).join("")}</div>
+        <div class="ndp-gridwrap"></div>
+        <div class="ndp-foot">
+          <div style="min-width:0">
+            <p class="ndp-sel-label">Selected</p>
+            <p class="ndp-sel" aria-live="polite"></p>
+          </div>
+          <button type="button" class="ndp-apply">Apply</button>
+        </div>
+      </div>
+    </div>`;
+  const titleWrap = mount.querySelector(".ndp-title-wrap");
+  const gridWrap = mount.querySelector(".ndp-gridwrap");
+  const selEl = mount.querySelector(".ndp-sel");
+  const applyBtn = mount.querySelector(".ndp-apply");
+
+  const viewKey = () => `${view.getFullYear()}-${view.getMonth()}`;
+  const titleHTML = () => `${_NDP_MONTHS[view.getMonth()]} <span>${view.getFullYear()}</span>`;
+
+  function gridHTML() {
+    const first = _ndpAdd(view, -view.getDay());
+    const t = today();
+    const focusIn = focused.getMonth() === view.getMonth() && focused.getFullYear() === view.getFullYear();
+    let html = "";
+    for (let i = 0; i < 42; i++) {
+      const d = _ndpAdd(first, i);
+      const inMonth = d.getMonth() === view.getMonth();
+      const isSel = d.getTime() === selected.getTime();
+      const isToday = d.getTime() === t.getTime();
+      const tabbable = focusIn ? d.getTime() === focused.getTime() : (inMonth && d.getDate() === 1);
+      const label = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (isToday ? ", today" : "");
+      html += `<button type="button" role="gridcell" class="ndp-day${inMonth ? "" : " out"}${isSel ? " sel" : ""}${isToday ? " today" : ""}" data-ndp-day="${_ndpISO(d)}" tabindex="${tabbable ? 0 : -1}" aria-label="${label}"${isSel ? ' aria-selected="true"' : ""}${isToday ? ' aria-current="date"' : ""}>${d.getDate()}</button>`;
+    }
+    return html;
+  }
+
+  // Swap the title and grid. dir: 1 = later month, -1 = earlier, 0 = in place.
+  function paint(dir) {
+    const reduce = _ndpReduced();
+    const newTitle = document.createElement("h3");
+    newTitle.className = "ndp-title";
+    newTitle.innerHTML = titleHTML();
+    const newGrid = document.createElement("div");
+    newGrid.className = "ndp-grid";
+    newGrid.setAttribute("role", "grid");
+    newGrid.setAttribute("aria-label", `${_NDP_MONTHS[view.getMonth()]} ${view.getFullYear()}`);
+    newGrid.dataset.view = viewKey();
+    newGrid.innerHTML = gridHTML();
+    const oldTitle = titleWrap.querySelector(".ndp-title:not(.ndp-exit)");
+    const oldGrid = gridWrap.querySelector(".ndp-grid:not(.ndp-exit)");
+    if (dir && !reduce) {
+      const tag = dir > 0 ? "next" : "prev";
+      for (const old of [oldTitle, oldGrid]) {
+        if (!old) continue;
+        old.classList.add("ndp-exit", `ndp-exit-${tag}`);
+        old.setAttribute("aria-hidden", "true");
+        old.addEventListener("animationend", () => old.remove(), { once: true });
+        setTimeout(() => old.remove(), 450);   // in case animationend never comes
+      }
+      newTitle.classList.add(`ndp-enter-${tag}`);
+      newGrid.classList.add(`ndp-enter-${tag}`);
+    } else {
+      titleWrap.querySelectorAll(".ndp-title").forEach(n => n.remove());
+      gridWrap.querySelectorAll(".ndp-grid").forEach(n => n.remove());
+    }
+    titleWrap.appendChild(newTitle);
+    gridWrap.appendChild(newGrid);
+    paintFooter();
+  }
+
+  function paintFooter() {
+    selEl.textContent = selected.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    const t = today();
+    mount.querySelectorAll("[data-ndp-preset]").forEach(b =>
+      b.setAttribute("aria-pressed", String(_ndpAdd(t, +b.dataset.ndpPreset).getTime() === selected.getTime())));
+    applyBtn.innerHTML = "Apply";
+  }
+
+  function goMonth(delta) {
+    view = new Date(view.getFullYear(), view.getMonth() + delta, 1);
+    paint(delta);
+  }
+  // Show the month a date is in (sliding toward it), or repaint in place.
+  function showDate(d, focus) {
+    const delta = (d.getFullYear() - view.getFullYear()) * 12 + d.getMonth() - view.getMonth();
+    if (delta) view = new Date(d.getFullYear(), d.getMonth(), 1);
+    paint(Math.sign(delta));
+    if (focus) {
+      const el = gridWrap.querySelector(`.ndp-grid:not(.ndp-exit) [data-ndp-day="${_ndpISO(d)}"]`);
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+  function select(d, focus) {
+    selected = _ndpDay(d);
+    focused = selected;
+    showDate(selected, focus);
+  }
+
+  mount.addEventListener("click", e => {
+    const day = e.target.closest("[data-ndp-day]");
+    if (day && !day.closest(".ndp-exit")) { select(parseISODate(day.dataset.ndpDay), true); return; }
+    const go = e.target.closest("[data-ndp-go]");
+    if (go) { goMonth(+go.dataset.ndpGo); return; }
+    const pre = e.target.closest("[data-ndp-preset]");
+    if (pre) { select(_ndpAdd(today(), +pre.dataset.ndpPreset)); return; }
+    if (e.target.closest(".ndp-apply")) {
+      applyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Applied`;
+      if (onApply) onApply(_ndpISO(selected));
+      clearTimeout(applyTimer);
+      applyTimer = setTimeout(() => api.close(), _ndpReduced() ? 0 : 380);
+    }
+  });
+
+  gridWrap.addEventListener("keydown", e => {
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    let next = null;
+    if (e.key in moves) next = _ndpAdd(focused, moves[e.key]);
+    else if (e.key === "PageUp") next = new Date(focused.getFullYear(), focused.getMonth() - 1, focused.getDate());
+    else if (e.key === "PageDown") next = new Date(focused.getFullYear(), focused.getMonth() + 1, focused.getDate());
+    else if (e.key === "Home") next = _ndpAdd(focused, -focused.getDay());
+    else if (e.key === "End") next = _ndpAdd(focused, 6 - focused.getDay());
+    if (!next) return;
+    e.preventDefault();
+    focused = next;
+    showDate(next, true);
+  });
+
+  // Swipe the grid sideways to change month.
+  let sx = 0, sy = 0, swiping = false;
+  gridWrap.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) { swiping = false; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; swiping = true;
+  }, { passive: true });
+  gridWrap.addEventListener("touchend", e => {
+    if (!swiping) return;
+    swiping = false;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) goMonth(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  const api = {
+    get isOpen() { return mount.classList.contains("open"); },
+    setValue(iso) {
+      const d = parseISODate(iso) || today();
+      selected = _ndpDay(d);
+      focused = selected;
+      view = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      paint(0);
+    },
+    open() {
+      if (api.isOpen) return;
+      clearTimeout(applyTimer);
+      paintFooter();
+      mount.classList.add("open");
+      if (onToggle) onToggle(true);
+      // Once it has unfolded, bring the whole panel into view in the sheet.
+      setTimeout(() => mount.scrollIntoView({ block: "nearest", behavior: _ndpReduced() ? "auto" : "smooth" }), _ndpReduced() ? 0 : 340);
+    },
+    close() {
+      clearTimeout(applyTimer);
+      if (!api.isOpen) return;
+      mount.classList.remove("open");
+      if (onToggle) onToggle(false);
+    },
+    toggle() { if (api.isOpen) api.close(); else api.open(); },
+  };
+  paint(0);
+  return api;
+}
+
+// Add Event's picker: the button shows the date, the hidden #cgrDate holds it.
+var _cgrDatePicker = null;
+function _cgrFmtDate(iso) {
+  const d = parseISODate(iso);
+  return d ? d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Pick a date";
+}
+function _cgrSetDate(iso) {
+  const input = document.getElementById("cgrDate");
+  const btn = document.getElementById("cgrDateBtn");
+  if (input) input.value = iso;
+  if (btn) btn.textContent = _cgrFmtDate(iso);
+}
+function _wireCgrDatePicker() {
+  const mount = document.getElementById("cgrDatePicker");
+  const btn = document.getElementById("cgrDateBtn");
+  if (!mount || !btn || _cgrDatePicker) return;
+  _cgrDatePicker = createDatePicker(mount, {
+    onApply: iso => _cgrSetDate(iso),
+    onToggle: open => btn.setAttribute("aria-expanded", String(open)),
+  });
+  btn.addEventListener("click", () => {
+    if (!_cgrDatePicker.isOpen) _cgrDatePicker.setValue(document.getElementById("cgrDate").value);
+    _cgrDatePicker.toggle();
+  });
+}
+
 // ==================== REQUEST EVENT MODAL ====================
 // Opened from the "+" speed-dial (Add Event) and the caregiver Profile. Posts
 // straight to the calendar — no approval — and the Cloud Function notifies
@@ -7414,7 +7816,8 @@ function openCaregiverRequestModal() {
   const endEl = document.getElementById("cgrEnd");
   const notesEl = document.getElementById("cgrNotes");
   const err = document.getElementById("cgrErr");
-  if (dateEl)  dateEl.value = iso;
+  _cgrSetDate(iso);
+  if (_cgrDatePicker) { _cgrDatePicker.close(); _cgrDatePicker.setValue(iso); }
   if (startEl) startEl.value = "";
   if (endEl)   endEl.value = "";
   if (notesEl) notesEl.value = "";
@@ -7433,6 +7836,7 @@ function wireCaregiverRequestModal() {
   const closeBtn = document.getElementById("cgrCloseBtn");
   const cancelBtn = document.getElementById("cgrCancelBtn");
   const submitBtn = document.getElementById("cgrSubmitBtn");
+  _wireCgrDatePicker();
 
   if (backdrop && !backdrop.__wired) {
     backdrop.__wired = true;
@@ -8687,6 +9091,7 @@ function toggleAddMenu() {
 let _addShiftPerson = "G";
 let _addShiftDate = "";
 let _addShiftTypeId = "";
+var _asDatePicker = null;   // createDatePicker() under the sheet's Date row
 
 function _fmtDateLabel(iso) {
   const d = parseISODate(iso);
@@ -8727,6 +9132,7 @@ function openAddShiftSheet() {
   const err = document.getElementById("asErr"); if (err) { err.style.display = "none"; err.textContent = ""; }
   _renderAddShiftSelect();
   _syncAddShiftUI();
+  if (_asDatePicker) { _asDatePicker.close(); _asDatePicker.setValue(_addShiftDate); }
   document.body.classList.remove("add-shift-closing");
   document.body.classList.add("add-shift-open");
 }
@@ -8794,8 +9200,23 @@ function wireAddMenu() {
     seg.querySelectorAll("button[data-person]").forEach(b =>
       b.addEventListener("click", () => { _addShiftPerson = b.dataset.person; _syncAddShiftUI(); }));
   }
-  const dateEl = document.getElementById("asDate");
-  if (dateEl && !dateEl.__wired) { dateEl.__wired = true; dateEl.addEventListener("change", e => { _addShiftDate = e.target.value; _syncAddShiftUI(); }); }
+  const dateRow = document.getElementById("asDateRow");
+  const dateMount = document.getElementById("asDatePicker");
+  if (dateRow && dateMount && !_asDatePicker) {
+    _asDatePicker = createDatePicker(dateMount, {
+      onApply: iso => { _addShiftDate = iso; _syncAddShiftUI(); },
+      onToggle: open => dateRow.setAttribute("aria-expanded", String(open)),
+    });
+    const toggle = () => {
+      if (!_asDatePicker.isOpen) _asDatePicker.setValue(_addShiftDate);
+      _asDatePicker.toggle();
+    };
+    dateRow.addEventListener("click", toggle);
+    dateRow.addEventListener("keydown", e => {
+      if (e.target !== dateRow) return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+    });
+  }
   const shiftSel = document.getElementById("asShiftSelect");
   if (shiftSel && !shiftSel.__wired) { shiftSel.__wired = true; shiftSel.addEventListener("change", e => { _addShiftTypeId = e.target.value; _syncAddShiftUI(); }); }
   wire("asAddBtn", _confirmAddShift);
@@ -11907,7 +12328,7 @@ function renderMonthView(gageEvts, kayEvts, daisyEvts, view) {
       <div class="cal-date${isToday ? " today" : ""}">${day.getDate()}</div>
       ${paydayIcons}
       <div class="cal-shifts">${pillsHTML}${eventsHTML}</div>
-      ${onCallMarkHTML(dISO)}${wvuIcon}
+      ${wvuIcon}
     </div>`;
   }
   const grid = document.getElementById("calGrid");
@@ -12137,7 +12558,6 @@ function _quietMonthCellHTML(day, cell, da, o) {
   return `<button type="button" class="${cls.join(" ")}" data-date="${dISO}" aria-label="${escapeAttr(aria.join(", "))}"${o.selected ? ' aria-pressed="true"' : ""}>
     <span class="qm-num">${day.getDate()}</span>
     <span class="qm-dots">${_quietDot("g", cell.gOnDay)}${_quietDot("k", cell.kOnDay)}${_quietDot("d", cell.dOnDay)}</span>
-    ${onCallMarkHTML(dISO)}
   </button>`;
 }
 
@@ -12249,12 +12669,6 @@ function onCallBadgeHTML(dISO, withText) {
 // The "On call" pill with Kaylene's avatar beside it (day card, agenda).
 function onCallPillHTML(dISO) {
   return `<span class="mdc-oncall">${personAvatarHTML("K", "mdc-oncall-av")}<span class="mdc-chip">${onCallBadgeHTML(dISO, true)}</span></span>`;
-}
-// Corner mark inside a calendar cell (positioned by CSS per grid).
-function onCallMarkHTML(dISO) {
-  const o = onCallEntry(dISO);
-  if (!o) return "";
-  return `<span class="oncall-mark"${o.pending ? ' data-pending="1"' : ""} role="img" aria-label="${escapeAttr(onCallLabel(dISO))}" title="${escapeAttr(onCallLabel(dISO))}">${ON_CALL_SVG}</span>`;
 }
 
 function stretchBadgeHTML(st, name) {
@@ -12619,9 +13033,12 @@ function renderMonthDayCard(dISO) {
   if (pd.K && isPaydayOnIso(dISO, pd.K)) chips.push(`<span class="mdc-chip">${escapeHTML(_eventWhoMeta("K").name)}'s payday</span>`);
   const game = wvuGameOn(dISO);
   if (game) chips.push(`<span class="mdc-chip"><img src="assets/wvu.png" alt="" aria-hidden="true" width="14" height="13">${escapeHTML(wvuGameTitle(game))}</span>`);
-  if (onCallEntry(dISO)) chips.push(onCallPillHTML(dISO));
+  // Kaylene's stretch fire sits right beside her on-call pill (or alone in
+  // the chips when she isn't on call), not in the summary line.
   const kStretch = stretchesFor(_monthEvts.k).get(dISO);
   const fire = kStretch ? stretchBadgeHTML(kStretch, _eventWhoMeta("K").name) : "";
+  if (onCallEntry(dISO)) chips.push(fire ? `<span class="mdc-oncall-group">${onCallPillHTML(dISO)}${fire}</span>` : onCallPillHTML(dISO));
+  else if (fire) chips.push(fire);
 
   // The consequence, only when it needs attention (a gap or an open block).
   const sentence = daySentence(dISO, g, k, period);
@@ -12630,12 +13047,22 @@ function renderMonthDayCard(dISO) {
     return ev ? leaveByHTML(dISO, w, ev.startTime, true) : "";
   }).join("");
 
+  // A different day slides in from its side; a re-render of the same day
+  // (a sync landing) doesn't move.
+  const prevISO = el.dataset.date;
+  el.dataset.date = dISO;
+  el.classList.remove("mdc-swap-next", "mdc-swap-prev");
+  clearTimeout(el.__swapTimer);
+  if (prevISO && prevISO !== dISO && !el.hidden) {
+    el.classList.add(dISO > prevISO ? "mdc-swap-next" : "mdc-swap-prev");
+    el.__swapTimer = setTimeout(() => el.classList.remove("mdc-swap-next", "mdc-swap-prev"), 450);
+  }
   el.hidden = false;
   el.innerHTML = `
     <div class="mdc-head">
       <div class="mdc-headtext">
         <h2 class="mdc-date">${escapeHTML(head)}</h2>
-        <span class="mdc-summary">${escapeHTML(summary)}${fire}</span>
+        <span class="mdc-summary">${escapeHTML(summary)}</span>
       </div>
       ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
     </div>
@@ -13450,20 +13877,33 @@ if (_mp) _mp.addEventListener("click", () => { if (!_monthPagerGo(-1)) shiftView
 if (_mn) _mn.addEventListener("click", () => { if (!_monthPagerGo(+1)) shiftViewMonth(+1); });
 // Bottom tab bar (mobile). Tabs: today, schedule (Month), childcare
 // (Requests); profile opens from the account button in the top bar.
+var _TAB_ORDER = ["today", "schedule", "childcare", "profile"];
+var _tabSwitchTimer = 0;
 function setMobileTab(tab) {
+  // Ease the arriving pane in from the side we're heading to (CSS keys off
+  // body.tab-switching + data-tab-dir; it must be set before the pane shows).
+  const prev = document.body.dataset.mobileTab;
+  if (prev && prev !== tab) {
+    document.body.dataset.tabDir = _TAB_ORDER.indexOf(tab) < _TAB_ORDER.indexOf(prev) ? "prev" : "next";
+    document.body.classList.add("tab-switching");
+    clearTimeout(_tabSwitchTimer);
+    _tabSwitchTimer = setTimeout(() => document.body.classList.remove("tab-switching"), 560);
+  }
   document.body.dataset.mobileTab = tab;
   document.querySelectorAll(".bottom-tab").forEach(b => {
     const on = b.dataset.tab === tab;
     b.classList.toggle("active", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
+  _placeTabThumb(prev && prev !== tab);
   closeAddMenu();
   if (tab === "today") renderTodayPane();
   // The month measures itself (pager height, the selected-day blob), which it
   // can't do while its pane is hidden, so lay it out again when it shows.
   if (tab === "schedule" && typeof renderCalendar === "function") renderCalendar();
-  // Scroll to top on tab change
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  // Land the new tab at its top at once; a smooth scroll fights the pane
+  // easing in.
+  if (prev !== tab) window.scrollTo(0, 0);
   // Entering Childcare captures the "just accepted" threshold for this visit
   // and stamps now, so the green dots clear on the next visit.
   if (tab === "childcare") {
@@ -13479,6 +13919,25 @@ function setMobileTab(tab) {
 document.querySelectorAll(".bottom-tab").forEach(btn => {
   btn.addEventListener("click", () => setMobileTab(btn.dataset.tab));
 });
+// The glass pill's highlight: one thumb that slides to the active tab (and
+// fades out on Profile, which isn't in the pill).
+function _placeTabThumb(animate) {
+  const thumb = document.getElementById("btThumb");
+  const nav = document.getElementById("bottomTabs");
+  if (!thumb || !nav) return;
+  if (getComputedStyle(thumb).display === "none") { nav.classList.remove("has-thumb"); return; }
+  const active = nav.querySelector(".bottom-tab.active");
+  if (!active || !active.offsetWidth) { thumb.classList.remove("ready"); return; }
+  thumb.classList.toggle("instant", !animate || !thumb.classList.contains("ready"));
+  thumb.style.width = active.offsetWidth + "px";
+  thumb.style.transform = `translateX(${active.offsetLeft}px)`;
+  if (thumb.classList.contains("instant")) void thumb.offsetWidth;   // commit before re-enabling the ease
+  thumb.classList.add("ready");
+  thumb.classList.remove("instant");
+  nav.classList.add("has-thumb");
+}
+window.addEventListener("resize", () => _placeTabThumb(false));
+requestAnimationFrame(() => _placeTabThumb(false));
 document.getElementById("lgAccountBtn")?.addEventListener("click", () => setMobileTab("profile"));
 // Swipe in from the left edge to go back to Schedule. The chat pane hides the
 // header (and its inbox button), so this restores the familiar iOS back

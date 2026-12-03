@@ -2066,17 +2066,36 @@
     text-transform: uppercase; color: var(--text-2);
   }
   .ask-weekstrip-range { font-size: 11.5px; color: var(--text-dim); }
-  .ask-week-row { display: flex; }
-  .ask-week-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .ask-week-dow { font-size: 10px; font-weight: 700; color: var(--text-dim); }
-  .ask-week-num {
-    width: 26px; height: 26px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 700; color: var(--text);
+  /* Each day reads like a month cell: tinted for who works (Gage, Kaylene,
+     both), today wears a ring, Daisy is a dot under the date. A day is a
+     button: it starts a question about that day in the composer. */
+  .ask-week-row { display: flex; gap: 2px; }
+  .ask-week-day {
+    flex: 1; min-width: 0; min-height: 50px; padding: 4px 0 5px; margin: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--text);
+    font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
-  .ask-week-day.today .ask-week-num { background: #0F6E64; color: #fff; }
-  .ask-week-dots { display: flex; gap: 3px; height: 6px; }
-  .ask-week-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .ask-week-day.aw-g { background: var(--lg-tint-g); }
+  .ask-week-day.aw-k { background: var(--lg-tint-k); }
+  .ask-week-day.aw-both { background: var(--lg-tint-both); }
+  .ask-week-day.today { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .ask-week-day:active { filter: brightness(0.94); }
+  .ask-week-dow { font-size: 10px; font-weight: 600; color: var(--text-2); line-height: 12px; }
+  .ask-week-num { font-family: var(--font-display); font-size: 14px; line-height: 18px; font-weight: 600; color: var(--text); }
+  .ask-week-d { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+  .ask-week-d.on { background: var(--person-d); }
+  .ask-week-legend {
+    display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px;
+    font-size: 11px; line-height: 14px; color: var(--text-2);
+  }
+  .ask-week-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .ask-week-legend i { display: block; width: 12px; height: 12px; border-radius: 4px; }
+  .ask-week-legend i.g { background: var(--lg-tint-g); }
+  .ask-week-legend i.k { background: var(--lg-tint-k); }
+  .ask-week-legend i.both { background: var(--lg-tint-both); }
+  .ask-week-legend i.d { width: 6px; height: 6px; border-radius: 50%; background: var(--person-d); margin: 0 3px; }
+  .ask-week-legend .ask-week-hint { margin-left: auto; color: var(--text-dim); }
   .ask-scroll {
     flex: 1;
     overflow-y: auto;
@@ -2084,7 +2103,7 @@
     display: flex; flex-direction: column; gap: 9px;
     -webkit-overflow-scrolling: touch;
   }
-  .ask-suggestions { display: flex; flex-direction: column; gap: 9px; }
+  .ask-suggestions, .ask-sug-list { display: flex; flex-direction: column; gap: 9px; }
   .ask-sug-label {
     font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
     color: var(--text-dim); padding: 4px 2px 0;
@@ -2103,7 +2122,10 @@
   .ask-sug-body { flex: 1; min-width: 0; }
   .ask-sug-t { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.25; color: var(--text); }
   .ask-sug-sub { display: block; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
-  .ask-sug-chev { flex-shrink: 0; color: var(--text-dim); opacity: 0.6; }
+  /* Trailing mark says what a tap does: an up arrow sends the question as
+     it is; a pencil puts the sentence in the composer to edit first. */
+  .ask-sug-act { flex-shrink: 0; display: flex; color: var(--text-dim); }
+  .ask-sug-act svg { display: block; }
   .ask-bubble {
     max-width: 84%; padding: 10px 14px; font-size: 14.5px; line-height: 1.4;
     white-space: pre-wrap; word-break: break-word;
@@ -6290,30 +6312,13 @@
         <div class="ask-weekstrip-range"></div>
       </div>
       <div class="ask-week-row"></div>
+      <div class="ask-week-legend" aria-hidden="true"></div>
     </div>
     <div class="ask-scroll" id="askScroll">
       <div class="ask-suggestions" id="askSuggestions">
         <div class="ask-sug-label">Suggested for this week</div>
-        <button type="button" class="ask-sug-card" data-ask-prompt="What does my next 2 weeks look like?">
-          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--brand) 14%, transparent);color:var(--brand);">14</span>
-          <span class="ask-sug-body"><span class="ask-sug-t">What does my next 2 weeks look like?</span><span class="ask-sug-sub">Shifts, daycare &amp; couple time at a glance</span></span>
-          <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button type="button" class="ask-sug-card" data-ask-prompt="I picked up an OT shift this Friday night">
-          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--brand) 16%, transparent);color:var(--brand);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
-          <span class="ask-sug-body"><span class="ask-sug-t">I picked up an OT shift this Friday night</span><span class="ask-sug-sub">Adds a shift · checks for conflicts</span></span>
-          <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button type="button" class="ask-sug-card" data-ask-prompt="Move my Monday shift next week to Wednesday">
-          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--text-2) 16%, transparent);color:var(--text-2);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span>
-          <span class="ask-sug-body"><span class="ask-sug-t">Move my Monday shift next week to Wednesday</span><span class="ask-sug-sub">Swaps a shift to another day</span></span>
-          <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button type="button" class="ask-sug-card" data-ask-prompt="Kaylene is off the rest of this week">
-          <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(--clay) 15%, transparent);color:var(--clay);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></span>
-          <span class="ask-sug-body"><span class="ask-sug-t">Kaylene is off the rest of this week</span><span class="ask-sug-sub">Clears shifts · flags childcare gaps</span></span>
-          <svg class="ask-sug-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
+        <!-- Cards are written from the week on screen: renderAskSuggestions(). -->
+        <div class="ask-sug-list" id="askSugList"></div>
       </div>
     </div>
     <!-- Focus stand-in near the top of the sheet: see _askFocusViaProxy(). -->
@@ -8333,41 +8338,168 @@ let _askBusy = false;
 // The Nucleus mark, reused on assistant message avatars (same asset as the FAB).
 const CLAUDE_MARK_SVG = '<img src="/assets/nucleus-mark.svg" alt="" draggable="false" />';
 
-// Fills the sheet's "This week" strip: each day of the current week (Sun–Sat)
-// with dots for who works (Gage green / Kaylene purple / Daisy blue) and today
-// highlighted. Reads the same event sources as the calendar.
-function renderAskWeekStrip() {
-  const host = document.getElementById("askWeekStrip");
-  if (!host) return;
+// The week the sheet talks about: Sunday to Saturday around today, with who
+// works each day. One source for the strip and the suggestion cards, so the
+// two always describe the same seven days.
+const _ASK_DOW_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const _ASK_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function _askWeek() {
   const gEvts = generateEvents(), kEvts = partnerEvents(), dEvts = daisyEvents();
   const today = new Date();
   const start = addDays(today, -today.getDay());   // Sunday
-  const DOW = ["S", "M", "T", "W", "T", "F", "S"];
-  const G = "var(--person-g)", K = "var(--person-k)", D = "var(--person-d)";
   const todayIso = toISODate(today);
-  let cells = "";
+  const days = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(start, i);
     const iso = toISODate(d);
-    const dots = [];
-    if (eventsOnDate(gEvts, iso).length) dots.push(G);
-    if (eventsOnDate(kEvts, iso).length) dots.push(K);
-    if (eventsOnDate(dEvts, iso).length) dots.push(D);
-    cells += `<div class="ask-week-day${iso === todayIso ? " today" : ""}">
-      <div class="ask-week-dow">${DOW[i]}</div>
-      <div class="ask-week-num">${d.getDate()}</div>
-      <div class="ask-week-dots">${dots.map(c => `<span class="ask-week-dot" style="background:${c}"></span>`).join("")}</div>
-    </div>`;
+    days.push({
+      d, iso, i,
+      isToday: iso === todayIso,
+      past: iso < todayIso,
+      g: eventsOnDate(gEvts, iso).length > 0,
+      k: eventsOnDate(kEvts, iso).length > 0,
+      daisy: eventsOnDate(dEvts, iso).length > 0,
+    });
   }
-  const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const end = addDays(start, 6);
+  const end = days[6].d;
   const range = start.getMonth() === end.getMonth()
-    ? `${M[start.getMonth()]} ${start.getDate()} – ${end.getDate()}`
-    : `${M[start.getMonth()]} ${start.getDate()} – ${M[end.getMonth()]} ${end.getDate()}`;
+    ? `${_ASK_MON[start.getMonth()]} ${start.getDate()} – ${end.getDate()}`
+    : `${_ASK_MON[start.getMonth()]} ${start.getDate()} – ${_ASK_MON[end.getMonth()]} ${end.getDate()}`;
+  return { days, range };
+}
+// "Thursday, Dec 4"
+function _askDayLabel(d) { return `${_ASK_DOW_LONG[d.getDay()]}, ${_ASK_MON[d.getMonth()]} ${d.getDate()}`; }
+
+// Fills the sheet's "This week" strip in the month's language: a day is
+// tinted for who works (Gage, Kaylene, both), today wears a ring, and a dot
+// under the date means Daisy works. Each day is a button that starts a
+// question about that day in the composer.
+function renderAskWeekStrip(wk) {
+  const host = document.getElementById("askWeekStrip");
+  if (!host) return;
+  wk = wk || _askWeek();
+  const DOW = ["S", "M", "T", "W", "T", "F", "S"];
+  const nG = _eventWhoMeta("G").name, nK = _eventWhoMeta("K").name, nD = _eventWhoMeta("Daisy").name;
+  let cells = "";
+  for (const x of wk.days) {
+    const cls = ["ask-week-day"];
+    if (x.g && x.k) cls.push("aw-both"); else if (x.g) cls.push("aw-g"); else if (x.k) cls.push("aw-k");
+    if (x.isToday) cls.push("today");
+    const who = [x.g && nG, x.k && nK, x.daisy && nD].filter(Boolean);
+    const aria = `${_askDayLabel(x.d)}${x.isToday ? ", today" : ""}: ${who.length ? who.join(", ") + " working" : "nobody working"}. Ask about this day`;
+    const prompt = `What's happening on ${_askDayLabel(x.d)}?`;
+    cells += `<button type="button" class="${cls.join(" ")}" data-ask-fill="${escapeAttr(prompt)}" aria-label="${escapeAttr(aria)}">
+      <span class="ask-week-dow">${DOW[x.i]}</span>
+      <span class="ask-week-num">${x.d.getDate()}</span>
+      <span class="ask-week-d${x.daisy ? " on" : ""}"></span>
+    </button>`;
+  }
   const rangeEl = host.querySelector(".ask-weekstrip-range");
   const rowEl = host.querySelector(".ask-week-row");
-  if (rangeEl) rangeEl.textContent = range;
+  const legEl = host.querySelector(".ask-week-legend");
+  if (rangeEl) rangeEl.textContent = wk.range;
   if (rowEl) rowEl.innerHTML = cells;
+  if (legEl) legEl.innerHTML =
+    `<span><i class="g"></i>${escapeHTML(nG)}</span><span><i class="k"></i>${escapeHTML(nK)}</span>` +
+    `<span><i class="both"></i>Both</span><span><i class="d"></i>${escapeHTML(nD)}</span>` +
+    `<span class="ask-week-hint">Tap a day to ask</span>`;
+}
+
+// The suggestion cards, written from the same week as the strip. A question
+// that only reads ("send") goes as it is. One that changes the schedule
+// ("fill") lands in the composer so a word can change before it goes.
+const _ASK_ICON = {
+  week: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>',
+  add:  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  move: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>',
+  off:  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+};
+const _ASK_ACT = {
+  send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  fill: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+};
+function _askSuggestionList(wk) {
+  // "my" is whoever is signed in; the other parent is the one who can be off.
+  const meIsK = userRole === "partner";
+  const mine = meIsK ? "k" : "g", theirs = meIsK ? "g" : "k";
+  const otherName = _eventWhoMeta(meIsK ? "G" : "K").name;
+  const ahead = wk.days.filter(x => !x.past);                // today to Saturday
+  const out = [];
+
+  out.push({ mode: "send", icon: "week", tone: "brand",
+    text: "What does this week look like?",
+    sub: "Shifts, daycare & couple time" });
+
+  const free = ahead.find(x => !x[mine]);
+  if (free) out.push({ mode: "fill", icon: "add", tone: "brand",
+    text: `I picked up an OT shift on ${_askDayLabel(free.d)}`,
+    sub: "Adds a shift · checks for conflicts" });
+
+  const myShift = ahead.find(x => x[mine]);
+  if (myShift) {
+    const to = ahead.find(x => x.iso > myShift.iso && !x[mine]);
+    out.push({ mode: "fill", icon: "move", tone: "muted",
+      text: to ? `Move my ${_ASK_DOW_LONG[myShift.d.getDay()]} shift to ${_ASK_DOW_LONG[to.d.getDay()]}`
+               : `Move my ${_ASK_DOW_LONG[myShift.d.getDay()]} shift to `,
+      sub: "Moves a shift to another day" });
+  }
+
+  const theirDays = ahead.filter(x => x[theirs]);
+  if (theirDays.length) {
+    const n = theirDays.length;
+    out.push({ mode: "fill", icon: "off", tone: "clay",
+      text: `${otherName} is off the rest of this week`,
+      sub: `Clears ${n} day${n === 1 ? "" : "s"} of shifts · flags childcare gaps` });
+  }
+  return out;
+}
+function renderAskSuggestions(wk) {
+  const list = document.getElementById("askSugList");
+  if (!list) return;
+  wk = wk || _askWeek();
+  const TONE = { brand: "--brand", muted: "--text-2", clay: "--clay" };
+  list.innerHTML = _askSuggestionList(wk).map((c) => {
+    const t = TONE[c.tone];
+    const attr = c.mode === "send" ? "data-ask-prompt" : "data-ask-fill";
+    const how = c.mode === "send" ? "Sends now" : "Opens in the message box to edit";
+    return `<button type="button" class="ask-sug-card" ${attr}="${escapeAttr(c.text)}" aria-label="${escapeAttr(`${c.text}. ${how}`)}">
+      <span class="ask-sug-glyph" style="background:color-mix(in srgb, var(${t}) 15%, transparent);color:var(${t});">${_ASK_ICON[c.icon]}</span>
+      <span class="ask-sug-body"><span class="ask-sug-t">${escapeHTML(c.text)}</span><span class="ask-sug-sub">${escapeHTML(c.sub)}</span></span>
+      <span class="ask-sug-act">${_ASK_ACT[c.mode]}</span>
+    </button>`;
+  }).join("");
+}
+
+// Put a sentence in the composer, caret at the end, keyboard up. On iOS the
+// focus goes through the proxy field first (see _askFocusViaProxy) so the
+// sheet doesn't jump.
+function _askFillComposer(text) {
+  const input = document.getElementById("askInput");
+  if (!input || _askBusy) return;
+  input.value = text;
+  _askAutoGrow();
+  refreshAskSendDisabled();
+  const proxy = document.getElementById("askFocusProxy");
+  if (_askKbCleanup && proxy && document.activeElement !== input) {
+    _askProxyPending = true;
+    proxy.value = "";
+    proxy.focus({ preventScroll: true });
+    setTimeout(_askHandOffFocus, 700);
+  } else {
+    input.focus({ preventScroll: true });
+    _askCaretToEnd(input);
+  }
+}
+function _askCaretToEnd(input) {
+  try { const n = input.value.length; input.setSelectionRange(n, n); } catch (_) {}
+}
+// The composer is one line until a filled sentence needs two.
+function _askAutoGrow() {
+  const input = document.getElementById("askInput");
+  if (!input) return;
+  input.style.height = "auto";
+  if (input.value) input.style.height = Math.min(input.scrollHeight + 1, 130) + "px";
+  else input.style.height = "";
 }
 
 function _capKeyboardPlugin() {
@@ -8409,7 +8541,7 @@ function _askHandOffFocus() {
   if (!_askProxyPending) return;
   _askProxyPending = false;
   const input = document.getElementById("askInput");
-  if (input) input.focus({ preventScroll: true });
+  if (input) { input.focus({ preventScroll: true }); _askCaretToEnd(input); }
 }
 
 // Pin the page behind the sheet so nothing under it can scroll either.
@@ -8480,8 +8612,11 @@ function openAskClaude() {
     scroll.innerHTML = "";
     scroll.appendChild(sugg);
   }
-  renderAskWeekStrip();
+  const wk = _askWeek();
+  renderAskWeekStrip(wk);
+  renderAskSuggestions(wk);
   if (input) input.value = "";
+  _askAutoGrow();
   refreshAskSendDisabled();
   document.body.classList.remove("ask-claude-closing");
   _askLockPage();
@@ -9274,13 +9409,14 @@ function wireAskClaudeUI() {
   if (input && !input.__wired) {
     input.__wired = true;
     input.addEventListener("touchend", _askFocusViaProxy, { passive: false });
-    input.addEventListener("input", refreshAskSendDisabled);
+    input.addEventListener("input", () => { _askAutoGrow(); refreshAskSendDisabled(); });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         if (input.value.trim()) {
           const v = input.value;
           input.value = "";
+          _askAutoGrow();
           refreshAskSendDisabled();
           sendAskClaude(v);
         }
@@ -9293,15 +9429,43 @@ function wireAskClaudeUI() {
       if (!input || !input.value.trim()) return;
       const v = input.value;
       input.value = "";
+      _askAutoGrow();
       refreshAskSendDisabled();
       sendAskClaude(v);
     });
   }
-  document.querySelectorAll("#askSuggestions [data-ask-prompt]").forEach((btn) => {
-    if (btn.__wired) return;
-    btn.__wired = true;
-    btn.addEventListener("click", () => sendAskClaude(btn.getAttribute("data-ask-prompt") || ""));
-  });
+  // Suggestion cards and week-strip days are re-rendered on every open, so
+  // their taps are delegated from the sheet. A "fill" tap is handled on
+  // touchend (and its click cancelled) so focus moves inside the touch, which
+  // iOS needs to raise the keyboard; a touch that scrolled is not a tap.
+  const sheet = document.getElementById("askModal");
+  if (sheet && !sheet.__sugWired) {
+    sheet.__sugWired = true;
+    const target = (e) => e.target.closest && e.target.closest("[data-ask-prompt], [data-ask-fill]");
+    const act = (btn) => {
+      if (btn.hasAttribute("data-ask-fill")) _askFillComposer(btn.getAttribute("data-ask-fill") || "");
+      else sendAskClaude(btn.getAttribute("data-ask-prompt") || "");
+    };
+    let t0 = null;
+    sheet.addEventListener("touchstart", (e) => {
+      const t = e.touches && e.touches[0];
+      t0 = t && target(e) ? { x: t.clientX, y: t.clientY } : null;
+    }, { passive: true });
+    sheet.addEventListener("touchend", (e) => {
+      const btn = target(e);
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!btn || !t0 || !t || !btn.hasAttribute("data-ask-fill")) return;
+      const moved = Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10;
+      t0 = null;
+      if (moved) return;
+      e.preventDefault();
+      act(btn);
+    }, { passive: false });
+    sheet.addEventListener("click", (e) => {
+      const btn = target(e);
+      if (btn) act(btn);
+    });
+  }
 }
 
 async function handleCaregiverAction(id, action) {

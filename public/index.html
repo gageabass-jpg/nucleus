@@ -2744,6 +2744,15 @@
   .dds-sub { font-size: 12px; font-weight: 500; color: var(--text-2); margin-top: 1px; }
   .dds-person.off .dds-sub { color: var(--text-3); }
 
+  /* Advisory panel under the date (schedule block). Clay, never red. */
+  .dds-advisory {
+    margin: -6px 16px 14px; padding: 12px 14px; border-radius: 14px;
+    background: color-mix(in srgb, var(--clay) 14%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--clay) 30%, transparent);
+  }
+  .dds-advisory-title { font-size: 14px; font-weight: 700; color: var(--clay); }
+  .dds-advisory-text { font-size: 15px; color: var(--text); margin-top: 3px; text-wrap: pretty; }
+  .dds-unposted { padding: 16px 20px; font-size: 14px; color: var(--text-2); }
   .dds-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
   .dds-tile { padding: 14px 16px; border-radius: 16px; background: var(--bg-elev2); }
   .dds-tile.dds-tile-row { display: flex; align-items: center; justify-content: space-between; }
@@ -13427,13 +13436,14 @@ function _fmtHrs(h) {
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 // One "who's on" row for the redesigned day card.
-function _ddsPersonRow(name, colorVar, evts) {
+// `unposted`: the day is past the posted schedule, so "off" is not known.
+function _ddsPersonRow(name, colorVar, evts, unposted) {
   const working = evts.length > 0;
   const initial = escapeHTML((name || "?").trim().charAt(0).toUpperCase() || "?");
   const time = working
     ? evts.map(e => `${compactTime(e.startTime)}–${compactTime(e.endTime)}`).join(" · ")
-    : "Off";
-  const sub = working ? `${_fmtHrs(_shiftHours(evts))}h shift` : "Free day";
+    : unposted ? "—" : "Off";
+  const sub = working ? `${_fmtHrs(_shiftHours(evts))}h shift` : unposted ? "Not posted" : "Free day";
   const status = working ? "Working" : "No shift";
   return `
     <div class="dds-person ${working ? "working" : "off"}" style="--p:${colorVar}">
@@ -13486,6 +13496,38 @@ function showCalTooltip(cellEl, dateISO, evt, pinned) {
   const coupleStr = da.coupleHours != null ? String(da.coupleHours) : "0.0";
   const coupleH = parseFloat(coupleStr) || 0;
 
+  // Rest, childcare and couple time only mean something inside the posted
+  // (rolling) schedule period. Past it, an empty day is unknown, not "off",
+  // and rest keeps counting up from the last known shift (1000+ h).
+  const period = _postedPeriod(generateEvents(), partnerEvents());
+  const inPeriod = !!period && dateISO >= period.from && dateISO <= period.to;
+  const unposted = !inPeriod && !gageEvts.length && !kayEvts.length;
+
+  // Advisory panel: sits under the date, above everything else.
+  const block = scheduleBlockFor(dateISO);
+  const advisoryBlock = block ? `
+      <div class="dds-advisory" role="note">
+        <div class="dds-advisory-title">⚠ Schedule Block</div>
+        ${block.label ? `<div class="dds-advisory-text">${escapeHTML(block.label)}</div>` : ""}
+      </div>` : "";
+
+  const metricsBlock = inPeriod ? `
+      <div class="dds-metrics">
+        ${_ddsRestTile(`Rest · ${escapeHTML(self)}`, da.restG != null ? da.restG : null)}
+        ${_ddsRestTile(`Rest · ${escapeHTML(partner)}`, da.restK != null ? da.restK : null)}
+        <div class="dds-tile dds-tile-row ${cc.sev}">
+          <div>
+            <div class="dds-tile-label">Childcare</div>
+            <div class="dds-tile-value sm">${cc.text}</div>
+          </div>
+          <div class="dds-badge">${cc.badge}</div>
+        </div>
+        <div class="dds-tile">
+          <div class="dds-tile-label">Couple time</div>
+          <div class="dds-tile-value ${coupleH > 0 ? "" : "muted"}">${coupleStr}<span class="u">h</span></div>
+        </div>
+      </div>` : `<div class="dds-unposted">No schedule posted for this day yet.</div>`;
+
   const dayEvents = getEventsForDate(dateISO);
   // Health-calendar appointments (tagged healthId) get their own styled section;
   // everything else stays a plain life-item row.
@@ -13524,26 +13566,13 @@ function showCalTooltip(cellEl, dateISO, evt, pinned) {
         <div class="dds-eyebrow">${escapeHTML(eyebrow)}</div>
         <div class="dds-title">${escapeHTML(title)}</div>
       </div>
+      ${advisoryBlock}
       <div class="dds-people">
-        ${_ddsPersonRow(self, "var(--color-g)", gageEvts)}
-        ${_ddsPersonRow(partner, "var(--color-k)", kayEvts)}
+        ${_ddsPersonRow(self, "var(--color-g)", gageEvts, unposted)}
+        ${_ddsPersonRow(partner, "var(--color-k)", kayEvts, unposted)}
         ${daisyEvts.length ? _ddsPersonRow(daisyName, "var(--person-d)", daisyEvts) : ""}
       </div>
-      <div class="dds-metrics">
-        ${_ddsRestTile(`Rest · ${escapeHTML(self)}`, da.restG != null ? da.restG : null)}
-        ${_ddsRestTile(`Rest · ${escapeHTML(partner)}`, da.restK != null ? da.restK : null)}
-        <div class="dds-tile dds-tile-row ${cc.sev}">
-          <div>
-            <div class="dds-tile-label">Childcare</div>
-            <div class="dds-tile-value sm">${cc.text}</div>
-          </div>
-          <div class="dds-badge">${cc.badge}</div>
-        </div>
-        <div class="dds-tile">
-          <div class="dds-tile-label">Couple time</div>
-          <div class="dds-tile-value ${coupleH > 0 ? "" : "muted"}">${coupleStr}<span class="u">h</span></div>
-        </div>
-      </div>
+      ${metricsBlock}
       ${apptBlock}
       ${wvuBlock}
       ${eventsBlock}

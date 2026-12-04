@@ -5134,6 +5134,68 @@
     cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
 
+  /* ===== Goals for today (Today tab) ===== */
+  .gl-card { padding: 14px 0 6px; display: flex; flex-direction: column; }
+  .gl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 6px 16px; }
+  .gl-card-title { margin: 0; font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .gl-add {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px;
+    border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand) 12%, transparent);
+    color: var(--brand); font: 600 14px var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .gl-list { list-style: none; margin: 0; padding: 0; }
+  .gl-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+    padding: 8px 16px; border: 0; border-top: 1px solid var(--border); background: transparent;
+    text-align: left; font-family: var(--font); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .gl-row:active { background: var(--bg-elev2); }
+  .gl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .gl-title { font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+  .gl-sub { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--text-2); }
+  .gl-sub.late { color: var(--clay); }
+  .gl-row.done .gl-title { color: var(--text-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-2) 60%, transparent); }
+  .gl-check {
+    flex: none; width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box;
+    border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  .gl-row.done .gl-check { border: 0; background: var(--brand-fill); }
+  .gl-empty { margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-2); }
+
+  /* Goal sheet: the Add Event sheet's parts, its own open/close classes. */
+  .gl-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1100; display: none; }
+  .gl-modal { position: fixed; inset: 0; z-index: 1101; display: none; flex-direction: column; justify-content: flex-end; box-sizing: border-box; }
+  body.gl-open .gl-backdrop { display: block; animation: sbFadeIn 0.28s ease; }
+  body.gl-open .gl-modal { display: flex; }
+  body.gl-open .gl-modal .cgr-sheet { animation: sbSheetUp 0.42s cubic-bezier(0.32,0.72,0,1); }
+  body.gl-closing .gl-modal .cgr-sheet { animation: sbSheetDown 0.32s cubic-bezier(0.32,0.72,0,1) forwards !important; }
+  body.gl-closing .gl-backdrop { animation: sbFadeOut 0.30s ease forwards !important; }
+  @media (prefers-reduced-motion: reduce) {
+    body.gl-open .gl-modal .cgr-sheet, body.gl-open .gl-backdrop, .gl-inner.lg-swap { animation: none; }
+  }
+  .gl-inner.lg-swap { animation: lg-swap .26s cubic-bezier(0.22,1,0.36,1); }
+  .gl-inner { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .gl-modal .cgr-scroll { padding-top: 14px; }
+  .gl-modal .cgr-input.gl-text-input {
+    width: 100%; box-sizing: border-box; margin-bottom: 22px; background: var(--bg-elev2);
+    border: 0; border-radius: 16px; padding: 14px 16px; color: var(--text);
+    font: 17px var(--font); letter-spacing: -0.02em; outline: none;
+  }
+  .gl-modal .cgr-textarea { min-height: 96px; }
+  .gl-val { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; color: var(--text-2); text-align: right; }
+  .gl-val.late { color: var(--clay); font-weight: 600; }
+  .gl-notes { margin: 0 0 18px; padding: 13px 16px; border-radius: 16px; background: var(--bg-elev2); font-size: 16px; line-height: 1.4; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gl-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0 0 14px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font: 600 13px var(--font); }
+
+  /* ===== Requests: caregiver totals ===== */
+  .rq-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
+  .rq-stats:empty { display: none; }
+  .rq-stat { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 18px; padding: 12px 12px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rq-stat-label { font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
+  .rq-stat-value { font-family: var(--font-display); font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .rq-stat-value .u { font-size: 15px; font-weight: 600; margin-left: 1px; color: var(--text-2); }
+  .rq-stat-sub { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); }
+
   /* ===== Wall message board — header button + composer ===== */
   /* The icon art is a flat black monitor glyph on transparent. Recoloring a
      raster image needs a filter: brightness(0) crushes it to pure black, then
@@ -6076,6 +6138,8 @@
       <span class="lg-eyebrow">The whole day</span>
       <ol class="lg-card lg-tl" id="tdDay"></ol>
     </section>
+    <!-- Goals for today — renderGoalsCard() -->
+    <section class="lg-card gl-card" id="tdGoals" aria-label="Goals for today"></section>
   </div>
 
   <div class="header-row">
@@ -6308,6 +6372,8 @@
       </div>
     </header>
 
+    <!-- Caregiver totals — _mcRenderStats() -->
+    <section class="rq-stats" id="mcStats" aria-label="Caregiver totals"></section>
     <div class="mc-list" id="mcList">
       <div class="mc-empty">No coverage requests yet. Use the Manager on your Mac to send a batch.</div>
     </div>
@@ -6750,6 +6816,17 @@
       <button type="button" class="cgr-submit" id="cgrSubmitBtn">Add to Calendar</button>
       <button type="button" class="cgr-cancel" id="cgrCancelBtn">Cancel</button>
     </div>
+  </div>
+</div>
+
+<!-- ==================== Goal sheet (Today → Goals for today) ==================== -->
+<div class="gl-backdrop" id="glBackdrop"></div>
+<div class="gl-modal" id="glModal" role="dialog" aria-modal="true" aria-labelledby="glTitle">
+  <div class="cgr-sheet">
+    <!-- Focus stand-in near the top of the sheet: see _cgrFocusViaProxy(). -->
+    <input class="ask-focus-proxy" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="cgr-grab"></div>
+    <div class="gl-inner" id="glInner"><!-- openGoalSheet() --></div>
   </div>
 </div>
 
@@ -7295,6 +7372,231 @@ async function maybeSyncHealthCalendar() {
   }
 }
 
+
+// ==================== GOALS FOR TODAY (Today tab) ====================
+// state.goals — see mergeStateFromFirestore. The card lists every open goal
+// (soonest deadline first, overdue in Clay), then the goals marked off today.
+// A tap opens the goal sheet: details → "Mark off" → notes → completed.
+function _glMe() { return userRole === "partner" ? "K" : "G"; }
+function _glList() { return (state && Array.isArray(state.goals)) ? state.goals : []; }
+function _glNewId() { return "gl_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function _glFind(id) { return _glList().find(g => g && g.id === id) || null; }
+// Deadline as ms: the given time, or the end of that day.
+function _glDueMs(g) {
+  const d = parseISODate(g && g.deadlineDate);
+  if (!d) return Infinity;
+  const [h, m] = /^\d{1,2}:\d{2}$/.test(g.deadlineTime || "") ? g.deadlineTime.split(":").map(Number) : [23, 59];
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+function _glDayLabel(iso) {
+  const d = parseISODate(iso);
+  if (!d) return "";
+  if (iso === toISODate(new Date())) return "Today";
+  if (iso === toISODate(addDays(new Date(), 1))) return "Tomorrow";
+  if (iso === toISODate(addDays(new Date(), -1))) return "Yesterday";
+  return `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+}
+function _glDueLabel(g) {
+  const t = /^\d{1,2}:\d{2}$/.test(g.deadlineTime || "") ? ` ${compactTimeHM(g.deadlineTime)}` : "";
+  return `${_glDayLabel(g.deadlineDate)}${t}`;
+}
+function _glWhen(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return `${_glDayLabel(toISODate(d))}, ${compactTimeHM(`${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`)}`;
+}
+function _glLate(g) { return !g.done && _glDueMs(g) < Date.now(); }
+const _GL_CHECK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const _GL_PLUS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+
+function renderGoalsCard() {
+  const el = document.getElementById("tdGoals");
+  if (!el || !state) return;
+  const todayISO = toISODate(new Date());
+  const all = _glList().filter(g => g && g.id && g.title);
+  const open = all.filter(g => !g.done).sort((a, b) => _glDueMs(a) - _glDueMs(b));
+  const doneToday = all.filter(g => g.done && g.done.at && toISODate(new Date(g.done.at)) === todayISO)
+    .sort((a, b) => a.done.at - b.done.at);
+  const row = (g) => {
+    const done = !!g.done;
+    const who = done ? g.done.by : g.assignedBy;
+    const late = _glLate(g);
+    const sub = done ? `Done ${_glWhen(g.done.at)}` : `${late ? "Overdue · " : "Due "}${_glDueLabel(g)}`;
+    return `<li><button type="button" class="gl-row${done ? " done" : ""}" data-goal="${escapeAttr(g.id)}">
+        ${personAvatarHTML(who === "K" ? "K" : "G", "lg-av lg-av-md")}
+        <span class="gl-text"><span class="gl-title">${escapeHTML(g.title)}</span><span class="gl-sub${late ? " late" : ""}">${escapeHTML(sub)}</span></span>
+        <span class="gl-check" aria-label="${done ? "Completed" : "Open"}">${done ? _GL_CHECK : ""}</span>
+      </button></li>`;
+  };
+  const rows = open.concat(doneToday);
+  el.innerHTML = `
+    <div class="gl-card-head">
+      <h2 class="gl-card-title">Goals for today</h2>
+      <button type="button" class="gl-add" id="glAddBtn">${_GL_PLUS}Add Goal</button>
+    </div>
+    ${rows.length ? `<ul class="gl-list">${rows.map(row).join("")}</ul>` : `<p class="gl-empty">No goals yet.</p>`}`;
+  document.getElementById("glAddBtn").addEventListener("click", () => openGoalSheet("add"));
+  el.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => {
+    const g = _glFind(b.dataset.goal);
+    if (g) openGoalSheet(g.done ? "done" : "view", g.id);
+  }));
+}
+
+let _glMode = null, _glId = null;
+function openGoalSheet(mode, id) {
+  if (userRole === "supporting") return;
+  const body = document.body;
+  const wasOpen = body.classList.contains("gl-open") && !body.classList.contains("gl-closing");
+  _glMode = mode; _glId = id || null;
+  _glRenderSheet(wasOpen);
+  if (!wasOpen) {
+    body.classList.remove("gl-closing");
+    if (window.__isNativeApp) _askLockPage();
+    body.classList.add("gl-open");
+  }
+}
+function closeGoalSheet() {
+  _cgrProxyPending = false;
+  const active = document.activeElement;
+  if (active && active.closest && active.closest("#glModal")) active.blur();
+  _cgrKeyboardRelease();
+  closeSheetAnimated("gl-open", "gl-closing", 360);
+  setTimeout(() => {
+    const b = document.body.classList;
+    if (!b.contains("gl-open") && !b.contains("cgr-open") && !b.contains("ask-claude-open")) _askUnlockPage();
+  }, 400);
+}
+
+function _glRenderSheet(swap) {
+  const inner = document.getElementById("glInner");
+  if (!inner) return;
+  _cgrKeyboardRelease();
+  const g = _glId ? _glFind(_glId) : null;
+  if (_glMode !== "add" && !g) { closeGoalSheet(); return; }
+  const head = (title, sub) => `
+    <div class="cgr-head">
+      <div><div class="cgr-title" id="glTitle">${escapeHTML(title)}</div>${sub ? `<div class="cgr-sub">${escapeHTML(sub)}</div>` : ""}</div>
+      <button type="button" class="cgr-close" data-gl-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>`;
+  const frow = (label, val, last, cls) => `<div class="cgr-frow${last ? " last" : ""}"><span class="cgr-frow-label">${label}</span><span class="gl-val${cls ? " " + cls : ""}">${val}</span></div>`;
+  const person = (w) => `${personAvatarHTML(w === "K" ? "K" : "G", "lg-av")}${escapeHTML(_eventWhoMeta(w === "K" ? "K" : "G").name)}`;
+  const actions = (main, mainLabel, cancelLabel) => `
+    <div class="cgr-actions">
+      ${main ? `<button type="button" class="cgr-submit" data-gl-act="${main}">${mainLabel}</button>` : ""}
+      <button type="button" class="cgr-cancel" data-gl-act="${cancelLabel === "Back" ? "back" : "close"}">${cancelLabel}</button>
+    </div>`;
+  let html = "";
+  if (_glMode === "add") {
+    html = head("Add Goal", "What needs to get done, and by when.") + `
+      <div class="cgr-scroll">
+        <span class="cgr-label">Goal</span>
+        <input type="text" class="cgr-input gl-text-input" id="glTitleIn" maxlength="200" placeholder="What's the goal?" enterkeyhint="done">
+        <span class="cgr-label">Deadline</span>
+        <div class="cgr-group">
+          <div class="cgr-frow"><span class="cgr-frow-label">Date</span><input type="date" class="cgr-input" id="glDateIn" value="${toISODate(new Date())}"></div>
+          <div class="cgr-frow last"><span class="cgr-frow-label">Time</span><input type="time" class="cgr-input" id="glTimeIn"></div>
+        </div>
+        <div class="cgr-err" id="glErr" style="display:none;"></div>
+      </div>` + actions("add", "Add Goal", "Cancel");
+  } else if (_glMode === "view") {
+    const late = _glLate(g);
+    html = head(g.title, "") + `
+      <div class="cgr-scroll">
+        <div class="cgr-group">
+          ${frow("Assigned", escapeHTML(_glWhen(g.assignedAt)))}
+          ${frow("Assigned by", person(g.assignedBy))}
+          ${frow("Deadline", escapeHTML((late ? "Overdue · " : "") + _glDueLabel(g)), true, late ? "late" : "")}
+        </div>
+      </div>` + actions("markoff", "Mark Off", "Close");
+  } else if (_glMode === "complete") {
+    html = head("Mark Off", g.title) + `
+      <div class="cgr-scroll">
+        <span class="cgr-label">Notes</span>
+        <textarea class="cgr-textarea" id="glNotesIn" maxlength="1000" placeholder="Anything to add? (optional)"></textarea>
+      </div>` + actions("complete", "Mark Completed", "Back");
+  } else {   // done
+    html = head(g.title, "") + `
+      <div class="cgr-scroll">
+        <span class="gl-badge">${_GL_CHECK}Completed</span>
+        <div class="cgr-group">
+          ${frow("Completed", escapeHTML(_glWhen(g.done.at)))}
+          ${frow("Completed by", person(g.done.by))}
+          ${frow("Assigned by", person(g.assignedBy))}
+          ${frow("Deadline", escapeHTML(_glDueLabel(g)), true)}
+        </div>
+        ${g.done.notes ? `<span class="cgr-label">Notes</span><p class="gl-notes">${escapeHTML(g.done.notes)}</p>` : ""}
+      </div>` + actions("", "", "Close");
+  }
+  inner.innerHTML = html;
+  if (swap) { inner.classList.remove("lg-swap"); void inner.offsetWidth; inner.classList.add("lg-swap"); }
+  inner.querySelectorAll("[data-gl-close]").forEach(b => b.addEventListener("click", closeGoalSheet));
+  inner.querySelectorAll("[data-gl-act]").forEach(b => b.addEventListener("click", () => _glAction(b.dataset.glAct)));
+  inner.querySelectorAll("#glTitleIn, #glNotesIn").forEach(f => f.addEventListener("touchend", _cgrFocusViaProxy, { passive: false }));
+  const t = document.getElementById("glTitleIn");
+  if (t) t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); t.blur(); } });
+  _cgrKeyboardEngage("glModal");
+}
+
+function _glAction(act) {
+  if (act === "close") { closeGoalSheet(); return; }
+  if (act === "back") { _glMode = "view"; _glRenderSheet(true); return; }
+  if (act === "markoff") { _glMode = "complete"; _glRenderSheet(true); return; }
+  if (act === "add") {
+    const title = (document.getElementById("glTitleIn").value || "").trim();
+    const date = document.getElementById("glDateIn").value || "";
+    const time = document.getElementById("glTimeIn").value || "";
+    const err = document.getElementById("glErr");
+    const showErr = (m) => { err.textContent = m; err.style.display = "block"; };
+    if (!title) { showErr("Write the goal."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { showErr("Pick a deadline date."); return; }
+    const goal = { id: _glNewId(), title, deadlineDate: date, assignedBy: _glMe(), assignedAt: Date.now() };
+    if (/^\d{1,2}:\d{2}$/.test(time)) goal.deadlineTime = time;
+    state.goals = _glList().concat([goal]);
+    saveState();
+    renderGoalsCard();
+    closeGoalSheet();
+    return;
+  }
+  if (act === "complete") {
+    const notes = (document.getElementById("glNotesIn").value || "").trim();
+    const done = { by: _glMe(), at: Date.now() };
+    if (notes) done.notes = notes;
+    state.goals = _glList().map(g => g && g.id === _glId ? { ...g, done } : g);
+    saveState();
+    renderGoalsCard();
+    _glMode = "done";
+    _glRenderSheet(true);
+  }
+}
+document.getElementById("glBackdrop")?.addEventListener("click", closeGoalSheet);
+
+// ==================== REQUESTS: CAREGIVER TOTALS ====================
+// Approved shifts only. Year to date = Jan 1 through today. This month = every
+// approved shift in the month, with the hours still ahead called out.
+function _mcRenderStats(requests) {
+  const el = document.getElementById("mcStats");
+  if (!el) return;
+  const todayISO = toISODate(new Date());
+  const year = todayISO.slice(0, 4), month = todayISO.slice(0, 7);
+  const ok = (requests || []).filter(r => r && r.status === "confirmed" && typeof r.date === "string");
+  const ytd = ok.filter(r => r.date.slice(0, 4) === year && r.date <= todayISO);
+  const mon = ok.filter(r => r.date.slice(0, 7) === month);
+  const hrs = list => list.reduce((t, r) => t + (_mcHours(r) || 0), 0);
+  const ahead = hrs(mon.filter(r => r.date > todayISO));
+  const monthName = _MC_MONTHS_FULL[Number(month.slice(5)) - 1];
+  const tile = (label, value, unit, sub) => `
+    <div class="rq-stat">
+      <span class="rq-stat-label">${label}</span>
+      <span class="rq-stat-value">${value}${unit ? `<span class="u">${unit}</span>` : ""}</span>
+      <span class="rq-stat-sub">${escapeHtml(sub)}</span>
+    </div>`;
+  el.innerHTML =
+    tile("Shifts YTD", String(ytd.length), "", `Jan 1 to today`) +
+    tile("Hours YTD", _fmtHrs(hrs(ytd)), "h", `Jan 1 to today`) +
+    tile(`Hours · ${monthName.slice(0, 3)}`, _fmtHrs(hrs(mon)), "h", ahead > 0 ? `${_fmtHrs(ahead)}h still ahead` : `All of ${monthName}`);
+}
+
 // ==================== PUSH NOTIFICATIONS (iOS) ====================
 // Registers for APNS via the @capacitor-firebase/messaging plugin, then
 // writes the resulting FCM token to households/{hid}/pushTokens/{uid}.
@@ -7727,7 +8029,7 @@ function openCaregiverRequestModal(dateISO) {
   document.body.classList.remove("cgr-closing");
   if (window.__isNativeApp) _askLockPage();
   document.body.classList.add("cgr-open");
-  _cgrKeyboardEngage();
+  _cgrKeyboardEngage("cgrModal");
 }
 
 // The date row's picker: one day, or a first and last day.
@@ -7768,17 +8070,21 @@ function closeCaregiverRequestModal() {
 // A tap on a text field focuses a hidden field near the top first, so the
 // keyboard rises with nothing to reveal; focus moves to the real field once
 // the sheet is above the keyboard. Off Capacitor this does nothing.
-let _cgrKbCleanup = null;
+let _cgrKbCleanup = null;      // the open sheet's keyboard cleanup (one sheet at a time)
 let _cgrProxyPending = false;
 let _cgrProxyTarget = null;
-function _cgrKeyboardEngage() {
+let _cgrKbModal = null;
+// `modalId`: the sheet's fixed, full-screen wrapper (flex-end), holding one
+// .cgr-sheet with a .cgr-scroll and a .ask-focus-proxy. Add Event and Goals use it.
+function _cgrKeyboardEngage(modalId) {
   if (_cgrKbCleanup) return;
   const K = _capKeyboardPlugin();
-  const modal = document.getElementById("cgrModal");
+  const modal = document.getElementById(modalId || "cgrModal");
   const sheet = modal && modal.querySelector(".cgr-sheet");
   const scroll = modal && modal.querySelector(".cgr-scroll");
   if (!K || !K.addListener || !K.setResizeMode || !sheet) return;
   try { K.setResizeMode({ mode: "none" }); } catch (_) { return; }
+  _cgrKbModal = modal;
   const reveal = () => {
     const el = document.activeElement;
     if (!scroll || !el || !scroll.contains(el)) return;
@@ -7811,16 +8117,20 @@ function _cgrKeyboardEngage() {
     sheet.style.maxHeight = "";
     try { K.setResizeMode({ mode: "native" }); } catch (_) {}
     _cgrKbCleanup = null;
+    _cgrKbModal = null;
   };
 }
 function _cgrKeyboardRelease() { if (_cgrKbCleanup) _cgrKbCleanup(); }
+// touchend on a text field in a sheet wired by _cgrKeyboardEngage.
 function _cgrFocusViaProxy(e) {
   const field = e.currentTarget;
-  const proxy = document.getElementById("cgrFocusProxy");
-  // Keyboard already up (moving between fields): nothing jumps, focus as usual.
-  if (!field || !proxy || !_cgrKbCleanup) return;
-  if (document.activeElement && document.activeElement !== document.body &&
-      document.activeElement.closest && document.activeElement.closest("#cgrModal")) return;
+  const modal = _cgrKbModal;
+  const proxy = modal && modal.querySelector(".ask-focus-proxy");
+  // No plugin, or the keyboard is already up (moving between fields):
+  // focus as usual — nothing jumps.
+  if (!field || !proxy || !_cgrKbCleanup || !modal.contains(field)) return;
+  const act = document.activeElement;
+  if (act && act !== document.body && modal.contains(act)) return;
   e.preventDefault();
   _cgrProxyPending = true;
   _cgrProxyTarget = field;
@@ -9729,6 +10039,9 @@ function renderManagerChildcare(requests) {
     else { badge.hidden = true; }
   }
 
+  // Totals across every approved shift, whatever month is picked below.
+  _mcRenderStats(requests);
+
   // The month dropdown (options derived from the full list).
   _mcRenderFilters(requests);
 
@@ -10687,6 +11000,9 @@ function mergeStateFromFirestore(data) {
     // Coverage requests sent to caregivers from the desktop manager.
     coverageRequests: Array.isArray(data.coverageRequests) ? data.coverageRequests : [],
     caregiverRequests: Array.isArray(data.caregiverRequests) ? data.caregiverRequests : [],
+    // Goals for today (phone Today tab): [{ id, title, deadlineDate,
+    // deadlineTime?, assignedBy "G"|"K", assignedAt ms, done?: { by, at, notes } }].
+    goals: Array.isArray(data.goals) ? data.goals : [],
     // Per-person payday rules (biweekly anchor or weekly anchor). The
     // calendar renders a $ chip on dates that match.
     paydays: data.paydays && typeof data.paydays === "object" ? {
@@ -13125,6 +13441,7 @@ function renderTodayPane() {
     ? lgRowsHTML(rows, { nowMin })
     : `<li class="lg-row lg-quiet">${posted ? "Nothing on today." : "No schedule posted yet."}</li>`;
   _lgWireEventRows(list);
+  renderGoalsCard();
 }
 
 // ── Commute card: where, how long, the leave window, and the route ──

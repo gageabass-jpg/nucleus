@@ -5553,6 +5553,24 @@
       width: 34px; height: 34px; font-size: 13px; flex: none;
       box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 4.5px var(--person-g), 0 3px 8px 3px rgba(20,32,30,0.28);
     }
+    /* Month and Requests: the view's name sits where the account was. */
+    .lg-tabtitle { display: none; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 8px; color: var(--brand); }
+    .lg-tt-ico { display: block; flex: none; }
+    .lg-tt-label {
+      font-family: "Sora", var(--font-display); font-size: 16px; font-weight: 600;
+      letter-spacing: -0.02em; color: var(--text); white-space: nowrap;
+    }
+    body[data-mobile-tab="schedule"] .lg-account,
+    body[data-mobile-tab="childcare"] .lg-account { display: none; }
+    body[data-mobile-tab="schedule"] .lg-tt-schedule,
+    body[data-mobile-tab="childcare"] .lg-tt-childcare { display: flex; }
+    .lg-tabtitle.lg-tt-in { animation: lgTtIn .32s cubic-bezier(.32,.72,0,1) both; }
+    .lg-wp.lg-wp-draw > * { animation: lgWpDraw .5s ease-out both; animation-delay: calc(var(--d) * .15s); stroke-dasharray: 1; }
+    @keyframes lgWpDraw { from { stroke-dashoffset: 1; opacity: 0; } 20% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+    @keyframes lgTtIn { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .lg-tabtitle.lg-tt-in, .lg-wp.lg-wp-draw > * { animation: none; }
+    }
     .sb-avatar.lg-account-av.k { box-shadow: 0 0 0 1.5px var(--bg-elev), 0 0 0 4.5px var(--person-k), 0 3px 8px 3px rgba(20,32,30,0.28); }
 
     /* ── Tab bar: a glass pill of three, and the glass "+" beside it ── */
@@ -6159,6 +6177,24 @@
       </span>
       <span class="sb-avatar lg-account-av" id="lgAccountAvatar" aria-hidden="true"></span>
     </button>
+    <!-- Month and Requests show the view's name here instead of the account. -->
+    <div class="lg-tabtitle lg-tt-schedule" aria-hidden="true">
+      <!-- waypoints, after Lucide Animated (pqoqubbw/icons, MIT): each line draws in on arrival -->
+      <svg class="lg-tt-ico lg-wp" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="4.5" r="2.5" pathLength="1" style="--d:0"/>
+        <path d="m10.2 6.3-3.9 3.9" pathLength="1" style="--d:1"/>
+        <circle cx="4.5" cy="12" r="2.5" pathLength="1" style="--d:0"/>
+        <path d="M7 12h10" pathLength="1" style="--d:2"/>
+        <circle cx="19.5" cy="12" r="2.5" pathLength="1" style="--d:0"/>
+        <path d="m13.8 17.7 3.9-3.9" pathLength="1" style="--d:3"/>
+        <circle cx="12" cy="19.5" r="2.5" pathLength="1" style="--d:0"/>
+      </svg>
+      <span class="lg-tt-label">Linear</span>
+    </div>
+    <div class="lg-tabtitle lg-tt-childcare" aria-hidden="true">
+      <svg class="lg-tt-ico" width="20" height="20" viewBox="0 0 256 256"><path fill="currentColor" d="M200 32h-36.26a47.92 47.92 0 0 0-71.48 0H56a16 16 0 0 0-16 16v168a16 16 0 0 0 16 16h144a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16m-72 0a32 32 0 0 1 32 32H96a32 32 0 0 1 32-32m72 184H56V48h26.75A47.9 47.9 0 0 0 80 64v8a8 8 0 0 0 8 8h80a8 8 0 0 0 8-8v-8a47.9 47.9 0 0 0-2.75-16H200Z"/></svg>
+      <span class="lg-tt-label">Childcare</span>
+    </div>
   </header>
 
   <!-- ===== Today pane (phone; the first tab) — renderTodayPane() ===== -->
@@ -14606,6 +14642,16 @@ function setMobileTab(tab) {
     if (p) p.classList.remove("show-account");
   }
   _animatePane(tab, _from);
+  if (tab !== _from) _lgTabTitleIn(tab);
+}
+// Replay the top bar's title entrance (and the waypoints drawing in).
+function _lgTabTitleIn(tab) {
+  const el = document.querySelector(".lg-tt-" + tab);
+  if (!el) return;
+  const wp = el.querySelector(".lg-wp");
+  el.classList.remove("lg-tt-in"); if (wp) wp.classList.remove("lg-wp-draw");
+  void el.offsetWidth;
+  el.classList.add("lg-tt-in"); if (wp) wp.classList.add("lg-wp-draw");
 }
 (function () {
   const nav = document.getElementById("bottomTabs");

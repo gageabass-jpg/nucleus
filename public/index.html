@@ -5185,6 +5185,10 @@
   .gl-val { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; color: var(--text-2); text-align: right; }
   .gl-val.late { color: var(--clay); font-weight: 600; }
   .gl-notes { margin: 0 0 18px; padding: 13px 16px; border-radius: 16px; background: var(--bg-elev2); font-size: 16px; line-height: 1.4; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gl-modal .cgr-cancel.gl-del { color: var(--clay); }
+  .gl-modal .cgr-submit.gl-danger { background: var(--clay-fill); box-shadow: none; }
+  .gl-modal .cgr-submit[data-gl-act="reopen"] { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); box-shadow: none; }
+  .gl-confirm { margin: 0 0 8px; padding: 0 4px; font-size: 16px; line-height: 1.45; color: var(--text-2); }
   .gl-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0 0 14px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font: 600 13px var(--font); }
 
   /* ===== Requests: caregiver totals ===== */
@@ -7481,11 +7485,14 @@ function _glRenderSheet(swap) {
     </div>`;
   const frow = (label, val, last, cls) => `<div class="cgr-frow${last ? " last" : ""}"><span class="cgr-frow-label">${label}</span><span class="gl-val${cls ? " " + cls : ""}">${val}</span></div>`;
   const person = (w) => `${personAvatarHTML(w === "K" ? "K" : "G", "lg-av")}${escapeHTML(_eventWhoMeta(w === "K" ? "K" : "G").name)}`;
-  const actions = (main, mainLabel, cancelLabel) => `
+  // `extra`: more buttons under the main one (Reopen, Delete Goal).
+  const actions = (main, mainLabel, cancelLabel, extra, mainCls) => `
     <div class="cgr-actions">
-      ${main ? `<button type="button" class="cgr-submit" data-gl-act="${main}">${mainLabel}</button>` : ""}
+      ${main ? `<button type="button" class="cgr-submit${mainCls ? " " + mainCls : ""}" data-gl-act="${main}">${mainLabel}</button>` : ""}
+      ${extra || ""}
       <button type="button" class="cgr-cancel" data-gl-act="${cancelLabel === "Back" ? "back" : "close"}">${cancelLabel}</button>
     </div>`;
+  const delBtn = `<button type="button" class="cgr-cancel gl-del" data-gl-act="askdelete">Delete Goal</button>`;
   let html = "";
   if (_glMode === "add") {
     html = head("Add Goal", "What needs to get done, and by when.") + `
@@ -7508,14 +7515,14 @@ function _glRenderSheet(swap) {
           ${frow("Assigned by", person(g.assignedBy))}
           ${frow("Deadline", escapeHTML((late ? "Overdue · " : "") + _glDueLabel(g)), true, late ? "late" : "")}
         </div>
-      </div>` + actions("markoff", "Mark Off", "Close");
+      </div>` + actions("markoff", "Mark Off", "Close", delBtn);
   } else if (_glMode === "complete") {
     html = head("Mark Off", g.title) + `
       <div class="cgr-scroll">
         <span class="cgr-label">Notes</span>
         <textarea class="cgr-textarea" id="glNotesIn" maxlength="1000" placeholder="Anything to add? (optional)"></textarea>
       </div>` + actions("complete", "Mark Completed", "Back");
-  } else {   // done
+  } else if (_glMode === "done") {
     html = head(g.title, "") + `
       <div class="cgr-scroll">
         <span class="gl-badge">${_GL_CHECK}Completed</span>
@@ -7526,7 +7533,12 @@ function _glRenderSheet(swap) {
           ${frow("Deadline", escapeHTML(_glDueLabel(g)), true)}
         </div>
         ${g.done.notes ? `<span class="cgr-label">Notes</span><p class="gl-notes">${escapeHTML(g.done.notes)}</p>` : ""}
-      </div>` + actions("", "", "Close");
+      </div>` + actions("reopen", "Reopen Goal", "Close", delBtn);
+  } else if (_glMode === "delete") {
+    html = head("Delete Goal?", g.title) + `
+      <div class="cgr-scroll">
+        <p class="gl-confirm">This removes the goal for everyone${g.done ? ", with its completion notes" : ""}. You can't undo this.</p>
+      </div>` + actions("delete", "Delete Goal", "Back", "", "gl-danger");
   }
   inner.innerHTML = html;
   if (swap) { inner.classList.remove("lg-swap"); void inner.offsetWidth; inner.classList.add("lg-swap"); }
@@ -7540,7 +7552,33 @@ function _glRenderSheet(swap) {
 
 function _glAction(act) {
   if (act === "close") { closeGoalSheet(); return; }
-  if (act === "back") { _glMode = "view"; _glRenderSheet(true); return; }
+  if (act === "back") {
+    const cur = _glFind(_glId);
+    _glMode = cur && cur.done ? "done" : "view";
+    _glRenderSheet(true);
+    return;
+  }
+  if (act === "askdelete") { _glMode = "delete"; _glRenderSheet(true); return; }
+  if (act === "delete") {
+    state.goals = _glList().filter(g => !(g && g.id === _glId));
+    saveState();
+    renderGoalsCard();
+    closeGoalSheet();
+    return;
+  }
+  if (act === "reopen") {
+    // Back to open: the completion (who, when, notes) is cleared.
+    state.goals = _glList().map(g => {
+      if (!g || g.id !== _glId) return g;
+      const { done, ...rest } = g;
+      return rest;
+    });
+    saveState();
+    renderGoalsCard();
+    _glMode = "view";
+    _glRenderSheet(true);
+    return;
+  }
   if (act === "markoff") { _glMode = "complete"; _glRenderSheet(true); return; }
   if (act === "add") {
     const title = (document.getElementById("glTitleIn").value || "").trim();

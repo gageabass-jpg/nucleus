@@ -2,7 +2,7 @@
 /**
  * contract-check.mjs — guards the contract between the two clients that share
  * households/{id}/state/main:
- *   • the Mac manager  →  desktop/src/state.ts  (HouseholdState interface)
+ *   • the Mac manager  →  shared/state.ts  (HouseholdState interface; desktop/src/state.ts re-exports it)
  *   • the iOS web app  →  public/index.html      (mergeStateFromFirestore, generateEvents)
  *
  * It catches the two cross-client bug classes we actually hit:
@@ -22,7 +22,7 @@ import vm from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(ROOT, "public/index.html"), "utf8");
-const ts = readFileSync(join(ROOT, "desktop/src/state.ts"), "utf8");
+const ts = readFileSync(join(ROOT, "shared/state.ts"), "utf8");
 
 let failures = 0;
 const fail = (m) => { failures++; console.error("  ✗ " + m); };
@@ -44,6 +44,7 @@ function extractFn(src, name) {
 // ───────────── CHECK 1 — allowlist completeness (no dropped fields) ─────────────
 console.log("CHECK 1: iOS preserves every desktop top-level field");
 const ifStart = ts.indexOf("export interface HouseholdState");
+if (ifStart < 0) fail("HouseholdState interface not found in shared/state.ts — update this script's path");
 const ifBody = ts.slice(ts.indexOf("{", ifStart) + 1);
 const iface = ifBody.slice(0, ifBody.indexOf("\n}"));                 // up to the col-0 closing brace
 const desktopFields = [...iface.matchAll(/^ {2}(\w+)\??\s*:/gm)].map((m) => m[1]);
@@ -53,7 +54,11 @@ const mergeBody = html.slice(mergeStart, html.indexOf("\n  };", mergeStart));
 const iosFields = new Set([...mergeBody.matchAll(/^ {4}(\w+):/gm)].map((m) => m[1]));
 
 const dropped = desktopFields.filter((f) => !iosFields.has(f));
-if (dropped.length) fail("iOS merge would DROP these desktop fields (deleted on next iOS save): " + dropped.join(", "));
+// Zero fields means the parse went wrong (moved file, reformatted interface),
+// not that there is nothing to check. Fail loudly instead of passing.
+if (desktopFields.length < 5) fail(`read only ${desktopFields.length} desktop fields from HouseholdState — the parser is broken`);
+else if (iosFields.size < 5) fail(`read only ${iosFields.size} fields from the iOS merge allowlist — the parser is broken`);
+else if (dropped.length) fail("iOS merge would DROP these desktop fields (deleted on next iOS save): " + dropped.join(", "));
 else pass(`all ${desktopFields.length} desktop fields are in the iOS allowlist`);
 
 // ───────────── CHECK 2 — override shape renders via real generateEvents ─────────────

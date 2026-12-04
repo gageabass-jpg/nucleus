@@ -2752,6 +2752,7 @@
   }
   .dds-advisory-title { font-size: 14px; font-weight: 700; color: var(--clay); }
   .dds-advisory-text { font-size: 15px; color: var(--text); margin-top: 3px; text-wrap: pretty; }
+  .dds-advisory.mdc-advisory { margin: 12px 0 4px; }
   .dds-unposted { padding: 16px 20px; font-size: 14px; color: var(--text-2); }
   .dds-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
   .dds-tile { padding: 14px 16px; border-radius: 16px; background: var(--bg-elev2); }
@@ -11711,6 +11712,16 @@ function scheduleBlockFor(dateIso) {
   }
   return null;
 }
+/** Advisory panel for a schedule block: "⚠ Schedule Block" and the note as
+ *  typed. Sits under the date on the Month day card and the day sheet. */
+function scheduleAdvisoryHTML(block, extraClass) {
+  if (!block) return "";
+  const note = String(block.label || "").trim();
+  return `<div class="dds-advisory${extraClass ? " " + extraClass : ""}" role="note">
+      <div class="dds-advisory-title">⚠&#xFE0E; Schedule Block</div>
+      ${note ? `<div class="dds-advisory-text">${escapeHTML(note)}</div>` : ""}
+    </div>`;
+}
 /** HTML-attr escape — for stuffing block labels into `title=`. */
 function escapeAttr(s) {
   return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -12774,8 +12785,8 @@ function daySentence(dISO, g, k, period) {
     clauses.push(`nobody has the kids${when ? ` ${when}` : ""}`);
     tone = "alert"; icon = `<i class="lg-gap"></i>`;
   } else if (block && !covered) {
-    clauses.push(`nobody has the ${escapeHTML((block.label || "schedule").toLowerCase())} block yet`);
-    tone = "alert"; icon = `<i class="lg-edge-open"></i>`;
+    // The day card shows the block as its own advisory panel under the date
+    // (scheduleAdvisoryHTML), with the note as typed. Nothing to add here.
   } else if (covered) {
     const when = ((state && state.coverageRequests) || [])
       .filter(r => r && r.date === dISO && r.status === "confirmed" && r.startTime && r.endTime)
@@ -13091,6 +13102,8 @@ function renderMonthDayCard(dISO) {
 
   // The consequence, only when it needs attention (a gap or an open block).
   const sentence = daySentence(dISO, g, k, period);
+  const blk = scheduleBlockFor(dISO);
+  const openBlock = blk && !hasConfirmedCoverage(dISO) ? blk : null;
   const leave = ["G", "K"].map(w => {
     const ev = (w === "G" ? g : k)[0];
     return ev ? leaveByHTML(dISO, w, ev.startTime, true) : "";
@@ -13109,6 +13122,7 @@ function renderMonthDayCard(dISO) {
       </div>
       ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
     </div>
+    ${openBlock ? scheduleAdvisoryHTML(openBlock, "mdc-advisory") : ""}
     ${rows.length ? `<ol class="lg-tl quiet">${lgRowsHTML(rows)}</ol>` : ""}
     ${leave ? `<div class="mdc-leave">${leave}</div>` : ""}
     ${sentence && sentence.tone === "alert" ? `<div class="mdc-verdict alert">${sentence.html}</div>` : ""}
@@ -13505,11 +13519,7 @@ function showCalTooltip(cellEl, dateISO, evt, pinned) {
 
   // Advisory panel: sits under the date, above everything else.
   const block = scheduleBlockFor(dateISO);
-  const advisoryBlock = block ? `
-      <div class="dds-advisory" role="note">
-        <div class="dds-advisory-title">⚠ Schedule Block</div>
-        ${block.label ? `<div class="dds-advisory-text">${escapeHTML(block.label)}</div>` : ""}
-      </div>` : "";
+  const advisoryBlock = scheduleAdvisoryHTML(block);
 
   const metricsBlock = inPeriod ? `
       <div class="dds-metrics">

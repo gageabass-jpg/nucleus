@@ -123,6 +123,17 @@ test("adding a block appends a one-day block", () => {
   assert.deepEqual(patch, { scheduleBlocks: [{ startDate: "2026-10-08", endDate: "2026-10-08", label: "Daisy: exam" }] });
 });
 
+test("adding a block with a last day appends one block for the range", () => {
+  const patch = applyCaregiverAction(state(), { action: "addBlock", date: "2026-10-08", endDate: "2026-10-10", label: "Gage PTO" }, ctx);
+  assert.deepEqual(patch, { scheduleBlocks: [{ startDate: "2026-10-08", endDate: "2026-10-10", label: "Gage PTO" }] });
+});
+
+test("a block's last day must not come before its first, nor past 31 days", () => {
+  assert.throws(() => applyCaregiverAction(state(), { action: "addBlock", date: "2026-10-08", endDate: "2026-10-07", label: "x" }, ctx), CaregiverInputError);
+  assert.throws(() => applyCaregiverAction(state(), { action: "addBlock", date: "2026-10-01", endDate: "2026-11-01", label: "x" }, ctx), CaregiverInputError);
+  assert.doesNotThrow(() => applyCaregiverAction(state(), { action: "addBlock", date: "2026-10-01", endDate: "2026-10-31", label: "x" }, ctx));
+});
+
 test("anything else is refused", () => {
   for (const input of [null, {}, { action: "setPaydays" }, { action: "deleteEvent", id: "e1" }]) {
     assert.throws(() => applyCaregiverAction(state(), input, ctx), CaregiverInputError);

@@ -89,7 +89,7 @@ function assertAddressedToCaller(req: Obj, ctx: ActionContext): void {
  *   respond       — accept / decline / flag an issue on a coverage request
  *   resolveChange — approve or reject a manager-proposed change of times
  *   addEvent      — a life event on the calendar
- *   addBlock      — a one-day schedule block
+ *   addBlock      — a schedule block: one day, or date … endDate
  */
 export function applyCaregiverAction(state: Obj, input: unknown, ctx: ActionContext): Obj {
   if (!input || typeof input !== "object") throw new CaregiverInputError("Nothing to do.");
@@ -155,9 +155,15 @@ export function applyCaregiverAction(state: Obj, input: unknown, ctx: ActionCont
   if (a.action === "addBlock") {
     const date = text(a.date, "Date", { required: true, max: 10 })!;
     if (!DATE.test(date)) throw new CaregiverInputError("Pick a date.");
+    // Optional last day: a range is one block (and one notification), not
+    // one per day. 31 days at most, like the phone's picker.
+    const endDate = text(a.endDate, "Last day", { max: 10 }) || date;
+    if (!DATE.test(endDate) || endDate < date) throw new CaregiverInputError("Pick a last day on or after the first.");
+    const span = (Date.parse(`${endDate}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86_400_000;
+    if (!(span <= 30)) throw new CaregiverInputError("Pick 31 days or fewer.");
     const label = text(a.label, "Label", { required: true, max: 200 })!;
     const blocks = Array.isArray(state.scheduleBlocks) ? (state.scheduleBlocks as Obj[]).slice() : [];
-    blocks.push({ startDate: date, endDate: date, label });
+    blocks.push({ startDate: date, endDate, label });
     return { scheduleBlocks: blocks };
   }
 

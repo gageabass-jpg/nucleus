@@ -2508,6 +2508,17 @@
     font: 600 14px var(--font);
     cursor: pointer;
   }
+  /* Card footer: "Day details" on the left, "Add event" (for this day) on the right. */
+  .mdc-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mdc-add {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 36px; margin: -4px 0 -6px; padding: 0 14px;
+    border: 0; border-radius: 999px;
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
+    color: var(--brand); font: 600 14px var(--font);
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .mdc-add:active { background: color-mix(in srgb, var(--brand) 20%, transparent); }
   .mdc-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
   /* avatar | name | hours | extras: the rows share these columns (subgrid), so
      "Gage 11a – 11:30p" and "Kaylene 6a – 6:30p" line their hours up. */
@@ -2744,6 +2755,16 @@
   .dds-sub { font-size: 12px; font-weight: 500; color: var(--text-2); margin-top: 1px; }
   .dds-person.off .dds-sub { color: var(--text-3); }
 
+  /* Advisory panel under the date (schedule block). Clay, never red. */
+  .dds-advisory {
+    margin: -6px 16px 14px; padding: 12px 14px; border-radius: 14px;
+    background: color-mix(in srgb, var(--clay) 14%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--clay) 30%, transparent);
+  }
+  .dds-advisory-title { font-size: 14px; font-weight: 700; color: var(--clay); }
+  .dds-advisory-text { font-size: 15px; color: var(--text); margin-top: 3px; text-wrap: pretty; }
+  .dds-advisory.mdc-advisory { margin: 12px 0 4px; }
+  .dds-unposted { padding: 16px 20px; font-size: 14px; color: var(--text-2); }
   .dds-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
   .dds-tile { padding: 14px 16px; border-radius: 16px; background: var(--bg-elev2); }
   .dds-tile.dds-tile-row { display: flex; align-items: center; justify-content: space-between; }
@@ -5016,11 +5037,16 @@
     body.cgr-open .cgr-sheet, body.cgr-open .cgr-backdrop { animation: none; }
   }
   .cgr-sheet {
+    position: relative;
     display: flex; flex-direction: column; max-height: 92vh;
     background: var(--panel); border-radius: 24px 24px 0 0;
     box-shadow: 0 -8px 30px rgba(0,0,0,0.5); overflow: hidden;
     padding-bottom: max(env(safe-area-inset-bottom, 0px), 20px);
   }
+  /* Keyboard up (iOS app): the sheet rides on top of the keyboard and
+     shrinks to the space above it (see _cgrKeyboardEngage). */
+  .cgr-modal.cgr-kb-live { transition: padding-bottom 0.25s ease-out; }
+  .cgr-sheet.cgr-kb-up { padding-bottom: 10px; }
   .cgr-grab {
     width: 36px; height: 5px; border-radius: 3px;
     background: rgba(120,120,128,0.4); margin: 8px auto 2px;
@@ -5107,6 +5133,72 @@
     font-size: 17px; letter-spacing: -0.02em; font-family: var(--font);
     cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
+
+  /* ===== Goals for today (Today tab) ===== */
+  .gl-card { padding: 14px 0 6px; display: flex; flex-direction: column; }
+  .gl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 6px 16px; }
+  .gl-card-title { margin: 0; font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .gl-add {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px;
+    border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand) 12%, transparent);
+    color: var(--brand); font: 600 14px var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .gl-list { list-style: none; margin: 0; padding: 0; }
+  .gl-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+    padding: 8px 16px; border: 0; border-top: 1px solid var(--border); background: transparent;
+    text-align: left; font-family: var(--font); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .gl-row:active { background: var(--bg-elev2); }
+  .gl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .gl-title { font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+  .gl-sub { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--text-2); }
+  .gl-sub.late { color: var(--clay); }
+  .gl-row.done .gl-title { color: var(--text-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-2) 60%, transparent); }
+  .gl-check {
+    flex: none; width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box;
+    border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  .gl-row.done .gl-check { border: 0; background: var(--brand-fill); }
+  .gl-empty { margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-2); }
+
+  /* Goal sheet: the Add Event sheet's parts, its own open/close classes. */
+  .gl-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1100; display: none; }
+  .gl-modal { position: fixed; inset: 0; z-index: 1101; display: none; flex-direction: column; justify-content: flex-end; box-sizing: border-box; }
+  body.gl-open .gl-backdrop { display: block; animation: sbFadeIn 0.28s ease; }
+  body.gl-open .gl-modal { display: flex; }
+  body.gl-open .gl-modal .cgr-sheet { animation: sbSheetUp 0.42s cubic-bezier(0.32,0.72,0,1); }
+  body.gl-closing .gl-modal .cgr-sheet { animation: sbSheetDown 0.32s cubic-bezier(0.32,0.72,0,1) forwards !important; }
+  body.gl-closing .gl-backdrop { animation: sbFadeOut 0.30s ease forwards !important; }
+  @media (prefers-reduced-motion: reduce) {
+    body.gl-open .gl-modal .cgr-sheet, body.gl-open .gl-backdrop, .gl-inner.lg-swap { animation: none; }
+  }
+  .gl-inner.lg-swap { animation: lg-swap .26s cubic-bezier(0.22,1,0.36,1); }
+  .gl-inner { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .gl-modal .cgr-scroll { padding-top: 14px; }
+  .gl-modal .cgr-input.gl-text-input {
+    width: 100%; box-sizing: border-box; margin-bottom: 22px; background: var(--bg-elev2);
+    border: 0; border-radius: 16px; padding: 14px 16px; color: var(--text);
+    font: 17px var(--font); letter-spacing: -0.02em; outline: none;
+  }
+  .gl-modal .cgr-textarea { min-height: 96px; }
+  .gl-val { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; color: var(--text-2); text-align: right; }
+  .gl-val.late { color: var(--clay); font-weight: 600; }
+  .gl-notes { margin: 0 0 18px; padding: 13px 16px; border-radius: 16px; background: var(--bg-elev2); font-size: 16px; line-height: 1.4; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gl-modal .cgr-cancel.gl-del { color: var(--clay); }
+  .gl-modal .cgr-submit.gl-danger { background: var(--clay-fill); box-shadow: none; }
+  .gl-modal .cgr-submit[data-gl-act="reopen"] { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); box-shadow: none; }
+  .gl-confirm { margin: 0 0 8px; padding: 0 4px; font-size: 16px; line-height: 1.45; color: var(--text-2); }
+  .gl-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0 0 14px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font: 600 13px var(--font); }
+
+  /* ===== Requests: caregiver totals ===== */
+  .rq-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
+  .rq-stats:empty { display: none; }
+  .rq-stat { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 18px; padding: 12px 12px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rq-stat-label { font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
+  .rq-stat-value { font-family: var(--font-display); font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .rq-stat-value .u { font-size: 15px; font-weight: 600; margin-left: 1px; color: var(--text-2); }
+  .rq-stat-sub { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); }
 
   /* ===== Wall message board — header button + composer ===== */
   /* The icon art is a flat black monitor glyph on transparent. Recoloring a
@@ -6050,6 +6142,8 @@
       <span class="lg-eyebrow">The whole day</span>
       <ol class="lg-card lg-tl" id="tdDay"></ol>
     </section>
+    <!-- Goals for today — renderGoalsCard() -->
+    <section class="lg-card gl-card" id="tdGoals" aria-label="Goals for today"></section>
   </div>
 
   <div class="header-row">
@@ -6282,6 +6376,8 @@
       </div>
     </header>
 
+    <!-- Caregiver totals — _mcRenderStats() -->
+    <section class="rq-stats" id="mcStats" aria-label="Caregiver totals"></section>
     <div class="mc-list" id="mcList">
       <div class="mc-empty">No coverage requests yet. Use the Manager on your Mac to send a batch.</div>
     </div>
@@ -6680,6 +6776,8 @@
 <div class="cgr-backdrop" id="cgrBackdrop"></div>
 <div class="cgr-modal" id="cgrModal" role="dialog" aria-modal="true" aria-labelledby="cgrTitle">
   <div class="cgr-sheet">
+    <!-- Focus stand-in near the top of the sheet: see _cgrFocusViaProxy(). -->
+    <input class="ask-focus-proxy" id="cgrFocusProxy" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" autocorrect="off" spellcheck="false">
     <div class="cgr-grab"></div>
     <div class="cgr-head">
       <div>
@@ -6722,6 +6820,17 @@
       <button type="button" class="cgr-submit" id="cgrSubmitBtn">Add to Calendar</button>
       <button type="button" class="cgr-cancel" id="cgrCancelBtn">Cancel</button>
     </div>
+  </div>
+</div>
+
+<!-- ==================== Goal sheet (Today → Goals for today) ==================== -->
+<div class="gl-backdrop" id="glBackdrop"></div>
+<div class="gl-modal" id="glModal" role="dialog" aria-modal="true" aria-labelledby="glTitle">
+  <div class="cgr-sheet">
+    <!-- Focus stand-in near the top of the sheet: see _cgrFocusViaProxy(). -->
+    <input class="ask-focus-proxy" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="cgr-grab"></div>
+    <div class="gl-inner" id="glInner"><!-- openGoalSheet() --></div>
   </div>
 </div>
 
@@ -7267,6 +7376,265 @@ async function maybeSyncHealthCalendar() {
   }
 }
 
+
+// ==================== GOALS FOR TODAY (Today tab) ====================
+// state.goals — see mergeStateFromFirestore. The card lists every open goal
+// (soonest deadline first, overdue in Clay), then the goals marked off today.
+// A tap opens the goal sheet: details → "Mark off" → notes → completed.
+function _glMe() { return userRole === "partner" ? "K" : "G"; }
+function _glList() { return (state && Array.isArray(state.goals)) ? state.goals : []; }
+function _glNewId() { return "gl_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function _glFind(id) { return _glList().find(g => g && g.id === id) || null; }
+// Deadline as ms: the given time, or the end of that day.
+function _glDueMs(g) {
+  const d = parseISODate(g && g.deadlineDate);
+  if (!d) return Infinity;
+  const [h, m] = /^\d{1,2}:\d{2}$/.test(g.deadlineTime || "") ? g.deadlineTime.split(":").map(Number) : [23, 59];
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+function _glDayLabel(iso) {
+  const d = parseISODate(iso);
+  if (!d) return "";
+  if (iso === toISODate(new Date())) return "Today";
+  if (iso === toISODate(addDays(new Date(), 1))) return "Tomorrow";
+  if (iso === toISODate(addDays(new Date(), -1))) return "Yesterday";
+  return `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+}
+function _glDueLabel(g) {
+  const t = /^\d{1,2}:\d{2}$/.test(g.deadlineTime || "") ? ` ${compactTimeHM(g.deadlineTime)}` : "";
+  return `${_glDayLabel(g.deadlineDate)}${t}`;
+}
+function _glWhen(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return `${_glDayLabel(toISODate(d))}, ${compactTimeHM(`${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`)}`;
+}
+function _glLate(g) { return !g.done && _glDueMs(g) < Date.now(); }
+const _GL_CHECK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const _GL_PLUS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+
+function renderGoalsCard() {
+  const el = document.getElementById("tdGoals");
+  if (!el || !state) return;
+  const todayISO = toISODate(new Date());
+  const all = _glList().filter(g => g && g.id && g.title);
+  const open = all.filter(g => !g.done).sort((a, b) => _glDueMs(a) - _glDueMs(b));
+  const doneToday = all.filter(g => g.done && g.done.at && toISODate(new Date(g.done.at)) === todayISO)
+    .sort((a, b) => a.done.at - b.done.at);
+  const row = (g) => {
+    const done = !!g.done;
+    const who = done ? g.done.by : g.assignedBy;
+    const late = _glLate(g);
+    const sub = done ? `Done ${_glWhen(g.done.at)}` : `${late ? "Overdue · " : "Due "}${_glDueLabel(g)}`;
+    return `<li><button type="button" class="gl-row${done ? " done" : ""}" data-goal="${escapeAttr(g.id)}">
+        ${personAvatarHTML(who === "K" ? "K" : "G", "lg-av lg-av-md")}
+        <span class="gl-text"><span class="gl-title">${escapeHTML(g.title)}</span><span class="gl-sub${late ? " late" : ""}">${escapeHTML(sub)}</span></span>
+        <span class="gl-check" aria-label="${done ? "Completed" : "Open"}">${done ? _GL_CHECK : ""}</span>
+      </button></li>`;
+  };
+  const rows = open.concat(doneToday);
+  el.innerHTML = `
+    <div class="gl-card-head">
+      <h2 class="gl-card-title">Goals for today</h2>
+      <button type="button" class="gl-add" id="glAddBtn">${_GL_PLUS}Add Goal</button>
+    </div>
+    ${rows.length ? `<ul class="gl-list">${rows.map(row).join("")}</ul>` : `<p class="gl-empty">No goals yet.</p>`}`;
+  document.getElementById("glAddBtn").addEventListener("click", () => openGoalSheet("add"));
+  el.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => {
+    const g = _glFind(b.dataset.goal);
+    if (g) openGoalSheet(g.done ? "done" : "view", g.id);
+  }));
+}
+
+let _glMode = null, _glId = null;
+function openGoalSheet(mode, id) {
+  if (userRole === "supporting") return;
+  const body = document.body;
+  const wasOpen = body.classList.contains("gl-open") && !body.classList.contains("gl-closing");
+  _glMode = mode; _glId = id || null;
+  _glRenderSheet(wasOpen);
+  if (!wasOpen) {
+    body.classList.remove("gl-closing");
+    if (window.__isNativeApp) _askLockPage();
+    body.classList.add("gl-open");
+  }
+}
+function closeGoalSheet() {
+  _cgrProxyPending = false;
+  const active = document.activeElement;
+  if (active && active.closest && active.closest("#glModal")) active.blur();
+  _cgrKeyboardRelease();
+  closeSheetAnimated("gl-open", "gl-closing", 360);
+  setTimeout(() => {
+    const b = document.body.classList;
+    if (!b.contains("gl-open") && !b.contains("cgr-open") && !b.contains("ask-claude-open")) _askUnlockPage();
+  }, 400);
+}
+
+function _glRenderSheet(swap) {
+  const inner = document.getElementById("glInner");
+  if (!inner) return;
+  _cgrKeyboardRelease();
+  const g = _glId ? _glFind(_glId) : null;
+  if (_glMode !== "add" && !g) { closeGoalSheet(); return; }
+  const head = (title, sub) => `
+    <div class="cgr-head">
+      <div><div class="cgr-title" id="glTitle">${escapeHTML(title)}</div>${sub ? `<div class="cgr-sub">${escapeHTML(sub)}</div>` : ""}</div>
+      <button type="button" class="cgr-close" data-gl-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>`;
+  const frow = (label, val, last, cls) => `<div class="cgr-frow${last ? " last" : ""}"><span class="cgr-frow-label">${label}</span><span class="gl-val${cls ? " " + cls : ""}">${val}</span></div>`;
+  const person = (w) => `${personAvatarHTML(w === "K" ? "K" : "G", "lg-av")}${escapeHTML(_eventWhoMeta(w === "K" ? "K" : "G").name)}`;
+  // `extra`: more buttons under the main one (Reopen, Delete Goal).
+  const actions = (main, mainLabel, cancelLabel, extra, mainCls) => `
+    <div class="cgr-actions">
+      ${main ? `<button type="button" class="cgr-submit${mainCls ? " " + mainCls : ""}" data-gl-act="${main}">${mainLabel}</button>` : ""}
+      ${extra || ""}
+      <button type="button" class="cgr-cancel" data-gl-act="${cancelLabel === "Back" ? "back" : "close"}">${cancelLabel}</button>
+    </div>`;
+  const delBtn = `<button type="button" class="cgr-cancel gl-del" data-gl-act="askdelete">Delete Goal</button>`;
+  let html = "";
+  if (_glMode === "add") {
+    html = head("Add Goal", "What needs to get done, and by when.") + `
+      <div class="cgr-scroll">
+        <span class="cgr-label">Goal</span>
+        <input type="text" class="cgr-input gl-text-input" id="glTitleIn" maxlength="200" placeholder="What's the goal?" enterkeyhint="done">
+        <span class="cgr-label">Deadline</span>
+        <div class="cgr-group">
+          <div class="cgr-frow"><span class="cgr-frow-label">Date</span><input type="date" class="cgr-input" id="glDateIn" value="${toISODate(new Date())}"></div>
+          <div class="cgr-frow last"><span class="cgr-frow-label">Time</span><input type="time" class="cgr-input" id="glTimeIn"></div>
+        </div>
+        <div class="cgr-err" id="glErr" style="display:none;"></div>
+      </div>` + actions("add", "Add Goal", "Cancel");
+  } else if (_glMode === "view") {
+    const late = _glLate(g);
+    html = head(g.title, "") + `
+      <div class="cgr-scroll">
+        <div class="cgr-group">
+          ${frow("Assigned", escapeHTML(_glWhen(g.assignedAt)))}
+          ${frow("Assigned by", person(g.assignedBy))}
+          ${frow("Deadline", escapeHTML((late ? "Overdue · " : "") + _glDueLabel(g)), true, late ? "late" : "")}
+        </div>
+      </div>` + actions("markoff", "Mark Off", "Close", delBtn);
+  } else if (_glMode === "complete") {
+    html = head("Mark Off", g.title) + `
+      <div class="cgr-scroll">
+        <span class="cgr-label">Notes</span>
+        <textarea class="cgr-textarea" id="glNotesIn" maxlength="1000" placeholder="Anything to add? (optional)"></textarea>
+      </div>` + actions("complete", "Mark Completed", "Back");
+  } else if (_glMode === "done") {
+    html = head(g.title, "") + `
+      <div class="cgr-scroll">
+        <span class="gl-badge">${_GL_CHECK}Completed</span>
+        <div class="cgr-group">
+          ${frow("Completed", escapeHTML(_glWhen(g.done.at)))}
+          ${frow("Completed by", person(g.done.by))}
+          ${frow("Assigned by", person(g.assignedBy))}
+          ${frow("Deadline", escapeHTML(_glDueLabel(g)), true)}
+        </div>
+        ${g.done.notes ? `<span class="cgr-label">Notes</span><p class="gl-notes">${escapeHTML(g.done.notes)}</p>` : ""}
+      </div>` + actions("reopen", "Reopen Goal", "Close", delBtn);
+  } else if (_glMode === "delete") {
+    html = head("Delete Goal?", g.title) + `
+      <div class="cgr-scroll">
+        <p class="gl-confirm">This removes the goal for everyone${g.done ? ", with its completion notes" : ""}. You can't undo this.</p>
+      </div>` + actions("delete", "Delete Goal", "Back", "", "gl-danger");
+  }
+  inner.innerHTML = html;
+  if (swap) { inner.classList.remove("lg-swap"); void inner.offsetWidth; inner.classList.add("lg-swap"); }
+  inner.querySelectorAll("[data-gl-close]").forEach(b => b.addEventListener("click", closeGoalSheet));
+  inner.querySelectorAll("[data-gl-act]").forEach(b => b.addEventListener("click", () => _glAction(b.dataset.glAct)));
+  inner.querySelectorAll("#glTitleIn, #glNotesIn").forEach(f => f.addEventListener("touchend", _cgrFocusViaProxy, { passive: false }));
+  const t = document.getElementById("glTitleIn");
+  if (t) t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); t.blur(); } });
+  _cgrKeyboardEngage("glModal");
+}
+
+function _glAction(act) {
+  if (act === "close") { closeGoalSheet(); return; }
+  if (act === "back") {
+    const cur = _glFind(_glId);
+    _glMode = cur && cur.done ? "done" : "view";
+    _glRenderSheet(true);
+    return;
+  }
+  if (act === "askdelete") { _glMode = "delete"; _glRenderSheet(true); return; }
+  if (act === "delete") {
+    state.goals = _glList().filter(g => !(g && g.id === _glId));
+    saveState();
+    renderGoalsCard();
+    closeGoalSheet();
+    return;
+  }
+  if (act === "reopen") {
+    // Back to open: the completion (who, when, notes) is cleared.
+    state.goals = _glList().map(g => {
+      if (!g || g.id !== _glId) return g;
+      const { done, ...rest } = g;
+      return rest;
+    });
+    saveState();
+    renderGoalsCard();
+    _glMode = "view";
+    _glRenderSheet(true);
+    return;
+  }
+  if (act === "markoff") { _glMode = "complete"; _glRenderSheet(true); return; }
+  if (act === "add") {
+    const title = (document.getElementById("glTitleIn").value || "").trim();
+    const date = document.getElementById("glDateIn").value || "";
+    const time = document.getElementById("glTimeIn").value || "";
+    const err = document.getElementById("glErr");
+    const showErr = (m) => { err.textContent = m; err.style.display = "block"; };
+    if (!title) { showErr("Write the goal."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { showErr("Pick a deadline date."); return; }
+    const goal = { id: _glNewId(), title, deadlineDate: date, assignedBy: _glMe(), assignedAt: Date.now() };
+    if (/^\d{1,2}:\d{2}$/.test(time)) goal.deadlineTime = time;
+    state.goals = _glList().concat([goal]);
+    saveState();
+    renderGoalsCard();
+    closeGoalSheet();
+    return;
+  }
+  if (act === "complete") {
+    const notes = (document.getElementById("glNotesIn").value || "").trim();
+    const done = { by: _glMe(), at: Date.now() };
+    if (notes) done.notes = notes;
+    state.goals = _glList().map(g => g && g.id === _glId ? { ...g, done } : g);
+    saveState();
+    renderGoalsCard();
+    _glMode = "done";
+    _glRenderSheet(true);
+  }
+}
+document.getElementById("glBackdrop")?.addEventListener("click", closeGoalSheet);
+
+// ==================== REQUESTS: CAREGIVER TOTALS ====================
+// Approved shifts only. Year to date = Jan 1 through today. This month = every
+// approved shift in the month, with the hours still ahead called out.
+function _mcRenderStats(requests) {
+  const el = document.getElementById("mcStats");
+  if (!el) return;
+  const todayISO = toISODate(new Date());
+  const year = todayISO.slice(0, 4), month = todayISO.slice(0, 7);
+  const ok = (requests || []).filter(r => r && r.status === "confirmed" && typeof r.date === "string");
+  const ytd = ok.filter(r => r.date.slice(0, 4) === year && r.date <= todayISO);
+  const mon = ok.filter(r => r.date.slice(0, 7) === month);
+  const hrs = list => list.reduce((t, r) => t + (_mcHours(r) || 0), 0);
+  const ahead = hrs(mon.filter(r => r.date > todayISO));
+  const monthName = _MC_MONTHS_FULL[Number(month.slice(5)) - 1];
+  const tile = (label, value, unit, sub) => `
+    <div class="rq-stat">
+      <span class="rq-stat-label">${label}</span>
+      <span class="rq-stat-value">${value}${unit ? `<span class="u">${unit}</span>` : ""}</span>
+      <span class="rq-stat-sub">${escapeHtml(sub)}</span>
+    </div>`;
+  el.innerHTML =
+    tile("Shifts YTD", String(ytd.length), "", `Jan 1 to today`) +
+    tile("Hours YTD", _fmtHrs(hrs(ytd)), "h", `Jan 1 to today`) +
+    tile(`Hours · ${monthName.slice(0, 3)}`, _fmtHrs(hrs(mon)), "h", ahead > 0 ? `${_fmtHrs(ahead)}h still ahead` : `All of ${monthName}`);
+}
+
 // ==================== PUSH NOTIFICATIONS (iOS) ====================
 // Registers for APNS via the @capacitor-firebase/messaging plugin, then
 // writes the resulting FCM token to households/{hid}/pushTokens/{uid}.
@@ -7375,6 +7743,14 @@ function handlePushTap(data) {
         }
       }
     }
+    return;
+  }
+
+  // --- Schedule block added — open the Month tab on the block's month, select
+  // its first day and open the day sheet, which leads with the
+  // "⚠ Schedule Block" panel and the note.
+  if (kind === "schedule_block") {
+    if (userRole !== "supporting") openMonthDayDetails(data.date || "");
     return;
   }
 
@@ -7667,13 +8043,16 @@ function _syncCgrSegs() {
     b.classList.toggle("active", b.dataset.cgrWho === _cgrWho));
 }
 
-function openCaregiverRequestModal() {
+// `dateISO` (optional): start on that day instead of today — the Month day
+// card's "Add event" button passes the selected day.
+function openCaregiverRequestModal(dateISO) {
   wireCaregiverRequestModal();   // idempotent — guarantees close/submit are wired
   _cgrType = "other";
   _cgrWho = "family";
-  // Default date = today
+  // Default date = the given day, else today
   const now = new Date();
-  const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const iso = (typeof dateISO === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateISO)) ? dateISO
+    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const startEl = document.getElementById("cgrStart");
   const endEl = document.getElementById("cgrEnd");
   const notesEl = document.getElementById("cgrNotes");
@@ -7686,7 +8065,9 @@ function openCaregiverRequestModal() {
   if (err)     { err.style.display = "none"; err.textContent = ""; }
   _syncCgrSegs();
   document.body.classList.remove("cgr-closing");
+  if (window.__isNativeApp) _askLockPage();
   document.body.classList.add("cgr-open");
+  _cgrKeyboardEngage("cgrModal");
 }
 
 // The date row's picker: one day, or a first and last day.
@@ -7707,7 +8088,103 @@ function _cgrSyncDateLabel() {
 }
 
 function closeCaregiverRequestModal() {
+  _cgrProxyPending = false;
+  const active = document.activeElement;
+  if (active && active.closest && active.closest("#cgrModal")) active.blur();
+  _cgrKeyboardRelease();
   closeSheetAnimated("cgr-open", "cgr-closing", 360);
+  // After the close animation; skip if a sheet was reopened meanwhile.
+  setTimeout(() => {
+    if (!document.body.classList.contains("cgr-open") &&
+        !document.body.classList.contains("ask-claude-open")) _askUnlockPage();
+  }, 400);
+}
+
+// Keyboard in the Add Event sheet (iOS app). With the native webview resize,
+// the sheet kept its 92vh height while the view shrank, so WebKit scrolled the
+// whole page to show the field: the sheet jumped and the page behind slid.
+// Same fix as nucleusAI: resize mode "none", the page behind is pinned, and
+// the sheet sits on top of the keyboard at the height the plugin reports.
+// A tap on a text field focuses a hidden field near the top first, so the
+// keyboard rises with nothing to reveal; focus moves to the real field once
+// the sheet is above the keyboard. Off Capacitor this does nothing.
+let _cgrKbCleanup = null;      // the open sheet's keyboard cleanup (one sheet at a time)
+let _cgrProxyPending = false;
+let _cgrProxyTarget = null;
+let _cgrKbModal = null;
+// `modalId`: the sheet's fixed, full-screen wrapper (flex-end), holding one
+// .cgr-sheet with a .cgr-scroll and a .ask-focus-proxy. Add Event and Goals use it.
+function _cgrKeyboardEngage(modalId) {
+  if (_cgrKbCleanup) return;
+  const K = _capKeyboardPlugin();
+  const modal = document.getElementById(modalId || "cgrModal");
+  const sheet = modal && modal.querySelector(".cgr-sheet");
+  const scroll = modal && modal.querySelector(".cgr-scroll");
+  if (!K || !K.addListener || !K.setResizeMode || !sheet) return;
+  try { K.setResizeMode({ mode: "none" }); } catch (_) { return; }
+  _cgrKbModal = modal;
+  const reveal = () => {
+    const el = document.activeElement;
+    if (!scroll || !el || !scroll.contains(el)) return;
+    const over = el.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom + 12;
+    if (over > 0) scroll.scrollTo({ top: scroll.scrollTop + over, behavior: "smooth" });
+  };
+  const lift = (kbH) => {
+    const h = Math.max(0, Math.round(kbH || 0));
+    modal.classList.add("cgr-kb-live");
+    modal.style.paddingBottom = h ? h + "px" : "";
+    sheet.classList.toggle("cgr-kb-up", !!h);
+    sheet.style.maxHeight = h
+      ? `calc(${window.innerHeight - h}px - env(safe-area-inset-top, 0px) - 12px)` : "";
+    if (h) setTimeout(reveal, 280);
+  };
+  let hShow = null, hHide = null;
+  try {
+    hShow = K.addListener("keyboardWillShow", (info) => {
+      lift(info && info.keyboardHeight);
+      requestAnimationFrame(_cgrHandOffFocus);
+    });
+  } catch (_) {}
+  try { hHide = K.addListener("keyboardWillHide", () => lift(0)); } catch (_) {}
+  _cgrKbCleanup = () => {
+    const off = (h) => { try { if (h && h.remove) h.remove(); else if (h && h.then) h.then((x) => x && x.remove && x.remove()); } catch (_) {} };
+    off(hShow); off(hHide);
+    modal.classList.remove("cgr-kb-live");
+    modal.style.paddingBottom = "";
+    sheet.classList.remove("cgr-kb-up");
+    sheet.style.maxHeight = "";
+    try { K.setResizeMode({ mode: "native" }); } catch (_) {}
+    _cgrKbCleanup = null;
+    _cgrKbModal = null;
+  };
+}
+function _cgrKeyboardRelease() { if (_cgrKbCleanup) _cgrKbCleanup(); }
+// touchend on a text field in a sheet wired by _cgrKeyboardEngage.
+function _cgrFocusViaProxy(e) {
+  const field = e.currentTarget;
+  const modal = _cgrKbModal;
+  const proxy = modal && modal.querySelector(".ask-focus-proxy");
+  // No plugin, or the keyboard is already up (moving between fields):
+  // focus as usual — nothing jumps.
+  if (!field || !proxy || !_cgrKbCleanup || !modal.contains(field)) return;
+  const act = document.activeElement;
+  if (act && act !== document.body && modal.contains(act)) return;
+  e.preventDefault();
+  _cgrProxyPending = true;
+  _cgrProxyTarget = field;
+  proxy.value = "";
+  proxy.focus({ preventScroll: true });
+  setTimeout(_cgrHandOffFocus, 700);   // no keyboardWillShow (hardware keyboard)
+}
+function _cgrHandOffFocus() {
+  if (!_cgrProxyPending) return;
+  _cgrProxyPending = false;
+  const field = _cgrProxyTarget;
+  _cgrProxyTarget = null;
+  if (field) {
+    field.focus({ preventScroll: true });
+    try { const n = field.value.length; field.setSelectionRange(n, n); } catch (_) {}
+  }
 }
 
 function wireCaregiverRequestModal() {
@@ -7731,6 +8208,11 @@ function wireCaregiverRequestModal() {
   if (submitBtn && !submitBtn.__wired) {
     submitBtn.__wired = true;
     submitBtn.addEventListener("click", submitCaregiverRequest);
+  }
+  const notesEl = document.getElementById("cgrNotes");
+  if (notesEl && !notesEl.__wired) {
+    notesEl.__wired = true;
+    notesEl.addEventListener("touchend", _cgrFocusViaProxy, { passive: false });
   }
   const typeSeg = document.getElementById("cgrTypeSeg");
   if (typeSeg && !typeSeg.__wired) {
@@ -7789,17 +8271,19 @@ async function submitCaregiverRequest() {
     // caregiverAction function. Its schedule-additions trigger notifies the
     // household of new events. The function takes one day per call, so a
     // range is one call per day.
-    for (const date of dates) {
-      if (_cgrType === "block") {
-        // Schedule Block → a red-striped day (household-wide). Person is folded
-        // into the label since blocks aren't per-person in the model.
-        const label = (_cgrWho !== "family" ? `${whoName}: ` : "") + (comments || "Schedule block");
-        await caregiverCall({ action: "addBlock", date, label });
-      } else {
-        // Life Event → state.events, attributed to the chosen person.
+    if (_cgrType === "block") {
+      // Schedule Block → red-striped days (household-wide), one block for the
+      // whole range so the family gets one notification. Person is folded
+      // into the label since blocks aren't per-person in the model.
+      const label = (_cgrWho !== "family" ? `${whoName}: ` : "") + (comments || "Schedule block");
+      await caregiverCall({ action: "addBlock", date: dates[0], endDate: dates[dates.length - 1], label });
+      added = dates.length;
+    } else {
+      // Life Event → state.events, attributed to the chosen person.
+      for (const date of dates) {
         await caregiverCall({ action: "addEvent", date, title: comments, who: _cgrWho, startTime, endTime });
+        added++;
       }
-      added++;
     }
     closeCaregiverRequestModal();
   } catch (e) {
@@ -9593,6 +10077,9 @@ function renderManagerChildcare(requests) {
     else { badge.hidden = true; }
   }
 
+  // Totals across every approved shift, whatever month is picked below.
+  _mcRenderStats(requests);
+
   // The month dropdown (options derived from the full list).
   _mcRenderFilters(requests);
 
@@ -10551,6 +11038,9 @@ function mergeStateFromFirestore(data) {
     // Coverage requests sent to caregivers from the desktop manager.
     coverageRequests: Array.isArray(data.coverageRequests) ? data.coverageRequests : [],
     caregiverRequests: Array.isArray(data.caregiverRequests) ? data.caregiverRequests : [],
+    // Goals for today (phone Today tab): [{ id, title, deadlineDate,
+    // deadlineTime?, assignedBy "G"|"K", assignedAt ms, done?: { by, at, notes } }].
+    goals: Array.isArray(data.goals) ? data.goals : [],
     // Per-person payday rules (biweekly anchor or weekly anchor). The
     // calendar renders a $ chip on dates that match.
     paydays: data.paydays && typeof data.paydays === "object" ? {
@@ -11702,6 +12192,16 @@ function scheduleBlockFor(dateIso) {
   }
   return null;
 }
+/** Advisory panel for a schedule block: "⚠ Schedule Block" and the note as
+ *  typed. Sits under the date on the Month day card and the day sheet. */
+function scheduleAdvisoryHTML(block, extraClass) {
+  if (!block) return "";
+  const note = String(block.label || "").trim();
+  return `<div class="dds-advisory${extraClass ? " " + extraClass : ""}" role="note">
+      <div class="dds-advisory-title">⚠&#xFE0E; Schedule Block</div>
+      ${note ? `<div class="dds-advisory-text">${escapeHTML(note)}</div>` : ""}
+    </div>`;
+}
 /** HTML-attr escape — for stuffing block labels into `title=`. */
 function escapeAttr(s) {
   return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -12606,6 +13106,23 @@ function renderQuietLegend() {
     `<span><i class="lg-block"></i>Schedule block</span>`;
 }
 
+// Month tab → the month of `iso` → that day selected → its day sheet open.
+// Used by the "Schedule Block" push.
+function openMonthDayDetails(iso) {
+  const d = parseISODate(iso);
+  if (!d) { setMobileTab("schedule"); return; }
+  const ui = _ensureCalUIState();
+  ui.viewMonth = toISODate(new Date(d.getFullYear(), d.getMonth(), 1));
+  _monthSelISO = iso;
+  setMobileTab("schedule");          // re-renders the month around ui.viewMonth
+  // Wait for the pane to slide in and the month to lay itself out.
+  setTimeout(() => {
+    _selectMonthDay(iso);
+    const cell = document.querySelector(`#calGrid .qm-page.cur .qm-cell[data-date="${iso}"]`);
+    showCalTooltip(cell, iso, null, true);
+  }, 420);
+}
+
 function _selectMonthDay(iso) {
   _monthSelISO = iso;
   document.querySelectorAll("#calGrid .qm-page.cur .qm-cell").forEach(c => {
@@ -12765,8 +13282,8 @@ function daySentence(dISO, g, k, period) {
     clauses.push(`nobody has the kids${when ? ` ${when}` : ""}`);
     tone = "alert"; icon = `<i class="lg-gap"></i>`;
   } else if (block && !covered) {
-    clauses.push(`nobody has the ${escapeHTML((block.label || "schedule").toLowerCase())} block yet`);
-    tone = "alert"; icon = `<i class="lg-edge-open"></i>`;
+    // The day card shows the block as its own advisory panel under the date
+    // (scheduleAdvisoryHTML), with the note as typed. Nothing to add here.
   } else if (covered) {
     const when = ((state && state.coverageRequests) || [])
       .filter(r => r && r.date === dISO && r.status === "confirmed" && r.startTime && r.endTime)
@@ -12962,6 +13479,7 @@ function renderTodayPane() {
     ? lgRowsHTML(rows, { nowMin })
     : `<li class="lg-row lg-quiet">${posted ? "Nothing on today." : "No schedule posted yet."}</li>`;
   _lgWireEventRows(list);
+  renderGoalsCard();
 }
 
 // ── Commute card: where, how long, the leave window, and the route ──
@@ -13082,6 +13600,8 @@ function renderMonthDayCard(dISO) {
 
   // The consequence, only when it needs attention (a gap or an open block).
   const sentence = daySentence(dISO, g, k, period);
+  const blk = scheduleBlockFor(dISO);
+  const openBlock = blk && !hasConfirmedCoverage(dISO) ? blk : null;
   const leave = ["G", "K"].map(w => {
     const ev = (w === "G" ? g : k)[0];
     return ev ? leaveByHTML(dISO, w, ev.startTime, true) : "";
@@ -13100,11 +13620,20 @@ function renderMonthDayCard(dISO) {
       </div>
       ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
     </div>
+    ${openBlock ? scheduleAdvisoryHTML(openBlock, "mdc-advisory") : ""}
     ${rows.length ? `<ol class="lg-tl quiet">${lgRowsHTML(rows)}</ol>` : ""}
     ${leave ? `<div class="mdc-leave">${leave}</div>` : ""}
     ${sentence && sentence.tone === "alert" ? `<div class="mdc-verdict alert">${sentence.html}</div>` : ""}
-    <button type="button" class="mdc-more" id="mdcMore">Day details ›</button>`;
+    <div class="mdc-foot">
+      <button type="button" class="mdc-more" id="mdcMore">Day details ›</button>
+      ${userRole !== "supporting" ? `<button type="button" class="mdc-add" id="mdcAdd" aria-label="Add an event on ${escapeAttr(head)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add event</button>` : ""}
+    </div>`;
   _lgWireEventRows(el);
+  const add = document.getElementById("mdcAdd");
+  if (add) add.addEventListener("click", e => {
+    e.stopPropagation();
+    openCaregiverRequestModal(dISO);
+  });
   const more = document.getElementById("mdcMore");
   if (more) more.addEventListener("click", e => {
     e.stopPropagation();
@@ -13427,13 +13956,14 @@ function _fmtHrs(h) {
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 // One "who's on" row for the redesigned day card.
-function _ddsPersonRow(name, colorVar, evts) {
+// `unposted`: the day is past the posted schedule, so "off" is not known.
+function _ddsPersonRow(name, colorVar, evts, unposted) {
   const working = evts.length > 0;
   const initial = escapeHTML((name || "?").trim().charAt(0).toUpperCase() || "?");
   const time = working
     ? evts.map(e => `${compactTime(e.startTime)}–${compactTime(e.endTime)}`).join(" · ")
-    : "Off";
-  const sub = working ? `${_fmtHrs(_shiftHours(evts))}h shift` : "Free day";
+    : unposted ? "—" : "Off";
+  const sub = working ? `${_fmtHrs(_shiftHours(evts))}h shift` : unposted ? "Not posted" : "Free day";
   const status = working ? "Working" : "No shift";
   return `
     <div class="dds-person ${working ? "working" : "off"}" style="--p:${colorVar}">
@@ -13486,6 +14016,34 @@ function showCalTooltip(cellEl, dateISO, evt, pinned) {
   const coupleStr = da.coupleHours != null ? String(da.coupleHours) : "0.0";
   const coupleH = parseFloat(coupleStr) || 0;
 
+  // Rest, childcare and couple time only mean something inside the posted
+  // (rolling) schedule period. Past it, an empty day is unknown, not "off",
+  // and rest keeps counting up from the last known shift (1000+ h).
+  const period = _postedPeriod(generateEvents(), partnerEvents());
+  const inPeriod = !!period && dateISO >= period.from && dateISO <= period.to;
+  const unposted = !inPeriod && !gageEvts.length && !kayEvts.length;
+
+  // Advisory panel: sits under the date, above everything else.
+  const block = scheduleBlockFor(dateISO);
+  const advisoryBlock = scheduleAdvisoryHTML(block);
+
+  const metricsBlock = inPeriod ? `
+      <div class="dds-metrics">
+        ${_ddsRestTile(`Rest · ${escapeHTML(self)}`, da.restG != null ? da.restG : null)}
+        ${_ddsRestTile(`Rest · ${escapeHTML(partner)}`, da.restK != null ? da.restK : null)}
+        <div class="dds-tile dds-tile-row ${cc.sev}">
+          <div>
+            <div class="dds-tile-label">Childcare</div>
+            <div class="dds-tile-value sm">${cc.text}</div>
+          </div>
+          <div class="dds-badge">${cc.badge}</div>
+        </div>
+        <div class="dds-tile">
+          <div class="dds-tile-label">Couple time</div>
+          <div class="dds-tile-value ${coupleH > 0 ? "" : "muted"}">${coupleStr}<span class="u">h</span></div>
+        </div>
+      </div>` : `<div class="dds-unposted">No schedule posted for this day yet.</div>`;
+
   const dayEvents = getEventsForDate(dateISO);
   // Health-calendar appointments (tagged healthId) get their own styled section;
   // everything else stays a plain life-item row.
@@ -13524,26 +14082,13 @@ function showCalTooltip(cellEl, dateISO, evt, pinned) {
         <div class="dds-eyebrow">${escapeHTML(eyebrow)}</div>
         <div class="dds-title">${escapeHTML(title)}</div>
       </div>
+      ${advisoryBlock}
       <div class="dds-people">
-        ${_ddsPersonRow(self, "var(--color-g)", gageEvts)}
-        ${_ddsPersonRow(partner, "var(--color-k)", kayEvts)}
+        ${_ddsPersonRow(self, "var(--color-g)", gageEvts, unposted)}
+        ${_ddsPersonRow(partner, "var(--color-k)", kayEvts, unposted)}
         ${daisyEvts.length ? _ddsPersonRow(daisyName, "var(--person-d)", daisyEvts) : ""}
       </div>
-      <div class="dds-metrics">
-        ${_ddsRestTile(`Rest · ${escapeHTML(self)}`, da.restG != null ? da.restG : null)}
-        ${_ddsRestTile(`Rest · ${escapeHTML(partner)}`, da.restK != null ? da.restK : null)}
-        <div class="dds-tile dds-tile-row ${cc.sev}">
-          <div>
-            <div class="dds-tile-label">Childcare</div>
-            <div class="dds-tile-value sm">${cc.text}</div>
-          </div>
-          <div class="dds-badge">${cc.badge}</div>
-        </div>
-        <div class="dds-tile">
-          <div class="dds-tile-label">Couple time</div>
-          <div class="dds-tile-value ${coupleH > 0 ? "" : "muted"}">${coupleStr}<span class="u">h</span></div>
-        </div>
-      </div>
+      ${metricsBlock}
       ${apptBlock}
       ${wvuBlock}
       ${eventsBlock}

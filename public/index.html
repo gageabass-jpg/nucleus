@@ -2053,7 +2053,7 @@
   }
   /* "This week" strip */
   .ask-weekstrip {
-    flex-shrink: 0; margin: 0 16px 6px; padding: 12px 12px 13px;
+    flex-shrink: 0; margin: 0 16px 14px; padding: 12px 12px 13px;
     background: var(--bg-elev); border: 0.5px solid var(--sep);
     border-radius: 16px;
   }
@@ -2097,7 +2097,7 @@
   .ask-week-legend i.d { width: 6px; height: 6px; border-radius: 50%; background: var(--person-d); margin: 0 3px; }
   .ask-week-legend .ask-week-hint { margin-left: auto; color: var(--text-dim); }
   .ask-scroll {
-    flex: 1;
+    flex: 1; position: relative;
     overflow-y: auto;
     padding: 6px 16px 6px;
     display: flex; flex-direction: column; gap: 9px;
@@ -2147,7 +2147,38 @@
     user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
   }
   .ask-msg-text { font-size: 14.5px; line-height: 1.45; color: var(--text); padding-top: 2px; white-space: pre-wrap; word-break: break-word; }
-  .ask-busy { align-self: flex-start; font-size: 13px; color: var(--text-dim); padding: 4px 0 2px 33px; }
+  /* "Thinking" status: a 3×3 grid of cells that pulse in turn, the verb, and
+     the seconds since the question was sent (after beui.dev's AgentProgress). */
+  .ask-busy {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 11px;
+    padding: 4px 0 2px 2px; color: var(--text-dim); font-size: 14px;
+    animation: askBusyIn .28s cubic-bezier(.32,.72,0,1) both;
+  }
+  .ask-busy.out { animation: askBusyOut .18s ease-in both; }
+  .ask-busy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 20px; height: 20px; flex-shrink: 0; }
+  .ask-busy-grid i {
+    display: block; border-radius: 1px; background: currentColor;
+    opacity: .28; transform: scale(.72);
+    animation: askCell 1.55s cubic-bezier(.77,0,.175,1) infinite;
+  }
+  .ask-busy-label { font-family: var(--font); font-weight: 500; color: var(--text-2); }
+  .ask-busy-time { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; opacity: .7; }
+  @keyframes askCell { 0%, 100% { opacity: .28; transform: scale(.72); } 50% { opacity: 1; transform: scale(1); } }
+  @keyframes askCellCalm { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+  @keyframes askBusyIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes askBusyOut { to { opacity: 0; } }
+  /* Replies arrive whole, so they are revealed word by word: each word fades
+     up out of a light blur. The bubble's own height eases open as it fills. */
+  .ask-msg-claude.ask-in { animation: askMsgIn .3s cubic-bezier(.32,.72,0,1) both; }
+  .ask-bubble.mine.ask-in { animation: askMsgIn .28s cubic-bezier(.32,.72,0,1) both; transform-origin: 100% 100%; }
+  .ask-w { opacity: 0; filter: blur(4px); animation: askWordIn .42s cubic-bezier(.22,.8,.3,1) forwards; }
+  @keyframes askWordIn { to { opacity: 1; filter: blur(0); } }
+  @keyframes askMsgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ask-busy-grid i { transform: none; animation-name: askCellCalm; }
+    .ask-busy, .ask-busy.out, .ask-msg-claude.ask-in, .ask-bubble.mine.ask-in { animation: none; }
+    .ask-w { opacity: 1; filter: none; animation: none; }
+  }
   .ask-composer {
     flex-shrink: 0; display: flex; gap: 10px; align-items: flex-end;
     padding: 8px 14px max(env(safe-area-inset-bottom, 0px), 12px);
@@ -9129,42 +9160,110 @@ function refreshAskSendDisabled() {
   send.disabled = _askBusy || input.value.trim().length === 0;
 }
 
+function _askReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+// Glide the chat to its end (the reply grows while its words fade in).
+let _askFollowRaf = 0;
+function _askFollow(scroll, ms) {
+  cancelAnimationFrame(_askFollowRaf);
+  const until = performance.now() + (ms || 0);
+  const step = () => {
+    const gap = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop;
+    if (gap > 1) scroll.scrollTop += Math.max(1, gap * 0.22);
+    if (performance.now() < until || gap > 1) _askFollowRaf = requestAnimationFrame(step);
+  };
+  _askFollowRaf = requestAnimationFrame(step);
+}
+
+// Write a reply word by word: each word is a span that fades in after the one
+// before. The pace adapts so a long reply still lands in about 1.6 s. When it
+// is done the spans fold back into plain text.
+function _askRevealText(el, text) {
+  if (_askReducedMotion() || !text) { el.textContent = text; return 0; }
+  const parts = text.split(/(\s+)/);
+  const words = parts.filter((p) => p && !/^\s+$/.test(p)).length || 1;
+  const step = Math.max(8, Math.min(34, 1600 / words));
+  const frag = document.createDocumentFragment();
+  let i = 0;
+  for (const p of parts) {
+    if (!p) continue;
+    if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); continue; }
+    const w = document.createElement("span");
+    w.className = "ask-w";
+    w.style.animationDelay = Math.round(i++ * step) + "ms";
+    w.textContent = p;
+    frag.appendChild(w);
+  }
+  el.appendChild(frag);
+  const total = Math.round(i * step) + 420;
+  setTimeout(() => { if (el.isConnected) el.textContent = text; }, total + 60);
+  return total;
+}
+
 function _askAppendBubble(role, text) {
   const scroll = document.getElementById("askScroll");
   const sugg = document.getElementById("askSuggestions");
   if (!scroll) return;
   if (sugg && sugg.parentNode === scroll) sugg.remove();
+  let dur = 300;
   if (role === "user") {
     const el = document.createElement("div");
-    el.className = "ask-bubble mine";
+    el.className = "ask-bubble mine ask-in";
     el.textContent = text;
     scroll.appendChild(el);
   } else {
     const wrap = document.createElement("div");
-    wrap.className = "ask-msg-claude";
+    wrap.className = "ask-msg-claude ask-in";
     wrap.innerHTML = `<div class="ask-msg-avatar">${CLAUDE_MARK_SVG}</div><div class="ask-msg-text"></div>`;
-    wrap.querySelector(".ask-msg-text").textContent = text;
     scroll.appendChild(wrap);
+    dur = _askRevealText(wrap.querySelector(".ask-msg-text"), text);
   }
-  requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; });
+  if (_askReducedMotion()) requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; });
+  else _askFollow(scroll, dur);
 }
 
+// Elapsed time like "4.2s" or "1m 3.0s".
+function _askFmtElapsed(sec) {
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  const r = (s % 60).toFixed(1);
+  return m > 0 ? `${m}m ${r}s` : `${r}s`;
+}
+
+let _askBusyTimer = 0;
 function _askSetBusy(busy) {
   _askBusy = busy;
   refreshAskSendDisabled();
   const scroll = document.getElementById("askScroll");
-  let existing = document.getElementById("askBusyDots");
+  const existing = document.getElementById("askBusyDots");
+  clearInterval(_askBusyTimer);
   if (busy) {
-    if (!existing && scroll) {
-      existing = document.createElement("div");
-      existing.id = "askBusyDots";
-      existing.className = "ask-busy";
-      existing.textContent = "thinking…";
-      scroll.appendChild(existing);
-      scroll.scrollTop = scroll.scrollHeight;
-    }
+    if (existing || !scroll) return;
+    const el = document.createElement("div");
+    el.id = "askBusyDots";
+    el.className = "ask-busy";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-label", "Thinking, in progress");
+    const cells = [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 0.98, 1.12]
+      .map((d) => `<i style="animation-delay:${d}s"></i>`).join("");
+    el.innerHTML = `<span class="ask-busy-grid" aria-hidden="true">${cells}</span>` +
+      `<span class="ask-busy-label">Thinking</span>` +
+      `<span class="ask-busy-time" aria-hidden="true">0.0s</span>`;
+    scroll.appendChild(el);
+    const timeEl = el.querySelector(".ask-busy-time");
+    const t0 = performance.now();
+    _askBusyTimer = setInterval(() => { timeEl.textContent = _askFmtElapsed((performance.now() - t0) / 1000); }, 100);
+    _askFollow(scroll, 300);
   } else if (existing) {
-    existing.remove();
+    existing.removeAttribute("id");
+    if (_askReducedMotion()) { existing.remove(); return; }
+    // Fade out without leaving a gap: lift it out of the flow first.
+    existing.style.position = "absolute";
+    existing.style.top = existing.offsetTop + "px";
+    existing.classList.add("out");
+    setTimeout(() => existing.remove(), 200);
   }
 }
 
@@ -9173,18 +9272,20 @@ async function sendAskClaude(text) {
   if (!message || _askBusy) return;
   _askAppendBubble("user", message);
   _askSetBusy(true);
+  let reply;
   try {
     const fn = firebase.functions().httpsCallable("askClaude");
     const res = await fn({ message, history: _askHistory });
     const data = res && res.data;
     if (data && Array.isArray(data.messages)) _askHistory = data.messages;
-    _askAppendBubble("assistant", (data && data.reply) || "(no reply)");
+    reply = (data && data.reply) || "(no reply)";
   } catch (e) {
     const msg = (e && e.message) || String(e);
-    _askAppendBubble("assistant", "(Error) " + msg);
-  } finally {
-    _askSetBusy(false);
+    reply = "(Error) " + msg;
   }
+  // Status out first, then the reply takes its place.
+  _askSetBusy(false);
+  _askAppendBubble("assistant", reply);
 }
 
 // ═══════════════ Import schedule from photo (Claude vision) ═══════════════

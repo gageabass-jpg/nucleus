@@ -2508,6 +2508,17 @@
     font: 600 14px var(--font);
     cursor: pointer;
   }
+  /* Card footer: "Day details" on the left, "Add event" (for this day) on the right. */
+  .mdc-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mdc-add {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 36px; margin: -4px 0 -6px; padding: 0 14px;
+    border: 0; border-radius: 999px;
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
+    color: var(--brand); font: 600 14px var(--font);
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .mdc-add:active { background: color-mix(in srgb, var(--brand) 20%, transparent); }
   .mdc-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
   /* avatar | name | hours | extras: the rows share these columns (subgrid), so
      "Gage 11a – 11:30p" and "Kaylene 6a – 6:30p" line their hours up. */
@@ -5026,11 +5037,16 @@
     body.cgr-open .cgr-sheet, body.cgr-open .cgr-backdrop { animation: none; }
   }
   .cgr-sheet {
+    position: relative;
     display: flex; flex-direction: column; max-height: 92vh;
     background: var(--panel); border-radius: 24px 24px 0 0;
     box-shadow: 0 -8px 30px rgba(0,0,0,0.5); overflow: hidden;
     padding-bottom: max(env(safe-area-inset-bottom, 0px), 20px);
   }
+  /* Keyboard up (iOS app): the sheet rides on top of the keyboard and
+     shrinks to the space above it (see _cgrKeyboardEngage). */
+  .cgr-modal.cgr-kb-live { transition: padding-bottom 0.25s ease-out; }
+  .cgr-sheet.cgr-kb-up { padding-bottom: 10px; }
   .cgr-grab {
     width: 36px; height: 5px; border-radius: 3px;
     background: rgba(120,120,128,0.4); margin: 8px auto 2px;
@@ -6690,6 +6706,8 @@
 <div class="cgr-backdrop" id="cgrBackdrop"></div>
 <div class="cgr-modal" id="cgrModal" role="dialog" aria-modal="true" aria-labelledby="cgrTitle">
   <div class="cgr-sheet">
+    <!-- Focus stand-in near the top of the sheet: see _cgrFocusViaProxy(). -->
+    <input class="ask-focus-proxy" id="cgrFocusProxy" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" autocorrect="off" spellcheck="false">
     <div class="cgr-grab"></div>
     <div class="cgr-head">
       <div>
@@ -7388,6 +7406,14 @@ function handlePushTap(data) {
     return;
   }
 
+  // --- Schedule block added — open the Month tab on the block's month, select
+  // its first day and open the day sheet, which leads with the
+  // "⚠ Schedule Block" panel and the note.
+  if (kind === "schedule_block") {
+    if (userRole !== "supporting") openMonthDayDetails(data.date || "");
+    return;
+  }
+
   // --- Schedule cadence reminder (manager) — open the Schedule tab so they
   // can update it. Without this it fell into the Childcare catch-all below.
   if (kind === "schedule_reminder") {
@@ -7677,13 +7703,16 @@ function _syncCgrSegs() {
     b.classList.toggle("active", b.dataset.cgrWho === _cgrWho));
 }
 
-function openCaregiverRequestModal() {
+// `dateISO` (optional): start on that day instead of today — the Month day
+// card's "Add event" button passes the selected day.
+function openCaregiverRequestModal(dateISO) {
   wireCaregiverRequestModal();   // idempotent — guarantees close/submit are wired
   _cgrType = "other";
   _cgrWho = "family";
-  // Default date = today
+  // Default date = the given day, else today
   const now = new Date();
-  const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const iso = (typeof dateISO === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateISO)) ? dateISO
+    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const startEl = document.getElementById("cgrStart");
   const endEl = document.getElementById("cgrEnd");
   const notesEl = document.getElementById("cgrNotes");
@@ -7696,7 +7725,9 @@ function openCaregiverRequestModal() {
   if (err)     { err.style.display = "none"; err.textContent = ""; }
   _syncCgrSegs();
   document.body.classList.remove("cgr-closing");
+  if (window.__isNativeApp) _askLockPage();
   document.body.classList.add("cgr-open");
+  _cgrKeyboardEngage();
 }
 
 // The date row's picker: one day, or a first and last day.
@@ -7717,7 +7748,95 @@ function _cgrSyncDateLabel() {
 }
 
 function closeCaregiverRequestModal() {
+  _cgrProxyPending = false;
+  const active = document.activeElement;
+  if (active && active.closest && active.closest("#cgrModal")) active.blur();
+  _cgrKeyboardRelease();
   closeSheetAnimated("cgr-open", "cgr-closing", 360);
+  // After the close animation; skip if a sheet was reopened meanwhile.
+  setTimeout(() => {
+    if (!document.body.classList.contains("cgr-open") &&
+        !document.body.classList.contains("ask-claude-open")) _askUnlockPage();
+  }, 400);
+}
+
+// Keyboard in the Add Event sheet (iOS app). With the native webview resize,
+// the sheet kept its 92vh height while the view shrank, so WebKit scrolled the
+// whole page to show the field: the sheet jumped and the page behind slid.
+// Same fix as nucleusAI: resize mode "none", the page behind is pinned, and
+// the sheet sits on top of the keyboard at the height the plugin reports.
+// A tap on a text field focuses a hidden field near the top first, so the
+// keyboard rises with nothing to reveal; focus moves to the real field once
+// the sheet is above the keyboard. Off Capacitor this does nothing.
+let _cgrKbCleanup = null;
+let _cgrProxyPending = false;
+let _cgrProxyTarget = null;
+function _cgrKeyboardEngage() {
+  if (_cgrKbCleanup) return;
+  const K = _capKeyboardPlugin();
+  const modal = document.getElementById("cgrModal");
+  const sheet = modal && modal.querySelector(".cgr-sheet");
+  const scroll = modal && modal.querySelector(".cgr-scroll");
+  if (!K || !K.addListener || !K.setResizeMode || !sheet) return;
+  try { K.setResizeMode({ mode: "none" }); } catch (_) { return; }
+  const reveal = () => {
+    const el = document.activeElement;
+    if (!scroll || !el || !scroll.contains(el)) return;
+    const over = el.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom + 12;
+    if (over > 0) scroll.scrollTo({ top: scroll.scrollTop + over, behavior: "smooth" });
+  };
+  const lift = (kbH) => {
+    const h = Math.max(0, Math.round(kbH || 0));
+    modal.classList.add("cgr-kb-live");
+    modal.style.paddingBottom = h ? h + "px" : "";
+    sheet.classList.toggle("cgr-kb-up", !!h);
+    sheet.style.maxHeight = h
+      ? `calc(${window.innerHeight - h}px - env(safe-area-inset-top, 0px) - 12px)` : "";
+    if (h) setTimeout(reveal, 280);
+  };
+  let hShow = null, hHide = null;
+  try {
+    hShow = K.addListener("keyboardWillShow", (info) => {
+      lift(info && info.keyboardHeight);
+      requestAnimationFrame(_cgrHandOffFocus);
+    });
+  } catch (_) {}
+  try { hHide = K.addListener("keyboardWillHide", () => lift(0)); } catch (_) {}
+  _cgrKbCleanup = () => {
+    const off = (h) => { try { if (h && h.remove) h.remove(); else if (h && h.then) h.then((x) => x && x.remove && x.remove()); } catch (_) {} };
+    off(hShow); off(hHide);
+    modal.classList.remove("cgr-kb-live");
+    modal.style.paddingBottom = "";
+    sheet.classList.remove("cgr-kb-up");
+    sheet.style.maxHeight = "";
+    try { K.setResizeMode({ mode: "native" }); } catch (_) {}
+    _cgrKbCleanup = null;
+  };
+}
+function _cgrKeyboardRelease() { if (_cgrKbCleanup) _cgrKbCleanup(); }
+function _cgrFocusViaProxy(e) {
+  const field = e.currentTarget;
+  const proxy = document.getElementById("cgrFocusProxy");
+  // Keyboard already up (moving between fields): nothing jumps, focus as usual.
+  if (!field || !proxy || !_cgrKbCleanup) return;
+  if (document.activeElement && document.activeElement !== document.body &&
+      document.activeElement.closest && document.activeElement.closest("#cgrModal")) return;
+  e.preventDefault();
+  _cgrProxyPending = true;
+  _cgrProxyTarget = field;
+  proxy.value = "";
+  proxy.focus({ preventScroll: true });
+  setTimeout(_cgrHandOffFocus, 700);   // no keyboardWillShow (hardware keyboard)
+}
+function _cgrHandOffFocus() {
+  if (!_cgrProxyPending) return;
+  _cgrProxyPending = false;
+  const field = _cgrProxyTarget;
+  _cgrProxyTarget = null;
+  if (field) {
+    field.focus({ preventScroll: true });
+    try { const n = field.value.length; field.setSelectionRange(n, n); } catch (_) {}
+  }
 }
 
 function wireCaregiverRequestModal() {
@@ -7741,6 +7860,11 @@ function wireCaregiverRequestModal() {
   if (submitBtn && !submitBtn.__wired) {
     submitBtn.__wired = true;
     submitBtn.addEventListener("click", submitCaregiverRequest);
+  }
+  const notesEl = document.getElementById("cgrNotes");
+  if (notesEl && !notesEl.__wired) {
+    notesEl.__wired = true;
+    notesEl.addEventListener("touchend", _cgrFocusViaProxy, { passive: false });
   }
   const typeSeg = document.getElementById("cgrTypeSeg");
   if (typeSeg && !typeSeg.__wired) {
@@ -7799,17 +7923,19 @@ async function submitCaregiverRequest() {
     // caregiverAction function. Its schedule-additions trigger notifies the
     // household of new events. The function takes one day per call, so a
     // range is one call per day.
-    for (const date of dates) {
-      if (_cgrType === "block") {
-        // Schedule Block → a red-striped day (household-wide). Person is folded
-        // into the label since blocks aren't per-person in the model.
-        const label = (_cgrWho !== "family" ? `${whoName}: ` : "") + (comments || "Schedule block");
-        await caregiverCall({ action: "addBlock", date, label });
-      } else {
-        // Life Event → state.events, attributed to the chosen person.
+    if (_cgrType === "block") {
+      // Schedule Block → red-striped days (household-wide), one block for the
+      // whole range so the family gets one notification. Person is folded
+      // into the label since blocks aren't per-person in the model.
+      const label = (_cgrWho !== "family" ? `${whoName}: ` : "") + (comments || "Schedule block");
+      await caregiverCall({ action: "addBlock", date: dates[0], endDate: dates[dates.length - 1], label });
+      added = dates.length;
+    } else {
+      // Life Event → state.events, attributed to the chosen person.
+      for (const date of dates) {
         await caregiverCall({ action: "addEvent", date, title: comments, who: _cgrWho, startTime, endTime });
+        added++;
       }
-      added++;
     }
     closeCaregiverRequestModal();
   } catch (e) {
@@ -12626,6 +12752,23 @@ function renderQuietLegend() {
     `<span><i class="lg-block"></i>Schedule block</span>`;
 }
 
+// Month tab → the month of `iso` → that day selected → its day sheet open.
+// Used by the "Schedule Block" push.
+function openMonthDayDetails(iso) {
+  const d = parseISODate(iso);
+  if (!d) { setMobileTab("schedule"); return; }
+  const ui = _ensureCalUIState();
+  ui.viewMonth = toISODate(new Date(d.getFullYear(), d.getMonth(), 1));
+  _monthSelISO = iso;
+  setMobileTab("schedule");          // re-renders the month around ui.viewMonth
+  // Wait for the pane to slide in and the month to lay itself out.
+  setTimeout(() => {
+    _selectMonthDay(iso);
+    const cell = document.querySelector(`#calGrid .qm-page.cur .qm-cell[data-date="${iso}"]`);
+    showCalTooltip(cell, iso, null, true);
+  }, 420);
+}
+
 function _selectMonthDay(iso) {
   _monthSelISO = iso;
   document.querySelectorAll("#calGrid .qm-page.cur .qm-cell").forEach(c => {
@@ -13126,8 +13269,16 @@ function renderMonthDayCard(dISO) {
     ${rows.length ? `<ol class="lg-tl quiet">${lgRowsHTML(rows)}</ol>` : ""}
     ${leave ? `<div class="mdc-leave">${leave}</div>` : ""}
     ${sentence && sentence.tone === "alert" ? `<div class="mdc-verdict alert">${sentence.html}</div>` : ""}
-    <button type="button" class="mdc-more" id="mdcMore">Day details ›</button>`;
+    <div class="mdc-foot">
+      <button type="button" class="mdc-more" id="mdcMore">Day details ›</button>
+      ${userRole !== "supporting" ? `<button type="button" class="mdc-add" id="mdcAdd" aria-label="Add an event on ${escapeAttr(head)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add event</button>` : ""}
+    </div>`;
   _lgWireEventRows(el);
+  const add = document.getElementById("mdcAdd");
+  if (add) add.addEventListener("click", e => {
+    e.stopPropagation();
+    openCaregiverRequestModal(dISO);
+  });
   const more = document.getElementById("mdcMore");
   if (more) more.addEventListener("click", e => {
     e.stopPropagation();

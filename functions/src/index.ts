@@ -340,6 +340,33 @@ async function notifyScheduleDiff(
     }
   }
 
+  // --- Schedule blocks: their own push. Keyed by range + label so the
+  // whole-doc rewrites don't fire; a range is one block, so one push.
+  const blockKeys = (d: Record<string, unknown>): Map<string, Record<string, unknown>> => {
+    const m = new Map<string, Record<string, unknown>>();
+    const list = Array.isArray(d.scheduleBlocks) ? (d.scheduleBlocks as Record<string, unknown>[]) : [];
+    for (const b of list) {
+      if (b && typeof b.startDate === "string") m.set(`${b.startDate}|${b.endDate ?? b.startDate}|${b.label ?? ""}`, b);
+    }
+    return m;
+  };
+  const blocksBefore = blockKeys(beforeDoc);
+  const newBlocks = [...blockKeys(afterDoc)].filter(([k]) => !blocksBefore.has(k)).map(([, b]) => b);
+  if (newBlocks.length > 0) {
+    // The earliest new block is the one a tap opens.
+    newBlocks.sort((x, y) => String(x.startDate).localeCompare(String(y.startDate)));
+    const first = newBlocks[0]!;
+    const date = String(first.startDate);
+    const title = "Schedule Block";
+    const body = "A Schedule Block was added. Tap to view.";
+    await recordNotification(householdId, { kind: "schedule_block", title, body, roles: ["admin", "partner"], date });
+    const tokens = await tokensForRoles(householdId, ["admin", "partner"]);
+    logger.info("Schedule block added → push", { householdId, blocks: newBlocks.length, tokens: tokens.length });
+    if (tokens.length > 0) {
+      await sendToTokens(tokens, { title, body }, { kind: "schedule_block", householdId, date }, householdId);
+    }
+  }
+
   // --- Caregiver inbox (caregiverRequests): deliberately does NOT push.
   //
   // These used to notify managers whenever Daisy raised something. They now

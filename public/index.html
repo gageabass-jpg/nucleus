@@ -5692,6 +5692,15 @@
       font-size: 14px; line-height: 21px; font-weight: 600; color: var(--text);
     }
     .td-care.alert { color: var(--clay); }
+    /* Leave by: the one time to be out the door, for the signed-in person's next shift. */
+    .td-leave { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+    .td-leave[hidden] { display: none; }
+    .td-leave-time {
+      font-family: var(--font-display); font-size: 34px; line-height: 38px;
+      font-weight: 600; letter-spacing: -0.02em; color: var(--text);
+    }
+    .td-leave-sub { margin: 0; font-size: 14px; line-height: 21px; color: var(--text-2); }
+    .td-leave.alert .td-leave-sub { color: var(--clay); font-weight: 600; }
     .td-commutes { display: flex; flex-direction: column; gap: 16px; }
     .td-commutes:empty { display: none; }
     .td-day { display: flex; flex-direction: column; gap: 8px; }
@@ -6253,6 +6262,8 @@
       <h1 class="lg-h1">Today</h1>
     </div>
     <section class="lg-card td-who" id="tdWho" aria-label="Who works and who has the kids"></section>
+    <!-- Leave by: the latest time out the door for your next shift (renderLeaveByCard). -->
+    <section class="lg-card td-leave" id="tdLeave" aria-label="Leave by" hidden></section>
     <!-- Countdowns: next day off together, next payday (renderCountdowns). -->
     <section class="rq-stats td-counts" id="tdCounts" aria-label="Coming up"></section>
     <div class="td-commutes" id="tdCommutes"></div>
@@ -13939,6 +13950,8 @@ function renderTodayPane() {
       ${chips.length ? `<div class="mdc-chips">${chips.join("")}</div>` : ""}
     </div>${care}`;
 
+  renderLeaveByCard();
+
   // Commute: the signed-in person's first, while the shift is still ahead.
   const own = userRole === "partner" ? "K" : "G";
   const cards = [own, own === "G" ? "K" : "G"]
@@ -13955,6 +13968,54 @@ function renderTodayPane() {
   _lgWireEventRows(list);
   renderCountdowns();
   renderGoalsCard();
+}
+
+// ── Leave by: one big time for the signed-in person's next shift ──
+// Reads the same households/{hid}/commute/{date}_{who} doc as the commute
+// card. checkCommutes works the time out (shift start − drive with traffic −
+// 10 min to park), so nothing is computed here. No doc for a shift still
+// ahead means no card: commute not set up, or no shift in the next 16 hours.
+function leaveByCardModel(docs, who, nowMs, todayISO) {
+  const c = Object.values(docs || {})
+    .filter(d => d && d.who === who && d.leaveBy && d.shiftStartMs > nowMs)
+    .sort((a, b) => a.shiftStartMs - b.shiftStartMs)[0];
+  if (!c) return null;
+  const late = !!c.leaveByMs && nowMs > c.leaveByMs;
+  const shift = c.shiftStart ? compactTime(c.shiftStart) : "";
+  // Traffic = the drive now (or as predicted) against the same drive on empty roads.
+  const adds = Number.isFinite(c.durationMin) && Number.isFinite(c.typicalMin)
+    ? Math.max(0, Math.round(c.durationMin - c.typicalMin)) : null;
+  // Heavy uses the commute card's number (against a usual day), so the two agree.
+  const traffic = c.heavy && c.earlierMin ? `Heavy traffic: ${c.earlierMin} min more than usual`
+    : adds === null ? `${c.durationMin} min drive`
+    : adds === 0 ? "No traffic delay"
+    : c.live ? `Traffic adds ${adds} min` : `Traffic usually adds ${adds} min`;
+  const [h, m] = c.leaveBy.split(":").map(Number);
+  return {
+    label: late ? "Leave now" : c.date !== todayISO ? "Leave by · tomorrow" : "Leave by",
+    time: `${(h % 12) || 12}:${String(m || 0).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`,
+    sub: late ? `That time has passed${shift ? `. Your shift starts at ${shift}` : ""}`
+      : `${traffic}${shift ? ` · for your ${shift} shift` : ""}`,
+    alert: late || !!c.heavy,
+    nextChangeMs: late ? c.shiftStartMs : (c.leaveByMs || c.shiftStartMs),
+  };
+}
+let _leaveByTimer = null;
+function renderLeaveByCard() {
+  const el = document.getElementById("tdLeave");
+  if (!el) return;
+  clearTimeout(_leaveByTimer);
+  const own = userRole === "partner" ? "K" : "G";
+  const m = leaveByCardModel(_commute, own, Date.now(), toISODate(new Date()));
+  el.hidden = !m;
+  if (!m) { el.innerHTML = ""; return; }
+  el.classList.toggle("alert", m.alert);
+  el.innerHTML = `<span class="lg-eyebrow${m.alert ? " alert" : ""}">${escapeHTML(m.label)}</span>
+    <div class="td-leave-time">${escapeHTML(m.time)}</div>
+    <p class="td-leave-sub">${escapeHTML(m.sub)}</p>`;
+  // Turn to "Leave now" at the time, and go away when the shift starts.
+  const wait = m.nextChangeMs - Date.now() + 1000;
+  if (wait > 0 && wait < 2147483647) _leaveByTimer = setTimeout(renderLeaveByCard, wait);
 }
 
 // ── Commute card: where, how long, the leave window, and the route ──

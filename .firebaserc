@@ -2,5 +2,24 @@
   "projects": {
     "default": "schedule-buddy-dd2cf",
     "staging": "schedule-buddy-staging"
+  },
+  "targets": {
+    "schedule-buddy-dd2cf": {
+      "hosting": {
+        "app": [
+          "schedule-buddy-dd2cf"
+        ],
+        "site": [
+          "nucleus-household"
+        ]
+      }
+    },
+    "schedule-buddy-staging": {
+      "hosting": {
+        "app": [
+          "schedule-buddy-staging"
+        ]
+      }
+    }
   }
 }

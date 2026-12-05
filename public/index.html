@@ -2549,6 +2549,9 @@
     color: var(--brand); font: 600 14px var(--font);
     cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
+  /* Top-right of the day card: "Add event", then the day's chips under it. */
+  .mdc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; max-width: 60%; }
+  .mdc-side .mdc-add { margin: 0; min-height: 32px; padding: 0 12px; font-size: 13px; }
   .mdc-add:active { background: color-mix(in srgb, var(--brand) 20%, transparent); }
   .mdc-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
   /* avatar | name | hours | extras: the rows share these columns (subgrid), so
@@ -5181,6 +5184,17 @@
     text-align: left; font-family: var(--font); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   .gl-row:active { background: var(--bg-elev2); }
+  /* Press and hold an open goal, then drag it to a new place. */
+  .gl-list { position: relative; }
+  .gl-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .gl-list li.gl-shift { transition: transform .2s cubic-bezier(.32,.72,0,1); }
+  .gl-list li.gl-drag {
+    position: relative; z-index: 2; border-radius: 14px; background: var(--bg-elev);
+    box-shadow: 0 10px 28px rgba(20,32,30,0.22), 0 0 0 1px var(--border);
+    transition: box-shadow .15s ease;
+  }
+  .gl-list li.gl-drag .gl-row { border-top-color: transparent; }
+  .gl-list li.gl-drop { transition: transform .18s cubic-bezier(.32,.72,0,1); }
   .gl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .gl-title { font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
   .gl-sub { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--text-2); }
@@ -5224,7 +5238,9 @@
 
   /* ===== Requests: caregiver totals ===== */
   .rq-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
-  .rq-stats:empty { display: none; }
+  .rq-stats:empty, .rq-stats[hidden] { display: none; }
+  .rq-stats.td-counts, .rq-stats.qm-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+  .rq-stat-value.sm { font-size: 20px; }
   .rq-stat { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 18px; padding: 12px 12px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .rq-stat-label { font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
   .rq-stat-value { font-family: var(--font-display); font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
@@ -5405,6 +5421,7 @@
     --lg-tint-g: rgba(126,200,140,0.24);
     --lg-tint-k: rgba(170,144,232,0.28);
     --lg-tint-both: rgba(240,134,122,0.28);
+    --lg-tint-life: rgba(110,176,240,0.32);
     --lg-blob-g: rgba(126,200,140,0.20);
     --lg-blob-k: rgba(170,144,232,0.22);
     --lg-tab-on: rgba(86,183,169,0.20);
@@ -5421,6 +5438,7 @@
       --lg-tint-g: #D7EEDB;
       --lg-tint-k: #E6DCF7;
       --lg-tint-both: #F7D6D3;
+      --lg-tint-life: #D2E6F8;
       --lg-blob-g: #D7EEDB;
       --lg-blob-k: #E6DCF7;
       --lg-tab-on: rgba(216,231,228,0.92);
@@ -5746,6 +5764,10 @@
     .cal-grid.quiet .qm-cell.has-block.qm-g { background: var(--lg-tint-g); }
     .cal-grid.quiet .qm-cell.has-block.qm-k { background: var(--lg-tint-k); }
     .cal-grid.quiet .qm-cell.has-block.qm-both { background: var(--lg-tint-both); }
+    /* A day with a life event is light blue; it wins over the who-works tint. */
+    .cal-grid.quiet .qm-cell.qm-life,
+    .cal-grid.quiet .qm-cell.has-block.qm-life { background: var(--lg-tint-life); }
+    .cal-grid.quiet .qm-cell.qm-life.selected { background: transparent; }
     .cal-grid.quiet .qm-cell.has-block.selected { background: transparent; }
     .cal-grid.quiet .qm-cell.has-block::before {
       left: 50%; top: auto; bottom: 5px; width: 14px; height: 3px; margin-left: -7px;
@@ -5778,6 +5800,7 @@
     .cal-legend i.lg-sw.g { background: var(--lg-tint-g); }
     .cal-legend i.lg-sw.k { background: var(--lg-tint-k); }
     .cal-legend i.lg-sw.both { background: var(--lg-tint-both); }
+    .cal-legend i.lg-sw.life { background: var(--lg-tint-life); }
     .cal-legend i.lg-block { width: 14px; height: 3px; border: 0; border-radius: 2px; background: var(--clay); }
 
     /* Life events: a card with a row of pills that scrolls sideways. */
@@ -6204,6 +6227,8 @@
       <h1 class="lg-h1">Today</h1>
     </div>
     <section class="lg-card td-who" id="tdWho" aria-label="Who works and who has the kids"></section>
+    <!-- Countdowns: next day off together, next payday (renderCountdowns). -->
+    <section class="rq-stats td-counts" id="tdCounts" aria-label="Coming up"></section>
     <div class="td-commutes" id="tdCommutes"></div>
     <section class="td-day" aria-label="The whole day">
       <span class="lg-eyebrow">The whole day</span>
@@ -6421,10 +6446,12 @@
     <div class="cal-tooltip" id="calTooltipHover" style="display:none;"></div>
   </div>
   </div>
-  <!-- Phone: this month's life events, as a row of pills (renderLifeStrip). -->
-  <section class="lg-card lg-life" id="lifeStrip" aria-label="Life events" hidden></section>
   <!-- Phone: the selected day in words (renderMonthDayCard). -->
   <div class="month-daycard" id="monthDayCard" hidden aria-live="polite"></div>
+  <!-- Phone: this month's life events, as a row of pills (renderLifeStrip). -->
+  <section class="lg-card lg-life" id="lifeStrip" aria-label="Life events" hidden></section>
+  <!-- Phone: the shown month in two numbers (renderMonthTotals). -->
+  <section class="rq-stats qm-totals" id="monthTotals" aria-label="This month" hidden></section>
   <!-- Dimmed backdrop behind the mobile day sheet; tap to dismiss. -->
   <div class="cal-sheet-backdrop" id="calSheetBackdrop"></div>
 
@@ -7481,12 +7508,115 @@ function _glLate(g) { return !g.done && _glDueMs(g) < Date.now(); }
 const _GL_CHECK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 const _GL_PLUS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 
+// Open goals in list order. A goal that was moved by hand carries `ord` and
+// keeps its place; goals never moved come after those, soonest deadline first.
+function _glOpenSorted(all) {
+  const has = g => typeof g.ord === "number";
+  return all.filter(g => !g.done).sort((a, b) =>
+    has(a) && has(b) ? a.ord - b.ord : has(a) ? -1 : has(b) ? 1 : _glDueMs(a) - _glDueMs(b));
+}
+// Save a new order of the open goals (ids, top first).
+function _glReorder(ids) {
+  const open = _glList().filter(g => g && !g.done);
+  ids.forEach((id, n) => { const g = open.find(x => x.id === id); if (g) g.ord = n; });
+  saveState();
+}
+
+// Press an open goal for about half a second, then drag it. The row lifts and
+// follows the finger; the rows it passes slide out of its way. Moving the
+// finger before the hold ends is a scroll, as usual.
+let _glDragEndedAt = 0;
+(function initGoalDrag() {
+  const card = document.getElementById("tdGoals");
+  if (!card) return;
+  const HOLD_MS = 450, SLOP = 8;
+  let timer = 0, li = null, items = [], from = 0, to = 0, sy = 0, sx = 0, rowH = 0, dragging = false, tid = null;
+  const point = e => {
+    if (!e.touches) return e;
+    return [...e.touches, ...e.changedTouches].find(t => t.identifier === tid) || e.changedTouches[0];
+  };
+  const reset = () => {
+    clearTimeout(timer); timer = 0;
+    document.removeEventListener("touchmove", move);
+    document.removeEventListener("touchend", up);
+    document.removeEventListener("touchcancel", cancel);
+    document.removeEventListener("mousemove", move);
+    document.removeEventListener("mouseup", up);
+    li = null; dragging = false;
+  };
+  const lift = () => {
+    timer = 0; dragging = true;
+    items = [...card.querySelectorAll("li[data-drag-id]")];
+    from = to = items.indexOf(li);
+    rowH = li.getBoundingClientRect().height;
+    items.forEach(x => { if (x !== li) x.classList.add("gl-shift"); });
+    li.classList.add("gl-drag");
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+    try { const H = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Haptics; if (H && H.impact) H.impact({ style: "LIGHT" }); } catch (_) {}
+  };
+  function move(e) {
+    const p = point(e);
+    if (!dragging) {
+      // Moved before the hold ended: this is a scroll (or a swipe), not a drag.
+      if (Math.abs(p.clientY - sy) > SLOP || Math.abs(p.clientX - sx) > SLOP) reset();
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    const min = -from * rowH, max = (items.length - 1 - from) * rowH;
+    const dy = Math.max(min - 6, Math.min(max + 6, p.clientY - sy));
+    li.style.transform = `translateY(${dy}px) scale(1.02)`;
+    to = Math.max(0, Math.min(items.length - 1, from + Math.round(dy / rowH)));
+    items.forEach((x, i) => {
+      if (x === li) return;
+      const shift = from < to && i > from && i <= to ? -rowH : from > to && i >= to && i < from ? rowH : 0;
+      x.style.transform = shift ? `translateY(${shift}px)` : "";
+    });
+  }
+  function up() {
+    if (!dragging) { reset(); return; }
+    _glDragEndedAt = Date.now();
+    const el = li, order = items.map(x => x.dataset.dragId), f = from, t = to;
+    reset();
+    order.splice(t, 0, order.splice(f, 1)[0]);
+    el.classList.add("gl-drop");
+    el.style.transform = `translateY(${(t - f) * rowH}px)`;
+    const done = () => { if (t !== f) _glReorder(order); renderGoalsCard(); };
+    if (_askReducedMotion()) done(); else setTimeout(done, 190);
+  }
+  function cancel() {
+    const was = dragging;
+    reset();
+    if (was) renderGoalsCard();
+  }
+  const down = e => {
+    if (li || userRole === "supporting") return;
+    const row = e.target.closest && e.target.closest("li[data-drag-id]");
+    if (!row || card.querySelectorAll("li[data-drag-id]").length < 2) return;
+    if (e.touches) { if (e.touches.length !== 1) return; tid = e.touches[0].identifier; }
+    else if (e.button !== 0) return;
+    const p = point(e);
+    li = row; sx = p.clientX; sy = p.clientY;
+    timer = setTimeout(lift, HOLD_MS);
+    if (e.touches) {
+      document.addEventListener("touchmove", move, { passive: false });
+      document.addEventListener("touchend", up);
+      document.addEventListener("touchcancel", cancel);
+    } else {
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+    }
+  };
+  card.addEventListener("touchstart", down, { passive: true });
+  card.addEventListener("mousedown", down);
+  card.addEventListener("contextmenu", e => { if (li) e.preventDefault(); });
+})();
+
 function renderGoalsCard() {
   const el = document.getElementById("tdGoals");
   if (!el || !state) return;
   const todayISO = toISODate(new Date());
   const all = _glList().filter(g => g && g.id && g.title);
-  const open = all.filter(g => !g.done).sort((a, b) => _glDueMs(a) - _glDueMs(b));
+  const open = _glOpenSorted(all);
   const doneToday = all.filter(g => g.done && g.done.at && toISODate(new Date(g.done.at)) === todayISO)
     .sort((a, b) => a.done.at - b.done.at);
   const row = (g) => {
@@ -7494,9 +7624,10 @@ function renderGoalsCard() {
     const who = done ? g.done.by : g.assignedBy;
     const late = _glLate(g);
     const sub = done ? `Done ${_glWhen(g.done.at)}` : `${late ? "Overdue · " : "Due "}${_glDueLabel(g)}`;
-    return `<li><button type="button" class="gl-row${done ? " done" : ""}" data-goal="${escapeAttr(g.id)}">
-        ${personAvatarHTML(who === "K" ? "K" : "G", "lg-av lg-av-md")}
-        <span class="gl-text"><span class="gl-title">${escapeHTML(g.title)}</span><span class="gl-sub${late ? " late" : ""}">${escapeHTML(sub)}</span></span>
+    const main = `${personAvatarHTML(who === "K" ? "K" : "G", "lg-av lg-av-md")}
+        <span class="gl-text"><span class="gl-title">${escapeHTML(g.title)}</span><span class="gl-sub${late ? " late" : ""}">${escapeHTML(sub)}</span></span>`;
+    return `<li${done ? "" : ` data-drag-id="${escapeAttr(g.id)}"`}><button type="button" class="gl-row${done ? " done" : ""}" data-goal="${escapeAttr(g.id)}">
+        ${main}
         <span class="gl-check" aria-label="${done ? "Completed" : "Open"}">${done ? _GL_CHECK : ""}</span>
       </button></li>`;
   };
@@ -7508,7 +7639,9 @@ function renderGoalsCard() {
     </div>
     ${rows.length ? `<ul class="gl-list">${rows.map(row).join("")}</ul>` : `<p class="gl-empty">No goals yet.</p>`}`;
   document.getElementById("glAddBtn").addEventListener("click", () => openGoalSheet("add"));
+
   el.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => {
+    if (Date.now() < _glDragEndedAt + 500) return;   // the tap that ends a drag
     const g = _glFind(b.dataset.goal);
     if (g) openGoalSheet(g.done ? "done" : "view", g.id);
   }));
@@ -13086,6 +13219,7 @@ function renderQuietMonth(monthDate, evts, view) {
   _placeMonthGoo(false);
 
   renderQuietLegend();
+  renderMonthTotals(monthDate, evts, period);
   renderLifeStrip(monthDate);
   _wireQuietCells();
   renderMonthDayCard(_monthSelISO);
@@ -13217,6 +13351,9 @@ function _quietMonthCellHTML(day, cell, da, o) {
     if (gw && kw) cls.push("qm-both"); else if (gw) cls.push("qm-g"); else if (kw) cls.push("qm-k");
   }
 
+  const life = !o.otherMonth && _lifeDays().has(dISO);
+  if (life) cls.push("qm-life");
+
   const names = [];
   if (cell.gOnDay.length) names.push(_eventWhoMeta("G").name);
   if (cell.kOnDay.length) names.push(_eventWhoMeta("K").name);
@@ -13225,6 +13362,7 @@ function _quietMonthCellHTML(day, cell, da, o) {
   aria.push(names.length ? `${names.join(", ")} working` : "nobody working");
   if (onCallEntry(dISO)) aria.push(onCallLabel(dISO));
   if (bothOff) aria.push("you're both off");
+  if (life) aria.push("life event");
   if (gap) aria.push("nobody has the kids");
   if (blockInfo) aria.push(`${blockInfo.label || "schedule block"}, ${covered ? "covered" : "nobody yet"}`);
 
@@ -13240,6 +13378,7 @@ function renderQuietLegend() {
   const sw = (k, label) => `<span><i class="lg-sw ${k}"></i>${escapeHTML(label)}</span>`;
   el.innerHTML =
     sw("g", _eventWhoMeta("G").name) + sw("k", _eventWhoMeta("K").name) + sw("both", "Both") +
+    sw("life", "Life event") +
     `<span><i class="lg-block"></i>Schedule block</span>`;
 }
 
@@ -13616,6 +13755,7 @@ function renderTodayPane() {
     ? lgRowsHTML(rows, { nowMin })
     : `<li class="lg-row lg-quiet">${posted ? "Nothing on today." : "No schedule posted yet."}</li>`;
   _lgWireEventRows(list);
+  renderCountdowns();
   renderGoalsCard();
 }
 
@@ -13679,6 +13819,95 @@ function commuteCardHTML(c) {
     <div class="cm-grid">${c.windowFrom ? cell("Leave from", c.windowFrom, "Earliest") : ""}${cell("Leave by", c.leaveBy, "Latest")}</div>
     ${_routeSVG(c)}
   </section>`;
+}
+
+// The dates that carry a life event (rebuilt when state.events changes).
+let _lifeDaysSrc = null, _lifeDaysSet = new Set();
+function _lifeDays() {
+  const evs = state && Array.isArray(state.events) ? state.events : [];
+  if (evs !== _lifeDaysSrc || _lifeDaysSet.size !== evs.length) {
+    _lifeDaysSrc = evs;
+    _lifeDaysSet = new Set(evs.filter(e => e && typeof e.date === "string").map(e => e.date));
+  }
+  return _lifeDaysSet;
+}
+
+// ── Month: the shown month in two numbers ──
+// "Days off together": days inside the posted schedule when neither parent
+// works. "Tandem shifts": days when both do. Same rule as the cell tints.
+function renderMonthTotals(monthDate, evts, period) {
+  const el = document.getElementById("monthTotals");
+  if (!el) return;
+  const y = monthDate.getFullYear(), m = monthDate.getMonth();
+  const last = new Date(y, m + 1, 0).getDate();
+  let off = 0, tandem = 0, postedDays = 0, lastPosted = null;
+  for (let d = 1; d <= last; d++) {
+    const iso = toISODate(new Date(y, m, d));
+    const gw = eventsOnDate(evts.g, iso).length > 0, kw = eventsOnDate(evts.k, iso).length > 0;
+    if (gw && kw) tandem++;
+    if (period && iso >= period.from && iso <= period.to) {
+      postedDays++; lastPosted = d;
+      if (!gw && !kw) off++;
+    }
+  }
+  const mName = _ES_MONTHS[m];
+  const sub = !postedDays ? "No schedule posted"
+    : postedDays < last ? `Posted through ${mName.slice(0, 3)} ${lastPosted}` : `In ${mName}`;
+  const tile = (label, n) => `<div class="rq-stat"><span class="rq-stat-label">${label}</span><span class="rq-stat-value">${postedDays || n ? n : "–"}</span><span class="rq-stat-sub">${escapeHTML(sub)}</span></div>`;
+  el.hidden = false;
+  el.innerHTML = tile("Days off together", off) + tile("Tandem shifts", tandem);
+}
+
+// ── Today: countdowns to the next day off together and the next payday ──
+function renderCountdowns() {
+  const el = document.getElementById("tdCounts");
+  if (!el || !state) return;
+  const today = parseISODate(toISODate(new Date()));
+  const dayLabel = d => `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+  const value = n => n === 0 ? `<span class="rq-stat-value sm">Today</span>`
+    : n === 1 ? `<span class="rq-stat-value sm">Tomorrow</span>`
+    : `<span class="rq-stat-value">${n}<span class="u"> days</span></span>`;
+  const tile = (label, body) => `<div class="rq-stat"><span class="rq-stat-label">${label}</span>${body}</div>`;
+  const none = (text) => `<span class="rq-stat-value">–</span><span class="rq-stat-sub">${escapeHTML(text)}</span>`;
+
+  // Next day inside the posted schedule when neither parent works.
+  const evts = _lgEvtsNow();
+  const period = _postedPeriod(evts.g, evts.k);
+  let offBody = none("No schedule posted");
+  if (period) {
+    offBody = none("None in the posted schedule");
+    for (let i = 0; i < 400; i++) {
+      const d = addDays(today, i), iso = toISODate(d);
+      if (iso > period.to) break;
+      if (iso < period.from) continue;
+      if (!eventsOnDate(evts.g, iso).length && !eventsOnDate(evts.k, iso).length) {
+        offBody = value(i) + `<span class="rq-stat-sub">${escapeHTML(dayLabel(d))}</span>`;
+        break;
+      }
+    }
+  }
+
+  // Next payday: the soonest of Gage's and Kaylene's.
+  const pd = state.paydays || {};
+  const next = who => {
+    if (!pd[who]) return null;
+    for (let i = 0; i < 15; i++) {
+      const d = addDays(today, i);
+      if (isPaydayOnIso(toISODate(d), pd[who])) return { who, i, d };
+    }
+    return null;
+  };
+  const pays = [next("G"), next("K")].filter(Boolean).sort((a, b) => a.i - b.i);
+  let payBody = none("No payday set");
+  if (pays.length) {
+    const first = pays.filter(x => x.i === pays[0].i);
+    const names = first.map(x => _eventWhoMeta(x.who).name).join(" & ");
+    const later = pays.find(x => x.i !== pays[0].i);
+    payBody = value(pays[0].i) +
+      `<span class="rq-stat-sub">${escapeHTML(`${names} · ${dayLabel(pays[0].d)}`)}</span>` +
+      (later ? `<span class="rq-stat-sub">${escapeHTML(`${_eventWhoMeta(later.who).name} · ${dayLabel(later.d)}`)}</span>` : "");
+  }
+  el.innerHTML = tile("Next day off together", offBody) + tile("Next payday", payBody);
 }
 
 // ── Month: this month's life events as a row of pills ──
@@ -13755,7 +13984,10 @@ function renderMonthDayCard(dISO) {
         <h2 class="mdc-date">${escapeHTML(head)}</h2>
         <span class="mdc-summary">${escapeHTML(summary)}</span>
       </div>
-      ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
+      <div class="mdc-side">
+        ${userRole !== "supporting" ? `<button type="button" class="mdc-add" id="mdcAdd" aria-label="Add an event on ${escapeAttr(head)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add event</button>` : ""}
+        ${chips.length ? `<span class="mdc-chips">${chips.join("")}</span>` : ""}
+      </div>
     </div>
     ${openBlock ? scheduleAdvisoryHTML(openBlock, "mdc-advisory") : ""}
     ${rows.length ? `<ol class="lg-tl quiet">${lgRowsHTML(rows)}</ol>` : ""}
@@ -13763,7 +13995,6 @@ function renderMonthDayCard(dISO) {
     ${sentence && sentence.tone === "alert" ? `<div class="mdc-verdict alert">${sentence.html}</div>` : ""}
     <div class="mdc-foot">
       <button type="button" class="mdc-more" id="mdcMore">Day details ›</button>
-      ${userRole !== "supporting" ? `<button type="button" class="mdc-add" id="mdcAdd" aria-label="Add an event on ${escapeAttr(head)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add event</button>` : ""}
     </div>`;
   _lgWireEventRows(el);
   const add = document.getElementById("mdcAdd");

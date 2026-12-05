@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nucleus text alerts</title>
+<meta name="description" content="How Nucleus text alerts work: what we send, how to opt in, and how to stop.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/" aria-label="nucleus home"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M40 25 L40 75 L40 90 L10 90 L10 60 L75 60 L90 60 L90 90 L60 90 L60 25 L60 10 L90 10 L90 40 L25 40 L10 40 L10 10 L40 10 Z" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wordmark">nucleus</span></a>
+  <nav class="nav" aria-label="Site"><a href="/" class="hide-sm">Overview</a><a href="/sms" aria-current="page">Text alerts</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+</div></header>
+<main class="wrap"><article class="doc">
+<h1>Nucleus text alerts</h1>
+<p class="meta">Effective {{EFFECTIVE_DATE}}</p>
+<p>Nucleus is a private household scheduling app (iPhone and web) operated by {{OPERATOR_NAME}}, a sole proprietor. Members of the household and their invited caregivers can choose to get text messages (SMS) from Nucleus. Text alerts are optional. The app works the same without them.</p>
+
+<h2>What we send</h2>
+<ul>
+  <li><b>Shift reminders:</b> a reminder before your work shift starts.</li>
+  <li><b>Commute updates:</b> before a shift, the time to leave and any traffic delay on your saved route.</li>
+  <li><b>App change notices:</b> a short notice when a change to Nucleus affects you, such as a changed feature, a fix or planned downtime.</li>
+</ul>
+<p>We do not send marketing or promotions, and we do not send messages for anyone else. Message frequency varies, about 1 to 4 messages a day. Message and data rates may apply.</p>
+
+<h2>How you opt in</h2>
+<ol>
+  <li>Sign in to Nucleus and open <b>Profile &gt; Text Alerts</b>.</li>
+  <li>Type your mobile number and choose which alerts you want.</li>
+  <li>Tick the consent box. It is not ticked for you. It reads: <em>“Text me Nucleus alerts: shift reminders, commute updates and app change notices. Msg frequency varies, about 1-4 msgs/day. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel.”</em> Links to the Privacy Policy and Terms are on the same screen.</li>
+  <li>Tap <b>Turn On Text Alerts</b>. Nucleus texts you a 6-digit code. Type it in the app to confirm the number is yours.</li>
+  <li>You get a confirmation text: <span class="sample">Nucleus: You are signed up for text alerts (shift reminders, commute updates, app notices). Msg frequency varies. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel.</span></li>
+</ol>
+<p>The opt-in screen is inside the app, behind sign-in. These screenshots show it:</p>
+<div class="shots">
+  <figure><img src="/img/optin-profile.png" alt="Profile screen with the Text Alerts row" width="390" height="844" loading="lazy"><figcaption>1. Profile, with the Text Alerts row.</figcaption></figure>
+  <figure><img src="/img/optin-empty.png" alt="Text Alerts screen with the consent box not ticked" width="390" height="844" loading="lazy"><figcaption>2. The opt-in screen. The consent box starts empty.</figcaption></figure>
+  <figure><img src="/img/optin-filled.png" alt="Text Alerts screen with a number typed and the consent box ticked" width="390" height="844" loading="lazy"><figcaption>3. Number typed and consent ticked.</figcaption></figure>
+</div>
+
+<h2>How to stop</h2>
+<p>Reply <b>STOP</b> to any Nucleus text, or tap <b>Turn Off Text Alerts</b> in the app. You get one last text to confirm, then no more: <span class="sample">Nucleus: You are unsubscribed from Nucleus text alerts. No more messages will be sent. Reply START to resubscribe.</span></p>
+
+<h2>Help</h2>
+<p>Reply <b>HELP</b> to any Nucleus text, or email <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>.</p>
+
+<h2>Sample messages</h2>
+<p class="sample">Nucleus: Reminder, your shift (7:00 AM-7:30 PM) starts in 60 min. Reply STOP to opt out.</p>
+<p class="sample">Nucleus: Leave by 6:18 AM for your 7:00 AM shift. Traffic on your route adds 9 min. Reply STOP to opt out.</p>
+<p class="sample">Nucleus: App change. Shift reminders now come 60 min before start. You can change this in Profile &gt; Text alerts. Reply STOP to opt out.</p>
+
+<div class="callout">Your mobile number is used only for these alerts. We do not sell or share your mobile number or SMS opt-in data with third parties for marketing purposes. See the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <span><span class="wordmark" style="font-size:16px">nucleus</span> &nbsp;·&nbsp; A private household scheduling app operated by {{OPERATOR_NAME}}.</span>
+  <nav aria-label="Legal"><a href="/sms">Text alerts</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a><a href="mailto:{{SUPPORT_EMAIL}}">Contact</a></nav>
+</div></footer>
+</body>
+</html>

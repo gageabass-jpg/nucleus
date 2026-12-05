@@ -107,6 +107,31 @@ service cloud.firestore {
         && tokenDocId == request.auth.uid;
     }
 
+    // Text alerts (SMS) opt-in — one doc per person ({uid}). Only that person
+    // reads or writes it: a mobile number is not shown to other members. The
+    // app may set status 'pending' (opted in, number not yet confirmed) or
+    // 'off'; 'verified' is set by a Cloud Function (Admin SDK) after the
+    // person types the code texted to them. Consent must be an explicit true.
+    match /households/{householdId}/smsOptIns/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid
+        && get(/databases/$(database)/documents/households/$(householdId)).data.memberUids.hasAny([uid]);
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && get(/databases/$(database)/documents/households/$(householdId)).data.memberUids.hasAny([uid])
+        && request.resource.data.keys().hasOnly(['phone', 'consent', 'types', 'consentText', 'consentAt', 'status', 'updatedAt'])
+        && (request.resource.data.status in ['pending', 'off']
+            || (resource != null && resource.data.status == 'verified'
+                && request.resource.data.status == 'verified'
+                && request.resource.data.phone == resource.data.phone))
+        && request.resource.data.consent is bool
+        && (request.resource.data.status == 'off' || request.resource.data.consent == true)
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^\\+1[2-9][0-9]{9}$')
+        && request.resource.data.types is map
+        && request.resource.data.types.keys().hasOnly(['shifts', 'commute', 'app'])
+        && request.resource.data.consentText is string
+        && request.resource.data.consentText.size() <= 600;
+    }
+
     // Notification history — written by Cloud Functions only (recordNotification
     // in functions/src/index.ts). Members read them and may mark one read or
     // unread for themselves: an update can change nothing but readBy, and only

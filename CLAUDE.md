@@ -82,6 +82,11 @@ Kept on purpose: kitchen wall display (+ Pi keypad, now playing, photos, occasio
 
 **On call** (the asterisk on Kaylene's schedule) is `state.partner.onCall = [{date, pending?, importId?}]`: a day-level mark independent of her shifts. Photo import (`parseSchedule` and the Mac's vision call) and the Mac `.xlsx` reader detect asterisks; nucleusAI has `add_partner_on_call` / `remove_partner_on_call`.
 
+## Public site and text alerts (Dec 2026)
+
+- **Public site** lives in `site/` (static HTML, no build), served by a second Hosting site: target `site` → `nucleus-household` in `.firebaserc` (the app is target `app`). Pages: `/` overview, `/sms`, `/privacy`, `/terms`. The hero is a port of 21st.dev "Phone Scroll Hero" (ruixen.ui), the overview a port of "Feature Overview Bento" (Hirael, MIT). `scripts/check-site.mjs` (its predeploy) fails while any `{{PLACEHOLDER}}` is left, which also stops `firebase deploy --only hosting`. Staging has no `site` target: deploy staging with `--only hosting:app`.
+- **Text alerts opt-in** (phone Profile → Text Alerts) writes `households/{hid}/smsOptIns/{uid}` (self-only rules; app may set `pending`/`off`, a function sets `verified`). Nothing sends texts yet. The opt-in screenshots on `/sms` (`site/img/optin-*.png`) are carrier evidence: retake them if the screen changes. The consent text lives in the markup and `TA_CONSENT_TEXT`; keep them identical.
+
 ## Firebase
 
 - **Project ID:** `schedule-buddy-dd2cf`

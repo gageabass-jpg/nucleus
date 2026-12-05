@@ -4082,6 +4082,29 @@
   .cg-pane-profile.show-account .pf-view-main    { display: none; }
   .pane-profile.show-account   .pf-view-account,
   .cg-pane-profile.show-account .pf-view-account { display: flex; }
+  /* Text alerts sub-view (SMS opt-in). Same pattern as Account. */
+  .pf-view-texts { display: none; padding-top: max(env(safe-area-inset-top, 0px), 12px); }
+  .pane-profile.show-texts .pf-view-main { display: none; }
+  .pane-profile.show-texts .pf-view-texts { display: flex; }
+  .ta-field { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; }
+  .ta-field label { font-size: 17px; letter-spacing: -0.02em; color: var(--text); flex: 0 0 auto; }
+  .ta-field input[type="tel"] {
+    flex: 1; min-width: 0; border: 0; background: transparent; text-align: right;
+    font: inherit; font-size: 17px; color: var(--text); letter-spacing: -0.02em; outline: none;
+  }
+  .ta-consent { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; cursor: pointer; }
+  .ta-consent input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--brand-fill); }
+  .ta-consent span { font-size: 14px; line-height: 1.4; color: var(--text); letter-spacing: -0.01em; }
+  .ta-consent a, .ta-links a { color: var(--color-g); }
+  .ta-type { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; position: relative; cursor: pointer; }
+  .ta-type + .ta-type::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
+  .ta-type span { flex: 1; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
+  .ta-type input { width: 20px; height: 20px; accent-color: var(--brand-fill); }
+  .ta-type input:disabled + * , .ta-type:has(input:disabled) span { opacity: 0.45; }
+  .ta-status { font-size: 13px; color: var(--text-2); padding: 0 32px 14px; letter-spacing: -0.01em; min-height: 18px; }
+  .ta-status.err { color: var(--clay); }
+  .ta-save { margin-bottom: 12px; }
+  .ta-save:disabled { opacity: 0.4; box-shadow: none; }
   .pf-view-main    { padding-top: max(env(safe-area-inset-top, 0px), 22px); }
   .pf-view-account { padding-top: max(env(safe-area-inset-top, 0px), 12px); }
 
@@ -6559,6 +6582,16 @@
         </button>
       </div>
 
+      <div class="pf-group-label">Notifications</div>
+      <div class="pf-card">
+        <button class="pf-row" id="profileTextsBtn" type="button">
+          <span class="pf-row-icon" style="background:var(--brand-fill)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+          <span class="pf-row-label">Text Alerts</span>
+          <span class="pf-row-value" id="profileTextsValue" style="flex:0 0 auto">Off</span>
+          <svg class="pf-chev" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
       <div class="pf-group-label">Share</div>
       <div class="pf-card" id="shareCard"></div>
       <div class="pf-note">Anyone with the link sees a read-only calendar — shifts and event titles only. No chat, coverage, health, or account info. Revoke any time.</div>
@@ -6600,6 +6633,47 @@
         <button class="pf-row pf-row-center pf-danger" id="profileDeleteAccountBtn" type="button">Delete My Account</button>
       </div>
       <div class="pf-note">Deleting your account removes your family schedule and childcare data. This cannot be undone.</div>
+    </div>
+
+    <!-- Text alerts sub-view: SMS opt-in. Consent is optional, unchecked by
+         default and separate from every other agreement; the full disclosure
+         and the Privacy / Terms links sit on this screen (carrier A2P rules).
+         Keep TA_CONSENT_TEXT in the script identical to the label below. -->
+    <div class="pf-view pf-view-texts" id="textsView">
+      <button class="pf-back" id="profileTextsBack" type="button">
+        <svg width="11" height="18" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Profile
+      </button>
+      <div class="pf-title">Text Alerts</div>
+
+      <div class="pf-group-label">Your mobile number</div>
+      <div class="pf-card">
+        <div class="ta-field">
+          <label for="taPhone">Mobile</label>
+          <input type="tel" id="taPhone" inputmode="tel" autocomplete="tel-national" placeholder="(555) 555-0123" maxlength="20">
+        </div>
+      </div>
+
+      <div class="pf-group-label">What to text me</div>
+      <div class="pf-card">
+        <label class="ta-type"><span>Shift reminders</span><input type="checkbox" id="taTypeShifts" checked></label>
+        <label class="ta-type"><span>Commute updates</span><input type="checkbox" id="taTypeCommute" checked></label>
+        <label class="ta-type"><span>App change notices</span><input type="checkbox" id="taTypeApp" checked></label>
+      </div>
+
+      <div class="pf-card">
+        <label class="ta-consent">
+          <input type="checkbox" id="taConsent">
+          <span id="taConsentText">Text me Nucleus alerts: shift reminders, commute updates and app change notices. Msg frequency varies, about 1-4 msgs/day. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. <a href="https://nucleus-household.web.app/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://nucleus-household.web.app/terms" target="_blank" rel="noopener">Terms</a></span>
+        </label>
+      </div>
+      <div class="pf-note">Optional. Nucleus works the same without text alerts. Your number is only for these alerts and is never sold or shared.</div>
+
+      <button class="pf-primary ta-save" id="taSaveBtn" type="button" disabled>Turn On Text Alerts</button>
+      <div class="ta-status" id="taStatus" role="status" aria-live="polite"></div>
+      <div class="pf-card tight" id="taOffCard" hidden>
+        <button class="pf-row pf-row-center pf-danger" id="taOffBtn" type="button">Turn Off Text Alerts</button>
+      </div>
     </div>
   </div>
 
@@ -10950,6 +11024,127 @@ function wireAccountSubview(o) {
   }
 }
 wireAccountSubview({ pane: "paneProfile",  open: "profileAccountBtn",   back: "profileAccountBack",   email: "accountEmail",   pwBtn: "accountChangePwBtn",   pwLabel: "accountChangePwLabel" });
+
+// ========== Text alerts (SMS opt-in) ==========
+// One doc per person: households/{hid}/smsOptIns/{uid} (firestore.rules lets
+// only that person read or write it). The app writes status "pending" (opted
+// in) or "off". Nothing sends texts yet: a Cloud Function will text a code to
+// confirm the number and set status "verified" once the Twilio registration
+// is approved. The consent wording is stored with the opt-in as the record of
+// what the person agreed to.
+const TA_CONSENT_TEXT = "Text me Nucleus alerts: shift reminders, commute updates and app change notices. Msg frequency varies, about 1-4 msgs/day. Msg & data rates may apply. Reply HELP for help, STOP to cancel.";
+
+function _taNormalizePhone(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  if (d.length !== 10 || d[0] < "2") return null;
+  return "+1" + d;
+}
+function _taFormatPhone(e164) {
+  const d = String(e164 || "").replace(/^\+1/, "");
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : "";
+}
+function _taDoc() {
+  if (!householdId || !currentUser) return null;
+  return db.collection("households").doc(householdId).collection("smsOptIns").doc(currentUser.uid);
+}
+
+(function wireTextAlerts() {
+  const pane = document.getElementById("paneProfile");
+  const openBtn = document.getElementById("profileTextsBtn");
+  if (!pane || !openBtn) return;
+  const $ = (id) => document.getElementById(id);
+  const phone = $("taPhone"), consent = $("taConsent"), save = $("taSaveBtn");
+  const status = $("taStatus"), offCard = $("taOffCard"), offBtn = $("taOffBtn");
+  const types = { shifts: $("taTypeShifts"), commute: $("taTypeCommute"), app: $("taTypeApp") };
+  let current = null;
+
+  const setStatus = (msg, err) => { status.textContent = msg || ""; status.classList.toggle("err", !!err); };
+  const anyType = () => Object.values(types).some((t) => t.checked);
+  const syncSave = () => { save.disabled = !(consent.checked && _taNormalizePhone(phone.value) && anyType()); };
+  const rowValue = (d) => {
+    const v = $("profileTextsValue");
+    if (v) v.textContent = d && d.status === "verified" ? "On" : d && d.status === "pending" ? "Pending" : "Off";
+  };
+  const fill = (d) => {
+    current = d;
+    rowValue(d);
+    const on = d && (d.status === "pending" || d.status === "verified");
+    phone.value = d && d.phone ? _taFormatPhone(d.phone) : "";
+    // The consent box is never pre-ticked: it shows ticked only for someone
+    // who already opted in, and starts empty for everyone else.
+    consent.checked = !!on;
+    const t = (d && d.types) || {};
+    for (const k of Object.keys(types)) types[k].checked = t[k] !== false;
+    offCard.hidden = !on;
+    save.textContent = on ? "Save Changes" : "Turn On Text Alerts";
+    if (d && d.status === "verified") setStatus("Text alerts are on for " + _taFormatPhone(d.phone) + ".");
+    else if (on) setStatus("Saved. Text alerts are not live yet. When they start, Nucleus will text you a 6-digit code to confirm this number.");
+    else setStatus("");
+    syncSave();
+  };
+  const load = async () => {
+    const ref = _taDoc();
+    if (!ref) return fill(null);
+    try { const snap = await ref.get(); fill(snap.exists ? snap.data() : null); }
+    catch (e) { console.warn("text alerts load:", e); fill(null); }
+  };
+
+  openBtn.addEventListener("click", () => { pane.classList.add("show-texts"); load(); });
+  $("profileTextsBack").addEventListener("click", () => pane.classList.remove("show-texts"));
+  [phone, consent, ...Object.values(types)].forEach((el) => el.addEventListener("input", syncSave));
+  [consent, ...Object.values(types)].forEach((el) => el.addEventListener("change", syncSave));
+
+  save.addEventListener("click", async () => {
+    const e164 = _taNormalizePhone(phone.value);
+    if (!e164) return setStatus("Enter a 10-digit US mobile number.", true);
+    if (!consent.checked) return setStatus("Tick the box to agree to text alerts.", true);
+    const ref = _taDoc();
+    if (!ref) return;
+    save.disabled = true;
+    const changedNumber = !current || current.phone !== e164;
+    const keepVerified = current && current.status === "verified" && !changedNumber;
+    try {
+      const data = {
+        phone: e164,
+        consent: true,
+        types: { shifts: types.shifts.checked, commute: types.commute.checked, app: types.app.checked },
+        consentText: TA_CONSENT_TEXT,
+        consentAt: firebase.firestore.FieldValue.serverTimestamp(),
+        status: "pending",
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      };
+      // A verified number keeps its status; only its preferences change.
+      if (keepVerified) {
+        await ref.update({ types: data.types, updatedAt: data.updatedAt });
+      } else {
+        await ref.set(data);
+      }
+      await load();
+    } catch (e) {
+      console.warn("text alerts save:", e);
+      setStatus("Could not save. Check your connection and try again.", true);
+      syncSave();
+    }
+  });
+
+  offBtn.addEventListener("click", async () => {
+    const ref = _taDoc();
+    if (!ref || !current) return;
+    try {
+      await ref.set({
+        phone: current.phone, consent: false, types: current.types || {},
+        consentText: current.consentText || TA_CONSENT_TEXT, consentAt: current.consentAt || null,
+        status: "off", updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      await load();
+      setStatus("Text alerts are off. You will not get texts from Nucleus.");
+    } catch (e) {
+      console.warn("text alerts off:", e);
+      setStatus("Could not turn off. Try again, or reply STOP to any Nucleus text.", true);
+    }
+  });
+})();
 wireAccountSubview({ pane: "cgPaneProfile", open: "cgProfileAccountBtn", back: "cgProfileAccountBack", email: "cgAccountEmail",  pwBtn: "cgAccountChangePwBtn", pwLabel: "cgAccountChangePwLabel" });
 
 // View Family Code — opens a modal showing the household's invite code with

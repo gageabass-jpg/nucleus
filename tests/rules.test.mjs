@@ -352,3 +352,50 @@ describe("the caregiver view", () => {
     await assertFails(getDoc(view("stranger")));
   });
 });
+
+describe("text alerts opt-in", () => {
+  const optIn = (over = {}) => ({
+    phone: "+13045551234",
+    consent: true,
+    types: { shifts: true, commute: true, app: false },
+    consentText: "Text me Nucleus alerts…",
+    consentAt: new Date(),
+    status: "pending",
+    updatedAt: new Date(),
+    ...over,
+  });
+  test("a member can opt in their own number and read it back", async () => {
+    await assertSucceeds(setDoc(doc(as("kaylene"), "households", HH, "smsOptIns", "kaylene"), optIn()));
+    await assertSucceeds(getDoc(doc(as("kaylene"), "households", HH, "smsOptIns", "kaylene")));
+  });
+  test("nobody else reads or writes it, not even the admin", async () => {
+    await assertSucceeds(setDoc(doc(as("kaylene"), "households", HH, "smsOptIns", "kaylene"), optIn()));
+    await assertFails(getDoc(doc(as("gage"), "households", HH, "smsOptIns", "kaylene")));
+    await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "kaylene"), optIn()));
+  });
+  test("a stranger can't opt in under a household they are not in", async () => {
+    await assertFails(setDoc(doc(as("stranger"), "households", HH, "smsOptIns", "stranger"), optIn()));
+  });
+  test("the app can't mark a number verified", async () => {
+    await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ status: "verified" })));
+  });
+  test("a verified number can change its preferences but not its number", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "households", HH, "smsOptIns", "gage"), optIn({ status: "verified" }));
+    });
+    await assertSucceeds(updateDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), { types: { shifts: false, commute: true, app: true } }));
+    await assertFails(updateDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), { phone: "+13045559999" }));
+    await assertSucceeds(updateDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), { status: "off", consent: false }));
+  });
+  test("pending needs consent; off does not", async () => {
+    await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ consent: false })));
+    await assertSucceeds(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ consent: false, status: "off" })));
+  });
+  test("only a US mobile number in +1 form is taken", async () => {
+    await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ phone: "3045551234" })));
+    await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ phone: "+441234567890" })));
+  });
+  test("unknown fields are refused", async () => {
+    await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ verifiedAt: new Date() })));
+  });
+});

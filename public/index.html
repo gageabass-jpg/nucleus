@@ -3945,6 +3945,9 @@
     box-sizing: border-box;
     pointer-events: none;
   }
+  /* `display` above would win over the hidden attribute, and the badge would
+     show as an empty dot with nothing to clear. */
+  .bt-badge[hidden] { display: none; }
   .bottom-tab { position: relative; }
 
   /* Section visibility per mobile tab (phone only) */

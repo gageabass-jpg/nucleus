@@ -13995,7 +13995,7 @@ function leaveByCardModel(docs, who, nowMs, todayISO) {
     label: late ? "Leave now" : c.date !== todayISO ? "Leave by · tomorrow" : "Leave by",
     time: `${(h % 12) || 12}:${String(m || 0).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`,
     sub: late ? `That time has passed${shift ? `. Your shift starts at ${shift}` : ""}`
-      : `${traffic}${shift ? ` · for your ${shift} shift` : ""}`,
+      : traffic,
     alert: late || !!c.heavy,
     nextChangeMs: late ? c.shiftStartMs : (c.leaveByMs || c.shiftStartMs),
   };

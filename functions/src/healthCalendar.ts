@@ -217,7 +217,7 @@ export const syncHealthCalendar = onCall(
 
     const now = new Date();
     const todayLocal = localDateStr(now, tz);
-    const horizonLocal = localDateStr(new Date(now.getTime() + 180 * 86400000), tz);
+    const horizonLocal = localDateStr(new Date(now.getTime() + 400 * 86400000), tz);
 
     if (!(await readHouseholdState(householdId))) throw new HttpsError("not-found", "No schedule doc.");
 

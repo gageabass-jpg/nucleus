@@ -225,7 +225,7 @@ export function IcsFeedsSection({ householdId, t, palette }: Props) {
 
       <div style={small}>
         Nucleus reads each link when {look.names.G} opens the phone app, and when you press Sync now. It copies events from
-        today to about 13 months out. Edits you make to an imported event are replaced on the next sync. A link is a password to
+        today to one year out. Edits you make to an imported event are replaced on the next sync. A link is a password to
         that calendar, so only the admin can see it here. Repeating events show only their first date.
       </div>
     </div>

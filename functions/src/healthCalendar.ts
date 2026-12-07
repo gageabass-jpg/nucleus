@@ -217,7 +217,9 @@ export const syncHealthCalendar = onCall(
 
     const now = new Date();
     const todayLocal = localDateStr(now, tz);
-    const horizonLocal = localDateStr(new Date(now.getTime() + 180 * 86400000), tz);
+    // One year ahead: the same date next year (string compare on YYYY-MM-DD;
+    // a Feb 29 start runs to Feb 29 of next year, which sorts just after Feb 28).
+    const horizonLocal = `${Number(todayLocal.slice(0, 4)) + 1}${todayLocal.slice(4)}`;
 
     if (!(await readHouseholdState(householdId))) throw new HttpsError("not-found", "No schedule doc.");
 

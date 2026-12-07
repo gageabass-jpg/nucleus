@@ -127,6 +127,11 @@ export interface Event {
   /** Set on events imported from a published health-calendar feed (the VEVENT
    *  UID). Renders in the "Appointments" section rather than "Life". */
   healthId?: string;
+  /** Set on every event imported from an .ics feed (households/{hid}/icsFeeds):
+   *  the feed's id, and the VEVENT UID within it. A re-sync of that feed
+   *  rebuilds its events from today forward. */
+  icsFeed?: string;
+  icsUid?: string;
 }
 
 export function generateEventId(): string {

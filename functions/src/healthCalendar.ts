@@ -130,6 +130,7 @@ interface Feed { id: string; name: string; url: string; who: FeedWho; kind: "app
 const HEALTH_FEED_ID = "health";
 const WHO = new Set<FeedWho>(["G", "K", "Daisy", "family"]);
 const MAX_FEED_BYTES = 5 * 1024 * 1024;
+const HORIZON_DAYS = 400;   // a little over a year
 
 /** The feed an imported event came from, or null for an event typed in by hand. */
 function feedOf(e: EventRec): string | null {
@@ -217,7 +218,9 @@ export const syncHealthCalendar = onCall(
 
     const now = new Date();
     const todayLocal = localDateStr(now, tz);
-    const horizonLocal = localDateStr(new Date(now.getTime() + 180 * 86400000), tz);
+    // How far ahead to import. It was 180 days, which hid appointments booked
+    // more than six months out (in December, anything after early June).
+    const horizonLocal = localDateStr(new Date(now.getTime() + HORIZON_DAYS * 86400000), tz);
 
     if (!(await readHouseholdState(householdId))) throw new HttpsError("not-found", "No schedule doc.");
 

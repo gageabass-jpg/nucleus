@@ -17,7 +17,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.roles.keys().hasOnly([request.auth.uid])
-        && request.resource.data.roles[request.auth.uid] == 'admin'
+        && request.resource.data.roles.get(request.auth.uid, '') == 'admin'
         && request.resource.data.createdBy == request.auth.uid;
       allow read: if request.auth != null
         && request.auth.uid in resource.data.memberUids;
@@ -174,6 +174,22 @@ service cloud.firestore {
     match /households/{householdId}/private/{docId} {
       allow read, write: if request.auth != null
         && get(/databases/$(database)/documents/households/$(householdId)).data.roles[request.auth.uid] in ['admin', 'partner'];
+    }
+
+    // Calendar feeds (.ics links) that syncHealthCalendar imports. A feed URL
+    // is a bearer token (a MyChart link is someone's medical calendar), so
+    // only the admin may read or change the list. The function writes each
+    // feed's last-sync fields with the Admin SDK.
+    match /households/{householdId}/icsFeeds/{feedId} {
+      allow read, delete: if request.auth != null
+        && get(/databases/$(database)/documents/households/$(householdId)).data.roles.get(request.auth.uid, '') == 'admin';
+      allow create, update: if request.auth != null
+        && get(/databases/$(database)/documents/households/$(householdId)).data.roles.get(request.auth.uid, '') == 'admin'
+        && request.resource.data.keys().hasOnly(['name', 'url', 'who', 'kind', 'createdAt', 'lastSyncAt', 'lastCount', 'lastError', 'lastErrorAt'])
+        && request.resource.data.url is string && request.resource.data.url.size() < 2048
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.who in ['G', 'K', 'Daisy', 'family']
+        && request.resource.data.kind in ['appointments', 'events'];
     }
 
     // Linked inboxes for the weekly email scan. gmailLinks holds only what the

@@ -15,6 +15,7 @@ import { PhotoAv } from "./PhotoAv";
 import { WallDisplaySection } from "./WallDisplaySection";
 import { ShareLinkSection } from "./ShareLinkSection";
 import { EmailInboxesSection } from "./EmailInboxesSection";
+import { IcsFeedsSection } from "./IcsFeedsSection";
 import { WallPhotosSection } from "./WallPhotosSection";
 import { OccasionsSection } from "./OccasionsSection";
 import { BrandMark, BRAND_TEAL, BRAND_FONT } from "./BrandMark";
@@ -809,7 +810,7 @@ function IntegrationsTab(p: { t: ThemeTokens; palette: Palette; householdId: str
       >
         <AiProviderCard t={t} />
       </Section>
-      {/* EMAIL INBOXES — the weekly scan of linked Gmail and iCloud inboxes for events. */}
+      {/* EMAIL INBOXES — the weekly scan of linked Gmail and iCloud inboxes for events. ICS DATA — the .ics feeds the calendar imports. */}
       <Accordion
         type="multiple"
         items={[
@@ -823,6 +824,19 @@ function IntegrationsTab(p: { t: ThemeTokens; palette: Palette; householdId: str
                   Every Sunday at 8 AM Nucleus looks through the inboxes you link for appointments and events, and adds them to the calendar.
                 </div>
                 <EmailInboxesSection householdId={p.householdId} t={t} palette={p.palette} />
+              </>
+            ),
+          },
+          {
+            id: "ics",
+            title: "ICS Data",
+            description: "Calendar links (.ics / webcal) that import events",
+            content: (
+              <>
+                <div style={{ fontSize: 12.5, color: t.text2, marginBottom: 10, lineHeight: 1.45 }}>
+                  Paste a published calendar link and Nucleus copies its events onto the calendar, and keeps them up to date.
+                </div>
+                <IcsFeedsSection householdId={p.householdId} t={t} palette={p.palette} />
               </>
             ),
           },

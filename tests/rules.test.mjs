@@ -399,3 +399,38 @@ describe("text alerts opt-in", () => {
     await assertFails(setDoc(doc(as("gage"), "households", HH, "smsOptIns", "gage"), optIn({ verifiedAt: new Date() })));
   });
 });
+
+describe("calendar feeds (ICS Data)", () => {
+  const feed = (extra = {}) => ({
+    name: "Health calendar", url: "webcal://p01-caldav.icloud.com/published/2/abc", who: "G", kind: "appointments",
+    createdAt: 1, ...extra,
+  });
+  const ref = (uid, id = "f1") => doc(as(uid), "households", HH, "icsFeeds", id);
+
+  test("the admin can add, read, change and remove a feed", async () => {
+    await assertSucceeds(setDoc(ref("gage"), feed()));
+    await assertSucceeds(getDoc(ref("gage")));
+    await assertSucceeds(updateDoc(ref("gage"), { name: "MyChart" }));
+    await assertSucceeds(deleteDoc(ref("gage")));
+  });
+  test("the partner and the caregiver can't see or change feeds", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "households", HH, "icsFeeds", "f1"), feed());
+    });
+    for (const uid of ["kaylene", "daisy"]) {
+      await assertFails(getDoc(ref(uid)));
+      await assertFails(getDocs(collection(as(uid), "households", HH, "icsFeeds")));
+      await assertFails(setDoc(ref(uid, "f2"), feed()));
+      await assertFails(deleteDoc(ref(uid)));
+    }
+  });
+  test("an outsider can't read another household's feeds", async () => {
+    await assertFails(getDocs(collection(as("other"), "households", HH, "icsFeeds")));
+  });
+  test("bad shapes are refused", async () => {
+    await assertFails(setDoc(ref("gage"), feed({ who: "someone" })));
+    await assertFails(setDoc(ref("gage"), feed({ kind: "other" })));
+    await assertFails(setDoc(ref("gage"), feed({ extra: true })));
+    await assertFails(setDoc(ref("gage"), feed({ url: 5 })));
+  });
+});

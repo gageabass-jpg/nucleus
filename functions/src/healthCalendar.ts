@@ -217,7 +217,11 @@ export const syncHealthCalendar = onCall(
 
     const now = new Date();
     const todayLocal = localDateStr(now, tz);
-    const horizonLocal = localDateStr(new Date(now.getTime() + 180 * 86400000), tz);
+    // Import a full year ahead: through the same date next year. (It was 180
+    // days, which hid appointments booked more than six months out.)
+    const yearOut = new Date(now);
+    yearOut.setFullYear(yearOut.getFullYear() + 1);
+    const horizonLocal = localDateStr(yearOut, tz);
 
     if (!(await readHouseholdState(householdId))) throw new HttpsError("not-found", "No schedule doc.");
 

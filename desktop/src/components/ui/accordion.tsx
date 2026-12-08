@@ -403,7 +403,10 @@ function AccordionRow({
       </div>
       <motion.div
         initial={false}
-        animate={ready ? { height: open ? height : 0 } : {}}
+        // Once open and settled the panel is `auto` high, so content that grows
+        // later (a status line after Sync, rewrapped text) pushes the card down
+        // instead of spilling past its bottom edge.
+        animate={ready ? { height: open ? (settled ? "auto" : height) : 0 } : {}}
         transition={reduced ? { duration: 0 } : DISCLOSE}
         onAnimationComplete={() => setSettled(true)}
         style={{

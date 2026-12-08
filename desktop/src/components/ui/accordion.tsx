@@ -7,6 +7,8 @@
 //  - hairlines instead of shadows, and the panel has no fill of its own, so the
 //    inputs and cards inside sit on the same ground they did before;
 //  - a header can carry a one-line `description`, shown while it is collapsed;
+//  - the height is the panel's layout height, so a parent's scale animation
+//    can't leave it short;
 //  - the panel isn't height-capped or scrolled (`maxPanelHeight` is optional), and
 //    once it has finished opening its overflow is let out, so an address
 //    suggestion list can hang past the bottom edge without being clipped.
@@ -64,15 +66,21 @@ export function useAutoHeight(): UseAutoHeightResult {
     const el = ref.current;
     if (!el) return;
 
-    const read = () => {
-      const next = el.getBoundingClientRect().height;
-      setHeight((prev) => (Math.abs(prev - next) < 0.5 ? prev : next));
+    // The layout height, not getBoundingClientRect: that one includes an
+    // ancestor's transform, so a panel measured while the Admin Console is
+    // still scaling in (nucleus-modal-in, 0.97 → 1) came out ~3% short, and
+    // nothing re-measured it until its content changed. The text at the
+    // bottom of a tall panel then hung out past the card.
+    const set = (next: number) => setHeight((prev) => (Math.abs(prev - next) < 0.5 ? prev : next));
+    const read = (entries?: ResizeObserverEntry[]) => {
+      const box = entries?.[entries.length - 1]?.borderBoxSize?.[0];
+      set(box ? box.blockSize : el.offsetHeight);
     };
 
     read();
     setReady(true);
 
-    const observer = new ResizeObserver(read);
+    const observer = new ResizeObserver((entries) => read(entries));
     observer.observe(el);
 
     return () => observer.disconnect();

@@ -18,6 +18,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging, type Message } from "firebase-admin/messaging";
 import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/firestore";
+import { goalChanges, goalActorRole, type GoalDoc } from "./goalLogic";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { logger } from "firebase-functions";
@@ -367,6 +368,13 @@ async function notifyScheduleDiff(
     }
   }
 
+  // --- Tasks (state.goals, "Goals for today" on the phone): one push when a
+  // goal is added and one when it is marked off. Keyed by goal id, so the
+  // whole-doc rewrites don't fire. Goals belong to Gage (admin) and Kaylene
+  // (partner); the caregiver can't open them. The push goes to the OTHER of
+  // the two: the one who made the change already knows.
+  await notifyGoalChanges(householdId, beforeDoc, afterDoc);
+
   // --- Caregiver inbox (caregiverRequests): deliberately does NOT push.
   //
   // These used to notify managers whenever Daisy raised something. They now
@@ -566,6 +574,45 @@ async function notifyScheduleDiff(
           approved: rp.approved ? "1" : "0",
         }, householdId);
       }
+    }
+  }
+}
+
+const GOAL_COPY = {
+  goal_created: { title: "New Task Created", body: "A new task is available. Tap for details." },
+  goal_completed: { title: "Task Complete", body: "A task has been marked complete. Tap for details." },
+} as const;
+
+async function notifyGoalChanges(
+  householdId: string,
+  beforeDoc: Record<string, unknown>,
+  afterDoc: Record<string, unknown>,
+): Promise<void> {
+  const { created, completed } = goalChanges(beforeDoc, afterDoc);
+  const sends: { kind: keyof typeof GOAL_COPY; goal: GoalDoc; actor: string | undefined }[] = [
+    ...created.map((goal) => ({ kind: "goal_created" as const, goal, actor: goal.assignedBy })),
+    ...completed.map((goal) => ({ kind: "goal_completed" as const, goal, actor: goal.done?.by })),
+  ];
+  // One save normally holds one change. A stale device restoring a batch of
+  // old goals must not fire a burst, so a save sends three at most.
+  for (const { kind, goal, actor } of sends.slice(0, 3)) {
+    const to: "admin" | "partner" = goalActorRole(actor) === "admin" ? "partner" : "admin";
+    const copy = GOAL_COPY[kind];
+    await recordNotification(householdId, {
+      kind,
+      title: copy.title,
+      body: String(goal.title ?? copy.body),
+      roles: [to],
+      date: typeof goal.deadlineDate === "string" ? goal.deadlineDate : undefined,
+    });
+    const tokens = await tokensForRoles(householdId, [to]);
+    logger.info("Goal change → push", { householdId, kind, to, tokens: tokens.length });
+    if (tokens.length > 0) {
+      await sendToTokens(tokens, { title: copy.title, body: copy.body }, {
+        kind,
+        householdId,
+        goalId: String(goal.id),
+      }, householdId);
     }
   }
 }

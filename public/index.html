@@ -7965,7 +7965,7 @@ async function registerForPushNotifications() {
         });
         // notificationActionPerformed fires when the user taps a notification
         // (cold launch OR resume from background). The data payload carries
-        // { kind, householdId, requestId } — see functions/src/index.ts.
+        // { kind, householdId, requestId | date | goalId } — see functions/src/index.ts.
         FM.addListener("notificationActionPerformed", (ev) => {
           const data = (ev && ev.notification && ev.notification.data) || {};
           handlePushTap(data);
@@ -8039,6 +8039,24 @@ function handlePushTap(data) {
   // "⚠ Schedule Block" panel and the note.
   if (kind === "schedule_block") {
     if (userRole !== "supporting") openMonthDayDetails(data.date || "");
+    return;
+  }
+
+  // --- Task (goal) created or marked complete — open the Today tab and the
+  // goal's sheet: details for an open goal, the completion for a done one.
+  // A goal deleted since the push just lands on Today.
+  if (kind === "goal_created" || kind === "goal_completed") {
+    if (userRole === "supporting") return;
+    setMobileTab("today");
+    // On a cold launch the household state may still be loading, so look
+    // for the goal a few times before giving up.
+    let tries = 0;
+    const open = () => {
+      const g = data.goalId ? _glFind(data.goalId) : null;
+      if (g) { openGoalSheet(g.done ? "done" : "view", g.id); return; }
+      if (data.goalId && ++tries < 10) setTimeout(open, 400);
+    };
+    setTimeout(open, 420);
     return;
   }
 

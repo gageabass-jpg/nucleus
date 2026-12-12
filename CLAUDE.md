@@ -87,6 +87,13 @@ Kept on purpose: kitchen wall display (+ Pi keypad, now playing, photos, occasio
 - **Public site** lives in `site/` (static HTML, no build), served by a second Hosting site: target `site` → `nucleus-household` in `.firebaserc` (the app is target `app`). Pages: `/` overview, `/sms`, `/privacy`, `/terms`. The hero is a port of 21st.dev "Phone Scroll Hero" (ruixen.ui), the overview a port of "Feature Overview Bento" (Hirael, MIT). `scripts/check-site.mjs` (its predeploy) fails while any `{{PLACEHOLDER}}` is left, which also stops `firebase deploy --only hosting`. Staging has no `site` target: deploy staging with `--only hosting:app`.
 - **Text alerts opt-in** (phone Profile → Text Alerts) writes `households/{hid}/smsOptIns/{uid}` (self-only rules; app may set `pending`/`off`, a function sets `verified`). Nothing sends texts yet. The opt-in screenshots on `/sms` (`site/img/optin-*.png`) are carrier evidence: retake them if the screen changes. The consent text lives in the markup and `TA_CONSENT_TEXT`; keep them identical.
 
+## Package tracking (Dec 2026)
+
+- `functions/src/packages.ts`: `dailyPackageScan` (7 AM ET) has Claude read every linked inbox (Gmail + iCloud, same links as the weekly email scan) for shipping emails, then asks the USPS tracking API; `uspsPackageCheck` (1 PM ET) is USPS only; `scanPackagesNow` is the on-demand run. One doc per tracking number in `households/{hid}/packages/{tracking}`. A package must cite an email the model read, and its number must appear in that email. Logic (merge, carrier detection, USPS parsing, which calendar day) is `shared/packages.ts`; the phone mirrors `calendarDay` / `packageName` / `arrivalText` in `public/index.html` (PACKAGES section).
+- Apps may change only `label` and `hidden` (firestore.rules); scans never write those. Mac: sidebar "Packages" card (`PackagesMenu.tsx`, label inline, refresh = scan now) + box mark in month cells (`PackageMark.tsx`). Phone: box mark in month cells, "Package" rows in Today and the Month day card, tap a row for the label sheet.
+- Secret `USPS_TRACKING_KEY` = `ConsumerKey:ConsumerSecret` (same format as the local `.usps.key`). Without it the scan still runs, email dates only.
+- The wall's Post Buddy page still reads the static `post-buddy-data.json`; it does not use the packages collection yet.
+
 ## Firebase
 
 - **Project ID:** `schedule-buddy-dd2cf`

@@ -210,6 +210,21 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Packages found in email, one doc per tracking number, written by the
+    // package scan functions with the Admin SDK. Admin and partner may read
+    // them, give one a label or hide it, and delete one. Nothing else: the
+    // status, dates and tracking number are only ever the scan's.
+    match /households/{householdId}/packages/{pkgId} {
+      allow read, delete: if request.auth != null
+        && get(/databases/$(database)/documents/households/$(householdId)).data.roles.get(request.auth.uid, '') in ['admin', 'partner'];
+      allow update: if request.auth != null
+        && get(/databases/$(database)/documents/households/$(householdId)).data.roles.get(request.auth.uid, '') in ['admin', 'partner']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label', 'hidden'])
+        && (!('label' in request.resource.data) || (request.resource.data.label is string && request.resource.data.label.size() <= 40))
+        && (!('hidden' in request.resource.data) || request.resource.data.hidden is bool);
+      allow create: if false;
+    }
+
     // "Leave by" results, one doc per shift ({date}_{who}), written only by
     // the checkCommutes function (Admin SDK). Admin and partner may read.
     match /households/{householdId}/commute/{docId} {

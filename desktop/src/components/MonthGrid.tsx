@@ -21,6 +21,8 @@ import { DayView } from "./DayView";
 import { TimelineView } from "./TimelineView";
 import { AgendaView } from "./AgendaView";
 import { wvuGameLabel, type WvuGame } from "../lib/wvuSchedule";
+import { PackageMark } from "./PackageMark";
+import type { TrackedPackage } from "../lib/packages";
 import { shortcut } from "../lib/platform";
 import { FireIcon, type FireIconHandle } from "@/components/ui/fire";
 import { STRETCH_RED } from "./StretchBadge";
@@ -79,6 +81,8 @@ interface Props {
   /** Open the flag editor for a day, beside its cell. */
   onFlagDay?: (date: string, anchor: DOMRect) => void;
   wvuGames: Map<string, WvuGame>;
+  /** Packages found in email, by the day they are due (or came). */
+  packagesByDay?: Map<string, TrackedPackage[]>;
 }
 
 const MONTH_LABELS = [
@@ -96,7 +100,7 @@ export function MonthGrid({
   palette, t, dark, flat: _flat, shifts, state, viewYear, viewMonth, selected, today,
   onSelectDate, onPrev, onNext, onToday, onNewShift, onOpenAskClaude,
   viewFilter, coverageDates, coverageMarks, onOpenShiftDetail, onOpenDayDetail, calLayout, onSetCalLayout, onTimelineSpan, selfName, partnerName,
-  eventsByDate, onEditEvent, wvuGames, dayFlags, onFlagDay, toolbarEnd, stretches, careConfirmedAt,
+  eventsByDate, onEditEvent, wvuGames, packagesByDay, dayFlags, onFlagDay, toolbarEnd, stretches, careConfirmedAt,
 }: Props) {
   const look = useHouseholdLook();
   // The original household never stored a name for her; the avatar is Daisy's.
@@ -649,6 +653,9 @@ export function MonthGrid({
                               </Tooltip>
                             );
                           })}
+                        {packagesByDay?.get(key) && (
+                          <PackageMark packages={packagesByDay.get(key)!} today={today} color={t.tealText} />
+                        )}
                         {state?.paydays?.G && isPaydayOn(key, state.paydays.G) && (
                           <span
                             title="Gage payday"

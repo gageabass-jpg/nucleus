@@ -11,6 +11,8 @@ import { SCHEDULE_IMPORTS, type ImportTarget } from "../scheduleImports";
 import { useHouseholdLook } from "../lib/householdLook";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { EmailFoundMenu } from "./EmailFoundMenu";
+import { PackagesMenu } from "./PackagesMenu";
+import type { TrackedPackage } from "../lib/packages";
 import { ScheduleTasksCard } from "./ScheduleTasksCard";
 import { ScheduleTasksEmpty } from "./ScheduleTasksEmpty";
 import type { Event } from "../state";
@@ -45,6 +47,9 @@ interface SidebarProps {
   householdId: string | null;
   /** The calendar's events, for matching what the email scans found. */
   events: ReadonlyArray<Event>;
+  /** Packages found in email, for the Packages card. */
+  packages: ReadonlyArray<TrackedPackage>;
+  today: string;
   /** The end-of-period to-do list, or null for its empty state. */
   tasks: ScheduleTasks | null;
   /** Open the caregiver requests for the days that still need cover. */
@@ -56,7 +61,7 @@ export function Sidebar({
   householdName, memberCount, syncStatus, onRefresh, refreshing, onOpenImprovements: _onOpenImprovements,
   viewFilter, viewCounts, onSetViewFilter, onToggleThisWeek, onOpenScheduleImport, onEditSchedule,
   onOpenFamilyConsole, onOpenCoverageRequests, onOpenChildcare: _onOpenChildcare, pendingCoverageCount,
-  householdId, events, tasks, onReconcileGaps,
+  householdId, events, packages, today, tasks, onReconcileGaps,
 }: SidebarProps) {
   const look = useHouseholdLook();
   return (
@@ -212,6 +217,7 @@ export function Sidebar({
       {householdId && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, flexShrink: 0, padding: "0 2px", marginTop: "auto" }}>
           <EmailFoundMenu householdId={householdId} events={events} palette={palette} onSelectDate={onSelectDate} />
+          <PackagesMenu householdId={householdId} packages={packages} today={today} palette={palette} onSelectDate={onSelectDate} />
           {tasks ? (
             <ScheduleTasksCard
               tasks={tasks}

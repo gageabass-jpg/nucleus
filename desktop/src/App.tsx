@@ -40,6 +40,7 @@ import { buildShiftMap, compactTime, expandCustomTemplateTypes, type Event, type
 
 export type EventMap = Record<string, Event[]>;
 import { Sidebar } from "./components/Sidebar";
+import { usePackages } from "./lib/packages";
 import { TopBar } from "./components/TopBar";
 import { MonthGrid } from "./components/MonthGrid";
 import { Inspector } from "./components/Inspector";
@@ -620,6 +621,7 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
   // See functions/src/index.ts::checkScheduleCadence.
   const scheduleReminder = useScheduleReminder(householdId, coverageNeedsSig, today);
   const allWvuGames = useWvuGames();
+  const { packages, byDay: packagesByDay } = usePackages(householdId);
   const wvuGames = householdStatus.status === "ready" && householdStatus.household.wvuFootball === false
     ? NO_WVU_GAMES : allWvuGames;
 
@@ -705,6 +707,8 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
         pendingCoverageCount={pendingCoverageCount}
         householdId={householdId}
         events={state?.events ?? []}
+        packages={packages}
+        today={today}
         tasks={tasks}
         onReconcileGaps={() => setCoverageModalOpen(true)}
         viewFilter={viewFilter}
@@ -761,6 +765,7 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
         onEditEvent={(ev) => { setEventEditTarget(ev); setEventModalOpen(true); }}
         onOpenAskClaude={() => openAsk()}
         wvuGames={wvuGames}
+        packagesByDay={packagesByDay}
         toolbarEnd={
           <NotificationInboxPopover
             notifications={inbox}

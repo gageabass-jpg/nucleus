@@ -5525,6 +5525,33 @@
   .lg-chip.off { color: var(--text-2); }
   .lg-chip.pending { background: var(--lg-warn-bg); color: var(--lg-warn); }
   .lg-leaf { flex: none; width: 12px; height: 12px; }
+  /* Packages found in email: a box face in Teal, a "Package" chip. */
+  .lg-pkg {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--brand-tint); color: var(--brand);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .lg-chip.pkg { background: var(--brand-tint); color: var(--brand); }
+  /* The month cell's mark: a small box in the top right corner. */
+  .cal-grid.quiet .qm-cell { position: relative; }
+  .qm-pkg { position: absolute; top: 2px; left: calc(50% + 12px); z-index: 3; color: var(--brand); display: flex; pointer-events: none; }
+  .cal-grid.quiet .qm-cell.selected .qm-pkg { color: #fff; }
+  .qm-pkg svg { width: 11px; height: 11px; }
+  .cal-grid.quiet .qm-cell.outside .qm-pkg { opacity: 0.45; }
+  /* The package sheet: the label field and two buttons. */
+  .pkg-field { display: flex; flex-direction: column; gap: 6px; padding: 12px 0 4px; border-top: 0.5px solid var(--sep); }
+  .pkg-field label { font-size: 13px; color: var(--text-2); }
+  .pkg-field input {
+    font: inherit; font-size: 16px; color: var(--text); background: var(--bg-elev2);
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none;
+  }
+  .pkg-field input:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-tint); }
+  .pkg-actions { display: flex; gap: 10px; padding-top: 12px; }
+  .pkg-actions button {
+    flex: 1; min-height: 44px; border-radius: 22px; border: 0; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .pkg-actions .pkg-save { background: var(--brand-fill); color: #fff; }
+  .pkg-actions .pkg-hide { background: var(--bg-elev2); color: var(--text); }
 
   /* A day as a timeline: face, name, what, when; a hairline joins the faces. */
   .lg-tl { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -7530,6 +7557,7 @@ function enterApp() {
   applyRoleRestrictions();
   initFirestoreSync();
   initCommuteSync();
+  initPackagesSync();
   wireAskClaudeUI();
   wireParseUI();
   wireManagerUI();
@@ -11246,6 +11274,8 @@ function cleanupListeners() {
   if (stateUnsubscribe) { stateUnsubscribe(); stateUnsubscribe = null; }
   if (_commuteUnsub) { _commuteUnsub(); _commuteUnsub = null; }
   _commute = {};
+  if (_packagesUnsub) { _packagesUnsub(); _packagesUnsub = null; }
+  _packages = {};
 }
 
 // ==================== ROLE-BASED RESTRICTIONS ====================
@@ -11871,6 +11901,99 @@ function initCommuteSync() {
       else if (typeof renderTodayPane === "function") renderTodayPane();
     }, err => console.warn("commute listener:", err));
 }
+// ==================== PACKAGES ====================
+// The package scan functions (functions/src/packages.ts) write one doc per
+// tracking number to households/{hid}/packages: carrier, status, expected day,
+// from the linked inboxes and the USPS tracking API. Admin and partner may
+// read them and change only `label` and `hidden` (firestore.rules). The rules
+// for which day a package belongs on and how it's named mirror
+// shared/packages.ts (calendarDay, packageName, arrivalText): change both.
+let _packages = {};
+let _packagesUnsub = null;
+const _PKG_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></svg>';
+function initPackagesSync() {
+  if (!householdId || (userRole !== "admin" && userRole !== "partner")) return;
+  _packagesUnsub = db.collection("households").doc(householdId).collection("packages")
+    .onSnapshot(snap => {
+      _packages = {};
+      snap.forEach(d => { _packages[d.id] = Object.assign({}, d.data(), { id: d.id }); });
+      if (typeof renderCalendar === "function") renderCalendar();
+      if (typeof renderTodayPane === "function") renderTodayPane();
+    }, err => console.warn("packages listener:", err));
+}
+function _pkgDay(p) {
+  if (!p || p.hidden) return null;
+  if (p.status === "delivered") return p.deliveredOn || p.eta || null;
+  return p.eta || null;
+}
+function packagesOn(dISO) {
+  return Object.values(_packages).filter(p => _pkgDay(p) === dISO).sort((a, b) => (a.firstSeenAt || 0) - (b.firstSeenAt || 0));
+}
+function _pkgName(p) {
+  if (p.label) return p.label;
+  if (p.item && p.merchant) return `${p.item} (${p.merchant})`;
+  return p.item || p.merchant || (p.carrier && p.carrier !== "Other" ? `${p.carrier} package` : "Package");
+}
+function _pkgArrival(p) {
+  const today = toISODate(new Date());
+  const fmt = iso => { const d = parseISODate(iso); return d ? `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : iso; };
+  if (p.status === "delivered") return p.deliveredOn === today ? "Delivered today" : p.deliveredOn ? `Delivered ${fmt(p.deliveredOn)}` : "Delivered";
+  if (p.status === "out") return "Out for delivery";
+  if (p.status === "exception") return p.statusLine || "Delivery problem";
+  if (!p.eta) return p.statusLine || "On its way";
+  const days = Math.round((parseISODate(p.eta) - parseISODate(today)) / 86400000);
+  if (days === 0) return "Arriving today";
+  if (days === 1) return "Arriving tomorrow";
+  return days < 0 ? `Was due ${fmt(p.eta)}` : `Due ${fmt(p.eta)}`;
+}
+function _pkgSheetHTML(p) {
+  const masked = `${escapeHTML(p.carrier || "")} •••• ${escapeHTML(String(p.tracking || "").slice(-4))}`;
+  const from = [p.item, p.merchant].filter(Boolean).join(" · ");
+  return `
+    <div class="es-title"><span class="lg-pkg" aria-hidden="true">${_PKG_SVG}</span>${escapeHTML(_pkgName(p))}</div>
+    <div class="es-row"><span class="es-ico" aria-hidden="true">&#128666;</span><span>${escapeHTML(_pkgArrival(p))}</span></div>
+    ${p.statusLine && p.status !== "exception" && !p.statusLine.startsWith(_pkgArrival(p)) ? `<div class="es-row"><span class="es-ico" aria-hidden="true">&#128205;</span><span>${escapeHTML(p.statusLine)}</span></div>` : ""}
+    <div class="es-row"><span class="es-ico" aria-hidden="true">#</span><span>${masked}</span></div>
+    ${from ? `<div class="es-row"><span class="es-ico" aria-hidden="true">&#128231;</span><span>${escapeHTML(from)}</span></div>` : ""}
+    <div class="pkg-field">
+      <label for="pkgLabelInput">Label</label>
+      <input id="pkgLabelInput" type="text" maxlength="40" autocomplete="off" enterkeyhint="done"
+        placeholder="${escapeAttr(_pkgName(Object.assign({}, p, { label: "" })))}" value="${escapeAttr(p.label || "")}">
+    </div>
+    <div class="pkg-actions">
+      <button type="button" class="pkg-hide" id="pkgHideBtn">Hide</button>
+      <button type="button" class="pkg-save" id="pkgSaveBtn">Save</button>
+    </div>`;
+}
+function openPackageSheet(id) {
+  const p = _packages[id];
+  const sheet = document.getElementById("eventSheet");
+  const body = document.getElementById("eventSheetBody");
+  const backdrop = document.getElementById("eventSheetBackdrop");
+  if (!p || !sheet || !body || !backdrop) return;
+  body.innerHTML = _pkgSheetHTML(p);
+  if (sheet.parentElement !== document.body) document.body.appendChild(sheet);
+  if (backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
+  sheet.style.transform = "";
+  backdrop.classList.add("show");
+  requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add("sheet-in")));
+  _wireEventSheetDrag(sheet);
+  const ref = db.collection("households").doc(householdId).collection("packages").doc(id);
+  const input = body.querySelector("#pkgLabelInput");
+  const save = () => {
+    const label = input.value.replace(/\s+/g, " ").trim().slice(0, 40);
+    closeEventSheet();
+    if (label === (p.label || "")) return;
+    ref.update({ label: label || firebase.firestore.FieldValue.delete() }).catch(e => console.warn("package label:", e));
+  };
+  body.querySelector("#pkgSaveBtn").addEventListener("click", save);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save(); } });
+  body.querySelector("#pkgHideBtn").addEventListener("click", () => {
+    closeEventSheet();
+    ref.update({ hidden: true }).catch(e => console.warn("package hide:", e));
+  });
+}
+
 // "Leave 5–5:15a · latest 5:36a · 14 min drive", led by how much earlier
 // when traffic's heavy. For the
 // shift that starts at `startTime` only (a second shift that day has none).
@@ -13592,9 +13715,11 @@ function _quietMonthCellHTML(day, cell, da, o) {
   if (life) aria.push("life event");
   if (gap) aria.push("nobody has the kids");
   if (blockInfo) aria.push(`${blockInfo.label || "schedule block"}, ${covered ? "covered" : "nobody yet"}`);
+  const pkgs = packagesOn(dISO);
+  if (pkgs.length) aria.push(pkgs.length === 1 ? "a package due" : `${pkgs.length} packages due`);
 
   return `<button type="button" class="${cls.join(" ")}" data-date="${dISO}" aria-label="${escapeAttr(aria.join(", "))}"${o.selected ? ' aria-pressed="true"' : ""}>
-    <span class="qm-num">${day.getDate()}</span>
+    ${pkgs.length ? `<span class="qm-pkg" aria-hidden="true">${_PKG_SVG}</span>` : ""}<span class="qm-num">${day.getDate()}</span>
     <span class="qm-dots">${_quietDot("g", cell.gOnDay)}${_quietDot("k", cell.kOnDay)}${_quietDot("d", cell.dOnDay)}</span>
   </button>`;
 }
@@ -13827,6 +13952,7 @@ const _LG_KIND = {
   class: { label: "Class",      cls: "work" },
   off:   { label: "Off",        cls: "off" },
   event: { label: "",           cls: "" },
+  package: { label: "Package",  cls: "pkg" },
 };
 function _lgMin(hhmm) { const [h, m] = String(hhmm || "").split(":").map(Number); return isNaN(h) ? 0 : h * 60 + (m || 0); }
 function _lgClock(min) { const m = ((min % 1440) + 1440) % 1440; return compactTimeHM(`${Math.floor(m / 60)}:${m % 60}`); }
@@ -13870,6 +13996,9 @@ function lgDayRows(dISO, evts) {
       start: ev.startTime ? _lgMin(ev.startTime) : null,
       time: ev.startTime ? (ev.endTime ? `${compactTimeHM(ev.startTime)} – ${compactTimeHM(ev.endTime)}` : compactTimeHM(ev.startTime)) : "All day" });
   }
+  for (const p of packagesOn(dISO)) {
+    rows.push({ who: "family", kind: "package", title: _pkgName(p), pkgId: p.id, start: null, time: _pkgArrival(p).replace(/^Arriving today$/, "Today") });
+  }
   // A parent who isn't working or sleeping has the kids while the other is
   // busy; on a day neither works, they are both simply off.
   const evts2 = evts;
@@ -13898,8 +14027,10 @@ function lgRowsHTML(rows, opts) {
   const items = rows.map(r => {
     const m = _eventWhoMeta(r.who);
     const kind = _LG_KIND[r.kind] || _LG_KIND.work;
-    const name = r.kind === "event" ? escapeHTML(r.title) : escapeHTML(m.name);
-    const av = r.who === "family"
+    const name = r.kind === "event" || r.kind === "package" ? escapeHTML(r.title) : escapeHTML(m.name);
+    const av = r.kind === "package"
+      ? `<span class="lg-pkg" aria-hidden="true">${_PKG_SVG}</span>`
+      : r.who === "family"
       ? `<span class="lg-fam" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>`
       : personAvatarHTML(r.who, "lg-av");
     const chip = r.kind === "event"
@@ -13908,6 +14039,9 @@ function lgRowsHTML(rows, opts) {
     const pend = r.pending ? `<span class="lg-chip pending">Pending</span>` : "";
     const tag = r.kind === "event" && r.eventId ? "button" : "li";
     const inner = `${av}<span class="lg-row-name">${name}</span>${chip}${pend}<span class="lg-row-fill"></span><time class="lg-row-time">${escapeHTML(r.time)}</time>`;
+    if (r.kind === "package") {
+      return `<li class="lg-row"><button type="button" class="lg-row-btn" data-pkg-id="${escapeAttr(r.pkgId)}" aria-label="${escapeAttr(`Package: ${r.title}, ${r.time}. Tap to label it`)}">${inner}</button></li>`;
+    }
     return r.kind === "event" && r.eventId
       ? `<li class="lg-row"><button type="button" class="lg-row-btn" data-ev-id="${escapeAttr(r.eventId)}" aria-label="${escapeAttr(`${r.who === "family" ? "Family" : m.name}: ${r.title}, ${r.time}`)}">${inner}</button></li>`
       : `<li class="lg-row">${inner}</li>`;
@@ -13921,6 +14055,7 @@ function lgRowsHTML(rows, opts) {
 }
 function _lgWireEventRows(root) {
   root.querySelectorAll("[data-ev-id]").forEach(b => b.addEventListener("click", () => openEventSheet(b.dataset.evId)));
+  root.querySelectorAll("[data-pkg-id]").forEach(b => b.addEventListener("click", () => openPackageSheet(b.dataset.pkgId)));
 }
 
 // ── Today ──

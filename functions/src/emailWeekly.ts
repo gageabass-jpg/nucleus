@@ -43,10 +43,10 @@ export interface HouseholdScan {
   change?: { id: string; tools: string[] };
 }
 
-interface LinkDoc { email: string; ownerCode: "G" | "K"; provider?: "gmail" | "icloud"; lastScanAt?: number }
+export interface LinkDoc { email: string; ownerCode: "G" | "K"; provider?: "gmail" | "icloud"; lastScanAt?: number }
 
 /** Sign in to a linked inbox with the access saved for it. */
-async function openMailbox(householdId: string, linkId: string, link: LinkDoc): Promise<MailClient> {
+export async function openMailbox(householdId: string, linkId: string, link: LinkDoc): Promise<MailClient> {
   return link.provider === "icloud"
     ? createIcloudClient(link.email, await icloudPasswordFor(householdId, linkId))
     : createGmailClient(await accessTokenFor(householdId, linkId));

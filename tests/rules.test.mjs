@@ -434,3 +434,45 @@ describe("calendar feeds (ICS Data)", () => {
     await assertFails(setDoc(ref("gage"), feed({ url: 5 })));
   });
 });
+
+describe("packages found in email", () => {
+  const pkg = (extra = {}) => ({
+    tracking: "9400111200008841220745", carrier: "USPS", status: "transit", eta: "2026-12-16",
+    firstSeenAt: 1, updatedAt: 1, ...extra,
+  });
+  const ref = (uid, id = "9400111200008841220745") => doc(as(uid), "households", HH, "packages", id);
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "households", HH, "packages", "9400111200008841220745"), pkg());
+    });
+  });
+
+  test("admin and partner can read, label, hide and remove a package", async () => {
+    for (const uid of ["gage", "kaylene"]) {
+      await assertSucceeds(getDoc(ref(uid)));
+      await assertSucceeds(getDocs(collection(as(uid), "households", HH, "packages")));
+      await assertSucceeds(updateDoc(ref(uid), { label: "Daisy's birthday gift" }));
+      await assertSucceeds(updateDoc(ref(uid), { hidden: true }));
+      await assertSucceeds(updateDoc(ref(uid), { label: deleteField() }));
+    }
+    await assertSucceeds(deleteDoc(ref("gage")));
+  });
+  test("only the label and hidden flag can change, and the label stays short", async () => {
+    await assertFails(updateDoc(ref("gage"), { status: "delivered" }));
+    await assertFails(updateDoc(ref("gage"), { eta: "2026-12-20" }));
+    await assertFails(updateDoc(ref("gage"), { label: "x".repeat(41) }));
+    await assertFails(updateDoc(ref("gage"), { label: 5 }));
+    await assertFails(updateDoc(ref("gage"), { hidden: "yes" }));
+  });
+  test("no app creates a package", async () => {
+    await assertFails(setDoc(ref("gage", "1Z999AA10123456784"), pkg({ tracking: "1Z999AA10123456784", carrier: "UPS" })));
+  });
+  test("the caregiver and outsiders can't see packages", async () => {
+    for (const uid of ["daisy", "other"]) {
+      await assertFails(getDoc(ref(uid)));
+      await assertFails(getDocs(collection(as(uid), "households", HH, "packages")));
+      await assertFails(updateDoc(ref(uid), { label: "mine" }));
+      await assertFails(deleteDoc(ref(uid)));
+    }
+  });
+});

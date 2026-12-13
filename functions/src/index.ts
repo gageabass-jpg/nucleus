@@ -3,6 +3,7 @@ export { scanEmailForEvents } from "./emailEvents";
 export { createGmailLink, gmailLinkStart, gmailOAuthCallback, disconnectGmailLink } from "./gmailLinks";
 export { connectIcloudInbox } from "./icloudLinks";
 export { weeklyEmailScan, scanLinkedInboxes } from "./emailWeekly";
+export { dailyPackageScan, uspsPackageCheck, scanPackagesNow } from "./packages";
 export { parseSchedule } from "./parseSchedule";
 export { syncHealthCalendar } from "./healthCalendar";
 export { getWallState } from "./wallState";

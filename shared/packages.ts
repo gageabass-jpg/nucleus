@@ -1,7 +1,7 @@
 /**
  * Packages found in email: one record per tracking number, kept in
  * households/{hid}/packages/{id}. The package scan (functions/src/packages.ts)
- * writes what the emails and the USPS tracking API say; the apps add a label
+ * writes what the emails and the carriers' tracking APIs (USPS, UPS, FedEx) say; the apps add a label
  * and can hide a package. Pure, in shared/ so the function, the apps and the
  * tests run the same code.
  */
@@ -25,8 +25,8 @@ export interface TrackedPackage {
   status: PackageStatus;
   /** Expected arrival, YYYY-MM-DD. */
   eta?: string;
-  /** Who said so: the shipping email, or the USPS tracking API (which wins). */
-  etaSource?: "email" | "usps";
+  /** Who said so: the shipping email, or a carrier's tracking API (which wins). */
+  etaSource?: "email" | TrackSource;
   /** The day it was delivered, YYYY-MM-DD. */
   deliveredOn?: string;
   /** The latest status in a few words ("Arrived at hub · Charleston, WV"). */
@@ -42,9 +42,17 @@ export interface TrackedPackage {
   owner?: "G" | "K";
   firstSeenAt: number;
   updatedAt: number;
+  /** When a carrier's tracking API last answered, and why it last failed. */
+  checkedAt?: number;
+  checkError?: string;
+  /** The same, from before UPS and FedEx were added. Dropped on the next check. */
   uspsCheckedAt?: number;
   uspsError?: string;
 }
+
+/** The carriers whose tracking APIs Nucleus asks. */
+export type TrackSource = "usps" | "ups" | "fedex";
+export const TRACK_SOURCES: readonly TrackSource[] = ["usps", "ups", "fedex"];
 
 /** What a scan learned about one package from one email. */
 export interface PackageFinding {
@@ -83,8 +91,16 @@ export function detectCarrier(tracking: string): Carrier {
   return "Other";
 }
 
+/** Which carrier's tracking API can be asked about this one, if any. */
+export function trackSource(p: Pick<TrackedPackage, "carrier">): TrackSource | null {
+  if (p.carrier === "USPS") return "usps";
+  if (p.carrier === "UPS") return "ups";
+  if (p.carrier === "FedEx") return "fedex";
+  return null;
+}
+
 /** USPS can be asked about this one. */
-export const isUspsTrackable = (p: Pick<TrackedPackage, "carrier">) => p.carrier === "USPS";
+export const isUspsTrackable = (p: Pick<TrackedPackage, "carrier">) => trackSource(p) === "usps";
 
 /** The tracking number as the apps show it: "•••• 7945". */
 export function maskTracking(tracking: string): string {
@@ -117,7 +133,7 @@ const clip = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/
 /**
  * The package record after a finding: a new one, or the old one brought up to
  * date. The label and hidden flag are the person's and are never touched. An
- * ETA from USPS is not replaced by one from an email.
+ * ETA from a carrier's API is not replaced by one from an email.
  */
 export function mergeFinding(existing: TrackedPackage | undefined, f: PackageFinding, now: number): TrackedPackage {
   const tracking = normalizeTracking(f.tracking);
@@ -145,20 +161,21 @@ export function mergeFinding(existing: TrackedPackage | undefined, f: PackageFin
   if (next.status === "delivered") {
     const on = validIsoDate(f.deliveredOn) ? f.deliveredOn : undefined;
     if (on && (!next.deliveredOn || forward)) next.deliveredOn = on;
-  } else if (validIsoDate(f.eta) && next.etaSource !== "usps") {
+  } else if (validIsoDate(f.eta) && (!next.etaSource || next.etaSource === "email")) {
     next.eta = f.eta;
     next.etaSource = "email";
   }
   return next;
 }
 
-/** What the USPS tracking API answered, cut down to what Nucleus keeps. */
-export interface UspsResult {
+/** What a carrier's tracking API answered, cut down to what Nucleus keeps. */
+export interface CarrierResult {
   status: PackageStatus;
   eta?: string;
   deliveredOn?: string;
   statusLine?: string;
 }
+export type UspsResult = CarrierResult;
 
 /** USPS status words → a package status. */
 export function classifyUsps(text: string): PackageStatus {
@@ -170,7 +187,22 @@ export function classifyUsps(text: string): PackageStatus {
   return "transit";
 }
 
-const titleCase = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bUsps\b/g, "USPS");
+const titleCase = (s: string) =>
+  s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bUsps\b/g, "USPS").replace(/\bUps\b/g, "UPS").replace(/\bFedex\b/g, "FedEx");
+
+/** A carrier's date as YYYY-MM-DD: "20261215", "2026-12-15" or "2026-12-15T10:00:00-05:00". */
+function isoDay(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  const d = /^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : t.slice(0, 10);
+  return validIsoDate(d) ? d : undefined;
+}
+
+/** "Arrived at facility · Charleston, WV" from a status and a place. */
+function line(what: string, city?: unknown, state?: unknown): string {
+  const place = typeof city === "string" && city.trim() ? `${titleCase(city.trim())}${typeof state === "string" && state.trim() ? `, ${state.trim()}` : ""}` : "";
+  return (place ? `${what} · ${place}` : what).slice(0, 70);
+}
 
 /** Read a USPS tracking v3 answer. Dates become YYYY-MM-DD as USPS wrote them. */
 export function parseUspsTracking(j: Record<string, unknown>): UspsResult {
@@ -193,16 +225,101 @@ export function parseUspsTracking(j: Record<string, unknown>): UspsResult {
   };
 }
 
-/** The record after a USPS answer. USPS is the better source, so its status
- *  and ETA replace what the emails said. */
-export function mergeUsps(p: TrackedPackage, u: UspsResult, now: number): TrackedPackage {
-  const next: TrackedPackage = { ...p, status: u.status, updatedAt: now, uspsCheckedAt: now };
+// ── UPS (Track API v1: GET /api/track/v1/details/{number}) ─────────────────
+
+/** UPS status words, and its one-letter status type, → a package status. */
+export function classifyUps(text: string, type?: string): PackageStatus {
+  const s = text.toLowerCase();
+  if (/out for delivery/.test(s)) return "out";
+  const t = (type ?? "").toUpperCase();
+  if (t === "D" && !/attempt/.test(s)) return "delivered";
+  if (t === "X" || t === "RS") return "exception";
+  if (t === "M" || t === "MV") return "shipped";
+  if (t === "I" || t === "P") return /attempt|exception|delay/.test(s) ? "exception" : "transit";
+  if (/created a label|label created|order processed/.test(s)) return "shipped";
+  return classifyUsps(s);
+}
+
+/** Read a UPS tracking answer: the first package of the first shipment. */
+export function parseUpsTracking(j: Record<string, unknown>): CarrierResult {
+  type Status = { type?: string; code?: string; description?: string };
+  type Act = { location?: { address?: { city?: string; stateProvince?: string } }; status?: Status; date?: string; time?: string };
+  type Pkg = { currentStatus?: Status; deliveryDate?: Array<{ type?: string; date?: string }>; activity?: Act[] };
+  const resp = (j.trackResponse ?? {}) as { shipment?: Array<{ package?: Pkg[]; warnings?: Array<{ message?: string }> }> };
+  const pkg = resp.shipment?.[0]?.package?.[0];
+  if (!pkg) throw new Error(resp.shipment?.[0]?.warnings?.[0]?.message?.slice(0, 80) || "UPS doesn't know this number yet");
+  const acts = [...(pkg.activity ?? [])].sort((a, b) => `${b.date ?? ""}${b.time ?? ""}`.localeCompare(`${a.date ?? ""}${a.time ?? ""}`));
+  const latest = acts[0];
+  const desc = String(pkg.currentStatus?.description ?? latest?.status?.description ?? "In transit");
+  const status = classifyUps(`${desc} ${latest?.status?.description ?? ""}`, latest?.status?.type ?? pkg.currentStatus?.type);
+  const dates = pkg.deliveryDate ?? [];
+  const pick = (type: string) => isoDay(dates.find((d) => d.type === type)?.date);
+  const delivered = pick("DEL") ?? (status === "delivered" ? isoDay(latest?.date) : undefined);
+  const eta = pick("RDD") ?? pick("SDD") ?? (status !== "delivered" ? isoDay(dates[0]?.date) : undefined);
+  return {
+    status,
+    ...(eta && status !== "delivered" ? { eta } : {}),
+    ...(status === "delivered" && delivered ? { deliveredOn: delivered } : {}),
+    statusLine: line(titleCase(desc), latest?.location?.address?.city, latest?.location?.address?.stateProvince),
+  };
+}
+
+// ── FedEx (Track API v1: POST /track/v1/trackingnumbers) ───────────────────
+
+/** FedEx status code (DL, OD, IT, DE …) and words → a package status. */
+export function classifyFedex(code: string, text: string): PackageStatus {
+  const c = code.toUpperCase();
+  if (c === "DL") return "delivered";
+  if (c === "OD") return "out";
+  if (["DE", "SE", "CA", "RS", "DY", "CD"].includes(c)) return "exception";
+  if (["OC", "IN"].includes(c)) return "shipped";
+  if (["PU", "IT", "AR", "DP", "AF", "PL", "PM", "AA", "AD", "AP", "EP", "FD", "HL", "OF", "TR", "CC", "CP", "SF", "SP"].includes(c)) return "transit";
+  return classifyUsps(text);
+}
+
+/** Read a FedEx tracking answer for one number. */
+export function parseFedexTracking(j: Record<string, unknown>): CarrierResult {
+  type Res = {
+    latestStatusDetail?: { code?: string; derivedCode?: string; statusByLocale?: string; description?: string; scanLocation?: { city?: string; stateOrProvinceCode?: string } };
+    dateAndTimes?: Array<{ type?: string; dateTime?: string }>;
+    estimatedDeliveryTimeWindow?: { window?: { begins?: string; ends?: string } };
+    standardTransitTimeWindow?: { window?: { ends?: string } };
+    error?: { code?: string; message?: string };
+  };
+  const out = (j.output ?? {}) as { completeTrackResults?: Array<{ trackResults?: Res[] }> };
+  const r = out.completeTrackResults?.[0]?.trackResults?.[0];
+  if (!r) throw new Error("FedEx sent no result");
+  if (r.error && !r.latestStatusDetail) throw new Error(r.error.code === "TRACKING.TRACKINGNUMBER.NOTFOUND" ? "FedEx doesn't know this number yet" : (r.error.message ?? "FedEx error").slice(0, 80));
+  const d = r.latestStatusDetail ?? {};
+  const desc = String(d.statusByLocale ?? d.description ?? "In transit");
+  const status = classifyFedex(String(d.derivedCode ?? d.code ?? ""), desc);
+  const when = (type: string) => isoDay(r.dateAndTimes?.find((x) => x.type === type)?.dateTime);
+  const eta = when("ESTIMATED_DELIVERY") ?? isoDay(r.estimatedDeliveryTimeWindow?.window?.ends) ??
+    isoDay(r.estimatedDeliveryTimeWindow?.window?.begins) ?? when("APPOINTMENT_DELIVERY") ?? isoDay(r.standardTransitTimeWindow?.window?.ends);
+  const delivered = when("ACTUAL_DELIVERY");
+  return {
+    status,
+    ...(eta && status !== "delivered" ? { eta } : {}),
+    ...(status === "delivered" && delivered ? { deliveredOn: delivered } : {}),
+    statusLine: line(titleCase(desc), d.scanLocation?.city, d.scanLocation?.stateOrProvinceCode),
+  };
+}
+
+/** The record after a carrier's answer. The carrier is the better source, so
+ *  its status and ETA replace what the emails said. */
+export function mergeCarrier(p: TrackedPackage, u: CarrierResult, source: TrackSource, now: number): TrackedPackage {
+  const next: TrackedPackage = { ...p, status: u.status, updatedAt: now, checkedAt: now };
+  delete next.checkError;
   delete next.uspsError;
+  delete next.uspsCheckedAt;
   if (u.statusLine) next.statusLine = u.statusLine;
-  if (u.eta) { next.eta = u.eta; next.etaSource = "usps"; }
+  if (u.eta) { next.eta = u.eta; next.etaSource = source; }
   if (u.status === "delivered") next.deliveredOn = u.deliveredOn ?? next.deliveredOn ?? new Date(now).toISOString().slice(0, 10);
   return next;
 }
+
+/** The record after a USPS answer. */
+export const mergeUsps = (p: TrackedPackage, u: CarrierResult, now: number) => mergeCarrier(p, u, "usps", now);
 
 /** The day a package belongs on the calendar: the day it came, else the day it's due. */
 export function calendarDay(p: Pick<TrackedPackage, "status" | "eta" | "deliveredOn" | "hidden">): string | null {

@@ -9,16 +9,20 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, deleteField, doc, onSnapshot, updateDoc, type Unsubscribe } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { app, db } from "../firebase";
-import { cleanLabel, packagesByDay, type TrackedPackage } from "../../../shared/packages";
+import { cleanLabel, packagesByDay, type TrackSource, type TrackedPackage } from "../../../shared/packages";
 
 export * from "../../../shared/packages";
+
+export interface CarrierRun { checked: number; failed: number; skipped?: string }
 
 export interface PackageScanResult {
   inboxes: number;
   scanned: number;
   found: number;
   added: number;
-  usps: { checked: number; failed: number; skipped?: string };
+  usps: CarrierRun;
+  /** Every carrier; missing from functions deployed before UPS and FedEx. */
+  carriers?: Partial<Record<TrackSource, CarrierRun>>;
   failed: Array<{ email: string; needsReconnect: boolean }>;
 }
 

@@ -13,7 +13,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { Palette } from "../theme";
 import {
   activePackages, arrivalText, calendarDay, checkPackagesNow, hidePackage, maskTracking, MAX_LABEL, packageName,
-  setPackageLabel, type TrackedPackage,
+  setPackageLabel, type PackageScanResult, type TrackSource, type TrackedPackage,
 } from "../lib/packages";
 import { AgentDisclosure } from "./ui/todo-list-utils/agent-disclosure";
 import { SPRING_SWAP } from "./ui/todo-list-utils/ease";
@@ -27,6 +27,21 @@ interface Props {
 }
 
 const MAX_HEIGHT = 260;
+
+const CARRIER_NAMES: Record<TrackSource, string> = { usps: "USPS", ups: "UPS", fedex: "FedEx" };
+
+/** "UPS checked 2", "FedEx key not set": one note per carrier that had work. */
+function carrierNotes(r: PackageScanResult): string[] {
+  const runs = r.carriers ?? { usps: r.usps };
+  return (Object.keys(CARRIER_NAMES) as TrackSource[]).map((k) => {
+    const c = runs[k];
+    const name = CARRIER_NAMES[k];
+    if (!c) return "";
+    if (c.skipped === `no ${name} key`) return `${name} key not set`;
+    if (c.skipped) return `${name} failed`;
+    return c.checked ? `${name} checked ${c.checked}` : "";
+  });
+}
 
 export function PackagesMenu({ householdId, packages, today, palette, onSelectDate }: Props) {
   const reduce = useReducedMotion() ?? false;
@@ -53,7 +68,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
       const parts = [
         r.inboxes ? `Read ${r.inboxes} inbox${r.inboxes === 1 ? "" : "es"}` : "No linked inboxes",
         r.added ? `${r.added} new` : "nothing new",
-        r.usps.skipped === "no USPS key" ? "USPS key not set" : r.usps.checked ? `USPS checked ${r.usps.checked}` : "",
+        ...carrierNotes(r),
         r.failed.length ? `${r.failed.length} inbox${r.failed.length === 1 ? "" : "es"} failed` : "",
       ].filter(Boolean);
       setNote(`${parts.join(", ")}.`);
@@ -97,8 +112,8 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
           type="button"
           onClick={checkNow}
           disabled={checking}
-          aria-label="Check email and USPS for packages now"
-          title="Check email and USPS now"
+          aria-label="Check email and carriers for packages now"
+          title="Check email, USPS, UPS and FedEx now"
           className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
           <RefreshCw className={`size-3.5 ${checking && !reduce ? "animate-spin" : ""}`} />
@@ -146,7 +161,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
                         type="button"
                         disabled={!day}
                         onClick={() => day && onSelectDate(day)}
-                        title={day ? "Show this day on the calendar" : p.uspsError ?? undefined}
+                        title={day ? "Show this day on the calendar" : p.checkError ?? p.uspsError ?? undefined}
                         className="block w-full truncate rounded-md text-left text-xs tabular-nums text-muted-foreground outline-none enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {p.carrier} {maskTracking(p.tracking)} · {arrivalText(p, today)}

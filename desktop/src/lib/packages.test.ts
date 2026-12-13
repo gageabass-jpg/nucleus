@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
-  mergeUsps, normalizeTracking, packageName, packagesByDay, parseUspsTracking, type TrackedPackage,
+  classifyFedex, classifyUps, mergeCarrier, mergeUsps, normalizeTracking, packageName, packagesByDay, parseFedexTracking,
+  parseUpsTracking, parseUspsTracking, trackSource, type TrackedPackage,
 } from "../../../shared/packages";
 
 const NOW = Date.UTC(2026, 11, 12, 15);
@@ -75,8 +76,76 @@ describe("USPS", () => {
   });
   it("lets USPS replace the email's date and clears an old error", () => {
     const p = mergeUsps(pkg({ eta: "2026-12-18", etaSource: "email", uspsError: "x" }), { status: "out", eta: "2026-12-12" }, NOW);
-    expect(p).toMatchObject({ status: "out", eta: "2026-12-12", etaSource: "usps", uspsCheckedAt: NOW });
+    expect(p).toMatchObject({ status: "out", eta: "2026-12-12", etaSource: "usps", checkedAt: NOW });
     expect(p.uspsError).toBeUndefined();
+  });
+});
+
+describe("UPS", () => {
+  const ups = (pkgExtra: Record<string, unknown>) => ({ trackResponse: { shipment: [{ inquiryNumber: "1Z999AA10123456784", package: [pkgExtra] }] } });
+  it("reads an answer on its way", () => {
+    const u = parseUpsTracking(ups({
+      currentStatus: { code: "I", description: "On the Way" },
+      deliveryDate: [{ type: "SDD", date: "20261216" }],
+      activity: [
+        { location: { address: { city: "HODGKINS", stateProvince: "IL" } }, status: { type: "I", description: "Departed from Facility" }, date: "20261212", time: "040000" },
+        { location: { address: { city: "LOUISVILLE", stateProvince: "KY" } }, status: { type: "M", description: "Shipper created a label" }, date: "20261210", time: "120000" },
+      ],
+    }));
+    expect(u).toEqual({ status: "transit", eta: "2026-12-16", statusLine: "On The Way · Hodgkins, IL" });
+  });
+  it("prefers a rescheduled date and reads a delivery", () => {
+    expect(parseUpsTracking(ups({ deliveryDate: [{ type: "SDD", date: "20261216" }, { type: "RDD", date: "20261217" }], activity: [{ status: { type: "I", description: "Delay" } }] })).eta).toBe("2026-12-17");
+    const d = parseUpsTracking(ups({
+      currentStatus: { description: "Delivered" }, deliveryDate: [{ type: "DEL", date: "20261212" }],
+      activity: [{ location: { address: { city: "ATLANTA", stateProvince: "GA" } }, status: { type: "D", description: "Delivered" }, date: "20261212", time: "143500" }],
+    }));
+    expect(d).toEqual({ status: "delivered", deliveredOn: "2026-12-12", statusLine: "Delivered · Atlanta, GA" });
+  });
+  it("classifies", () => {
+    expect(classifyUps("Out For Delivery Today", "I")).toBe("out");
+    expect(classifyUps("Shipper created a label", "M")).toBe("shipped");
+    expect(classifyUps("Delivery Attempted", "X")).toBe("exception");
+  });
+  it("throws when UPS has no package", () => {
+    expect(() => parseUpsTracking({ trackResponse: { shipment: [{ warnings: [{ message: "Tracking Information Not Found" }] }] } })).toThrow("Tracking Information Not Found");
+  });
+});
+
+describe("FedEx", () => {
+  const fx = (r: Record<string, unknown>) => ({ output: { completeTrackResults: [{ trackingNumber: "123456789012", trackResults: [r] }] } });
+  it("reads an answer on its way", () => {
+    const u = parseFedexTracking(fx({
+      latestStatusDetail: { code: "IT", derivedCode: "IT", statusByLocale: "In transit", scanLocation: { city: "MEMPHIS", stateOrProvinceCode: "TN" } },
+      dateAndTimes: [{ type: "ESTIMATED_DELIVERY", dateTime: "2026-12-15T00:00:00-06:00" }, { type: "SHIP", dateTime: "2026-12-11T00:00:00-06:00" }],
+    }));
+    expect(u).toEqual({ status: "transit", eta: "2026-12-15", statusLine: "In Transit · Memphis, TN" });
+  });
+  it("falls back to the delivery window and reads a delivery", () => {
+    expect(parseFedexTracking(fx({ latestStatusDetail: { code: "OD", description: "On FedEx vehicle for delivery" }, estimatedDeliveryTimeWindow: { window: { ends: "2026-12-13T20:00:00-05:00" } } }))).toMatchObject({ status: "out", eta: "2026-12-13" });
+    expect(parseFedexTracking(fx({ latestStatusDetail: { code: "DL", statusByLocale: "Delivered" }, dateAndTimes: [{ type: "ACTUAL_DELIVERY", dateTime: "2026-12-12T14:02:00-05:00" }] })))
+      .toEqual({ status: "delivered", deliveredOn: "2026-12-12", statusLine: "Delivered" });
+  });
+  it("classifies and reports an unknown number", () => {
+    expect(classifyFedex("DE", "Delivery exception")).toBe("exception");
+    expect(classifyFedex("OC", "Label created")).toBe("shipped");
+    expect(() => parseFedexTracking(fx({ error: { code: "TRACKING.TRACKINGNUMBER.NOTFOUND", message: "x" } }))).toThrow("FedEx doesn't know this number yet");
+  });
+});
+
+describe("carriers", () => {
+  it("maps a carrier to its API", () => {
+    expect(trackSource({ carrier: "USPS" })).toBe("usps");
+    expect(trackSource({ carrier: "UPS" })).toBe("ups");
+    expect(trackSource({ carrier: "FedEx" })).toBe("fedex");
+    expect(trackSource({ carrier: "Amazon" })).toBeNull();
+  });
+  it("keeps a UPS date over an email's, and drops the old USPS fields", () => {
+    const p = mergeCarrier(pkg({ carrier: "UPS", uspsCheckedAt: 1, uspsError: "x", checkError: "y" }), { status: "transit", eta: "2026-12-16" }, "ups", NOW);
+    expect(p).toMatchObject({ eta: "2026-12-16", etaSource: "ups", checkedAt: NOW });
+    expect(p.uspsCheckedAt).toBeUndefined();
+    expect(p.checkError).toBeUndefined();
+    expect(mergeFinding(p, { tracking: p.tracking, status: "transit", eta: "2026-12-20" }, NOW).eta).toBe("2026-12-16");
   });
 });
 

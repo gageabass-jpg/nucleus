@@ -41,3 +41,15 @@ test("a search with nothing in it is not an empty search", () => {
   const s = imapSearch(parseMailQuery("in:inbox -label:spam"), NOW);
   assert.equal(s.all, true);
 });
+
+test("the review folder is found by name, case and spaces ignored", () => {
+  const { findFolder } = mail;
+  const boxes = [
+    { path: "INBOX", name: "INBOX" },
+    { path: "Archive", name: "Archive" },
+    { path: "Shopping/nucleus  package-track", name: "nucleus  package-track" },
+  ];
+  assert.equal(findFolder(boxes, ["Nucleus Package Track"]), "Shopping/nucleus  package-track");
+  assert.equal(findFolder(boxes, ["Nucleus Package Review"]), undefined);
+  assert.equal(findFolder([], ["Nucleus Package Track"]), undefined);
+});

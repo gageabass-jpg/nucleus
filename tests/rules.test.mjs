@@ -476,3 +476,31 @@ describe("packages found in email", () => {
     }
   });
 });
+
+describe("today's mail from USPS digests", () => {
+  const day = { date: "2026-12-14", count: 4, from: ["Capital One"], missingImages: true, updatedAt: 1 };
+  const ref = (uid, id = "2026-12-14") => doc(as(uid), "households", HH, "mail", id);
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "households", HH, "mail", "2026-12-14"), day);
+    });
+  });
+
+  test("admin and partner can read it", async () => {
+    for (const uid of ["gage", "kaylene"]) {
+      await assertSucceeds(getDoc(ref(uid)));
+      await assertSucceeds(getDocs(collection(as(uid), "households", HH, "mail")));
+    }
+  });
+  test("no app writes or deletes it", async () => {
+    await assertFails(setDoc(ref("gage", "2026-12-15"), day));
+    await assertFails(updateDoc(ref("gage"), { count: 0 }));
+    await assertFails(deleteDoc(ref("kaylene")));
+  });
+  test("the caregiver and outsiders can't see it", async () => {
+    for (const uid of ["daisy", "other"]) {
+      await assertFails(getDoc(ref(uid)));
+      await assertFails(getDocs(collection(as(uid), "households", HH, "mail")));
+    }
+  });
+});

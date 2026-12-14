@@ -5552,6 +5552,40 @@
   }
   .pkg-actions .pkg-save { background: var(--brand-fill); color: #fff; }
   .pkg-actions .pkg-hide { background: var(--bg-elev2); color: var(--text); }
+  /* Mail & packages: the Today card and its sheet (openPostSheet). */
+  .td-post {
+    position: relative; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+    display: flex; flex-direction: column; gap: 8px; padding: 14px 40px 14px 16px;
+  }
+  .td-post[hidden] { display: none; }
+  .td-post-row { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 21px; font-weight: 600; }
+  .td-post-more { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 24px; color: var(--text-2); }
+  .td-post:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .post-seg { display: flex; margin: 4px 0 14px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .post-tab {
+    flex: 1; min-height: 44px; border: 0; background: transparent; font: inherit; font-size: 15px;
+    border-radius: 0; color: var(--text-2); cursor: pointer; transition: background 0.2s, color 0.2s;
+  }
+  .post-tab + .post-tab { border-left: 1px solid var(--border); }
+  .post-tab.active { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+  .post-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .post-head { display: flex; align-items: baseline; gap: 10px; padding: 2px 0 10px; }
+  .post-big { font-family: var(--font-display); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .post-head-sub { font-size: 15px; color: var(--text-2); }
+  .post-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .post-row {
+    display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0;
+    border-top: 0.5px solid var(--sep); font-size: 15px; color: var(--text);
+  }
+  .post-row-btn { width: 100%; border-radius: 0; background: transparent; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; text-align: left; cursor: pointer; }
+  .post-row-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 8px; }
+  .post-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .post-row-main { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .post-row-sub { font-size: 13px; color: var(--text-2); }
+  .post-row-quiet .post-row-main { font-weight: 400; }
+  .post-row-go { font-size: 22px; color: var(--text-2); }
+  .post-note, .post-empty { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
+  .post-sub-eyebrow { display: block; margin-top: 18px; padding-bottom: 6px; }
 
   /* A day as a timeline: face, name, what, when; a hairline joins the faces. */
   .lg-tl { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -6294,6 +6328,8 @@
     <!-- Countdowns: next day off together, next payday (renderCountdowns). -->
     <section class="rq-stats td-counts" id="tdCounts" aria-label="Coming up"></section>
     <div class="td-commutes" id="tdCommutes"></div>
+    <!-- Mail & packages: today's mail from the USPS digest and the packages on their way (renderPostCard / openPostSheet). -->
+    <button type="button" class="lg-card td-post" id="tdPost" hidden aria-haspopup="dialog"></button>
     <section class="td-day" aria-label="The whole day">
       <span class="lg-eyebrow">The whole day</span>
       <ol class="lg-card lg-tl" id="tdDay"></ol>
@@ -11276,6 +11312,8 @@ function cleanupListeners() {
   _commute = {};
   if (_packagesUnsub) { _packagesUnsub(); _packagesUnsub = null; }
   _packages = {};
+  if (_mailUnsub) { _mailUnsub(); _mailUnsub = null; }
+  _mailDays = {};
 }
 
 // ==================== ROLE-BASED RESTRICTIONS ====================
@@ -11910,6 +11948,14 @@ function initCommuteSync() {
 // shared/packages.ts (calendarDay, packageName, arrivalText): change both.
 let _packages = {};
 let _packagesUnsub = null;
+// Today's mail: households/{hid}/mail/{YYYY-MM-DD}, one doc per USPS Informed
+// Delivery digest day ({count, from[], missingImages}), written by the package
+// scan (shared/mailDigest.ts). Read-only here.
+let _mailDays = {};
+let _mailUnsub = null;
+// The Mail & packages sheet: which tab, and whether it is the sheet showing.
+let _postTab = "mail";
+let _postSheetOpen = false;
 const _PKG_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></svg>';
 function initPackagesSync() {
   if (!householdId || (userRole !== "admin" && userRole !== "partner")) return;
@@ -11920,6 +11966,13 @@ function initPackagesSync() {
       if (typeof renderCalendar === "function") renderCalendar();
       if (typeof renderTodayPane === "function") renderTodayPane();
     }, err => console.warn("packages listener:", err));
+  _mailUnsub = db.collection("households").doc(householdId).collection("mail")
+    .onSnapshot(snap => {
+      _mailDays = {};
+      snap.forEach(d => { _mailDays[d.id] = Object.assign({}, d.data(), { date: d.id }); });
+      if (typeof renderTodayPane === "function") renderTodayPane();
+      if (_postSheetOpen) _renderPostSheet();
+    }, err => console.warn("mail listener:", err));
 }
 function _pkgDay(p) {
   if (!p || p.hidden) return null;
@@ -11966,6 +12019,7 @@ function _pkgSheetHTML(p) {
     </div>`;
 }
 function openPackageSheet(id) {
+  _postSheetOpen = false;
   const p = _packages[id];
   const sheet = document.getElementById("eventSheet");
   const body = document.getElementById("eventSheetBody");
@@ -11992,6 +12046,118 @@ function openPackageSheet(id) {
     closeEventSheet();
     ref.update({ hidden: true }).catch(e => console.warn("package hide:", e));
   });
+}
+
+// ── Mail & packages page: a sheet with Today's mail / Packages ──
+// Mirrors shared/packages.ts activePackages: on its way, or delivered in the last 2 days.
+function _activePackages() {
+  const today = toISODate(new Date());
+  const ago = iso => Math.round((parseISODate(today) - parseISODate(iso)) / 86400000);
+  return Object.values(_packages)
+    .filter(p => !p.hidden && (p.status !== "delivered" || ago(p.deliveredOn || today) <= 2))
+    .sort((a, b) => (_pkgDay(a) || "9999").localeCompare(_pkgDay(b) || "9999") || (a.firstSeenAt || 0) - (b.firstSeenAt || 0));
+}
+// The newest digest day on or before today.
+function _latestMailDay() {
+  const today = toISODate(new Date());
+  return Object.values(_mailDays).filter(m => m.date <= today).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+}
+function _mailDayName(iso) {
+  const today = toISODate(new Date());
+  if (iso === today) return "Today";
+  const d = parseISODate(iso);
+  const y = new Date(parseISODate(today).getTime() - 86400000);
+  if (d && toISODate(y) === iso) return "Yesterday";
+  return d ? `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : iso;
+}
+const _pieces = n => `${n} piece${n === 1 ? "" : "s"} of mail`;
+const _MAIL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
+
+function renderPostCard() {
+  const el = document.getElementById("tdPost");
+  if (!el) return;
+  const allowed = userRole === "admin" || userRole === "partner";
+  const m = _latestMailDay();
+  const today = toISODate(new Date());
+  const mailToday = m && m.date === today ? m : null;
+  const coming = _activePackages().filter(p => p.status !== "delivered");
+  el.hidden = !allowed || (!m && !coming.length);
+  if (el.hidden) { el.innerHTML = ""; return; }
+  const mailLine = mailToday ? (mailToday.count ? _pieces(mailToday.count) + " today" : "No mail today") : "No mail digest yet today";
+  const pkgLine = coming.length ? `${coming.length} package${coming.length === 1 ? "" : "s"} on the way` : "No packages on the way";
+  el.innerHTML = `
+    <span class="lg-eyebrow">Mail &amp; packages</span>
+    <span class="td-post-row"><span class="lg-pkg" aria-hidden="true">${_MAIL_SVG}</span><span>${escapeHTML(mailLine)}</span></span>
+    <span class="td-post-row"><span class="lg-pkg" aria-hidden="true">${_PKG_SVG}</span><span>${escapeHTML(pkgLine)}</span></span>
+    <span class="td-post-more" aria-hidden="true">›</span>`;
+  el.setAttribute("aria-label", `Mail and packages. ${mailLine}. ${pkgLine}.`);
+  if (!el._wired) { el._wired = true; el.addEventListener("click", () => openPostSheet()); }
+}
+
+function _postMailHTML() {
+  const days = Object.values(_mailDays).sort((a, b) => b.date.localeCompare(a.date));
+  const m = _latestMailDay();
+  if (!m) {
+    return `<p class="post-empty">No USPS mail digest read yet. The scan reads it at 7 AM from the "Nucleus Package Review" label in Gmail or the "Nucleus Package Track" folder in iCloud.</p>`;
+  }
+  const from = Array.isArray(m.from) ? m.from : [];
+  const unnamed = Math.max(0, (m.count || 0) - from.length);
+  const rows = from.map(f => `<li class="post-row"><span class="lg-pkg" aria-hidden="true">${_MAIL_SVG}</span><span class="post-row-main">${escapeHTML(f)}</span></li>`).join("");
+  const earlier = days.filter(d => d.date < m.date).slice(0, 6)
+    .map(d => `<li class="post-row post-row-quiet"><span class="post-row-main">${escapeHTML(_mailDayName(d.date))}</span><span class="post-row-sub">${escapeHTML(d.count ? _pieces(d.count) : "No mail")}</span></li>`).join("");
+  return `
+    <div class="post-head"><span class="post-big">${m.count || 0}</span><span class="post-head-sub">${escapeHTML(m.count === 1 ? "piece of mail" : "pieces of mail")} · ${escapeHTML(_mailDayName(m.date))}</span></div>
+    ${rows ? `<ul class="post-list">${rows}</ul>` : ""}
+    ${unnamed ? `<p class="post-note">${unnamed === m.count ? "USPS names no senders for this mail." : `${unnamed} more without a sender name.`} Images are in the digest email.</p>` : ""}
+    ${earlier ? `<span class="lg-eyebrow post-sub-eyebrow">Earlier</span><ul class="post-list">${earlier}</ul>` : ""}`;
+}
+function _postPackagesHTML() {
+  const pkgs = _activePackages();
+  if (!pkgs.length) return `<p class="post-empty">No packages on the way. The scan checks your email every morning at 7 AM.</p>`;
+  return `<ul class="post-list">${pkgs.map(p => `
+    <li><button type="button" class="post-row post-row-btn" data-post-pkg="${escapeAttr(p.id)}">
+      <span class="lg-pkg" aria-hidden="true">${_PKG_SVG}</span>
+      <span class="post-row-text"><span class="post-row-main">${escapeHTML(_pkgName(p))}</span>
+      <span class="post-row-sub">${escapeHTML(_pkgArrival(p))} · ${escapeHTML(p.carrier || "")} •••• ${escapeHTML(String(p.tracking || "").slice(-4))}</span></span>
+      <span class="post-row-go" aria-hidden="true">›</span>
+    </button></li>`).join("")}</ul>`;
+}
+function _renderPostSheet() {
+  const body = document.getElementById("eventSheetBody");
+  if (!body) return;
+  const tab = (id, label) => `<button type="button" role="tab" class="post-tab${_postTab === id ? " active" : ""}" id="postTab-${id}"
+    aria-selected="${_postTab === id}" aria-controls="postPanel" data-post-tab="${id}">${label}</button>`;
+  body.innerHTML = `
+    <div class="es-title">Mail &amp; packages</div>
+    <div class="post-seg" role="tablist" aria-label="Show">${tab("mail", "Today's mail")}${tab("packages", "Packages")}</div>
+    <div id="postPanel" role="tabpanel" aria-labelledby="postTab-${_postTab}">${_postTab === "mail" ? _postMailHTML() : _postPackagesHTML()}</div>`;
+  body.querySelectorAll("[data-post-tab]").forEach(b => b.addEventListener("click", () => {
+    if (_postTab === b.dataset.postTab) return;
+    const keyboard = b.matches(":focus-visible");
+    _postTab = b.dataset.postTab;
+    _renderPostSheet();
+    // Keep keyboard focus on the tab; a tap leaves no ring.
+    const again = keyboard && document.getElementById(`postTab-${_postTab}`);
+    if (again) again.focus();
+  }));
+  body.querySelectorAll("[data-post-pkg]").forEach(b => b.addEventListener("click", () => {
+    _postSheetOpen = false;
+    openPackageSheet(b.dataset.postPkg);
+  }));
+}
+function openPostSheet(tab) {
+  const sheet = document.getElementById("eventSheet");
+  const backdrop = document.getElementById("eventSheetBackdrop");
+  if (!sheet || !backdrop) return;
+  if (tab) _postTab = tab;
+  _postSheetOpen = true;
+  _renderPostSheet();
+  if (sheet.parentElement !== document.body) document.body.appendChild(sheet);
+  if (backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
+  sheet.style.transform = "";
+  backdrop.classList.add("show");
+  requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add("sheet-in")));
+  _wireEventSheetDrag(sheet);
 }
 
 // "Leave 5–5:15a · latest 5:36a · 14 min drive", led by how much earlier
@@ -14112,6 +14278,7 @@ function renderTodayPane() {
     .filter(c => c && !(c.shiftStartMs && Date.now() > c.shiftStartMs))
     .map(commuteCardHTML).join("");
   document.getElementById("tdCommutes").innerHTML = cards;
+  renderPostCard();
 
   const list = document.getElementById("tdDay");
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -14567,6 +14734,7 @@ function _eventSheetBodyHTML(ev) {
 }
 
 function openEventSheet(eventId) {
+  _postSheetOpen = false;
   const ev = (Array.isArray(state.events) ? state.events : []).find(e => e && e.id === eventId);
   if (!ev) return;
   const sheet = document.getElementById("eventSheet");
@@ -14584,6 +14752,7 @@ function openEventSheet(eventId) {
 }
 
 function closeEventSheet() {
+  _postSheetOpen = false;
   const sheet = document.getElementById("eventSheet");
   const backdrop = document.getElementById("eventSheetBackdrop");
   if (!sheet || !backdrop) return;

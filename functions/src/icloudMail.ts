@@ -3,7 +3,7 @@
 // Apple has no sign-in flow for apps that read someone's mail, so this goes in by
 // IMAP (imap.mail.me.com) with the iCloud address and an app-specific password the
 // person made at account.apple.com. It is a MailClient like Gmail's, so a scan
-// can't tell the two apart. It only reads: the inbox is opened read-only, nothing
+// can't tell the two apart. It only reads: every mailbox is opened read-only, nothing
 // is flagged, moved or deleted, and the password is never logged.
 
 import { ImapFlow, type SearchObject } from "imapflow";
@@ -15,7 +15,8 @@ import { LinkNeedsReconnect } from "./gmailLinks";
 
 const HOST = "imap.mail.me.com";
 const PORT = 993;
-const UID = /^\d{1,10}$/;
+/** A message id: a UID in the inbox ("123"), or in a folder searchFolder found ("f0-123"). */
+const MESSAGE_ID = /^(?:f(\d{1,2})-)?(\d{1,10})$/;
 /** Bytes of one message read for its summary, and for reading it whole. */
 const PEEK_BYTES = 24 * 1024;
 const READ_BYTES = 1024 * 1024;
@@ -44,11 +45,26 @@ function fromHeader(from: Array<{ name?: string; address?: string }> | undefined
   return a.name && a.address ? `${a.name} <${a.address}>` : a.address ?? a.name ?? "";
 }
 
-/** A message's readable text from its source: plain text, else the HTML reduced to its words. */
-async function textOf(source: Buffer): Promise<string> {
+/** A folder name as people type it: case, spaces and punctuation ignored. */
+export const folderKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** The path of the first mailbox whose own name (last part of its path) is one of `names`. */
+export function findFolder(boxes: ReadonlyArray<{ path: string; name: string }>, names: readonly string[]): string | undefined {
+  const want = names.map(folderKey).filter(Boolean);
+  for (const k of want) {
+    const hit = boxes.find((b) => folderKey(b.name) === k);
+    if (hit) return hit.path;
+  }
+  return undefined;
+}
+
+/** A message's readable text from its source: plain text, else the HTML reduced to its
+ *  words (HTML first with `preferHtml`). */
+async function textOf(source: Buffer, preferHtml = false): Promise<string> {
   try {
     const mail = await simpleParser(source);
-    const text = mail.text?.trim() || (typeof mail.html === "string" ? stripHtml(mail.html) : "");
+    const html = typeof mail.html === "string" ? stripHtml(mail.html) : "";
+    const text = (preferHtml ? html || mail.text?.trim() : mail.text?.trim() || html) ?? "";
     return text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   } catch {
     return "";
@@ -75,9 +91,29 @@ export async function createIcloudClient(email: string, appPassword: string): Pr
     throw e;
   }
 
-  const inbox = async <T>(fn: () => Promise<T>): Promise<T> => {
-    const lock = await imap.getMailboxLock("INBOX", { readOnly: true });
+  /** Folders searchFolder has opened, by index: "f0-123" is UID 123 in folders[0]. */
+  const folders: string[] = [];
+  const inMailbox = async <T>(path: string, fn: () => Promise<T>): Promise<T> => {
+    const lock = await imap.getMailboxLock(path, { readOnly: true });
     try { return await fn(); } finally { lock.release(); }
+  };
+  const inbox = <T>(fn: () => Promise<T>) => inMailbox("INBOX", fn);
+
+  const summaries = async (uids: number[], prefix: string): Promise<EmailSummary[]> => {
+    const out: EmailSummary[] = [];
+    for (const uid of uids) {
+      const m = await imap.fetchOne(String(uid), { uid: true, envelope: true, source: { maxLength: PEEK_BYTES } }, { uid: true });
+      if (!m) continue;
+      const text = m.source ? await textOf(m.source) : "";
+      out.push({
+        id: `${prefix}${uid}`,
+        from: fromHeader(m.envelope?.from),
+        subject: m.envelope?.subject ?? "",
+        date: dateHeader(m.envelope?.date),
+        snippet: text.replace(/\s+/g, " ").slice(0, 300),
+      });
+    }
+    return out;
   };
 
   return {
@@ -85,30 +121,32 @@ export async function createIcloudClient(email: string, appPassword: string): Pr
       const n = Math.min(MAX_RESULTS, Math.max(1, Math.floor(maxResults) || 10));
       return inbox(async () => {
         const uids = (await imap.search(imapSearch(parseMailQuery(query)), { uid: true })) || [];
-        const newest = uids.sort((a, b) => b - a).slice(0, n);
-        const out: EmailSummary[] = [];
-        for (const uid of newest) {
-          const m = await imap.fetchOne(String(uid), { uid: true, envelope: true, source: { maxLength: PEEK_BYTES } }, { uid: true });
-          if (!m) continue;
-          const text = m.source ? await textOf(m.source) : "";
-          out.push({
-            id: String(uid),
-            from: fromHeader(m.envelope?.from),
-            subject: m.envelope?.subject ?? "",
-            date: dateHeader(m.envelope?.date),
-            snippet: text.replace(/\s+/g, " ").slice(0, 300),
-          });
-        }
-        return out;
+        return summaries(uids.sort((a, b) => b - a).slice(0, n), "");
       });
     },
 
-    async read(id: string): Promise<EmailFull> {
-      if (!UID.test(id)) throw new Error("That isn't a message id.");
-      return inbox(async () => {
-        const m = await imap.fetchOne(id, { uid: true, envelope: true, source: { maxLength: READ_BYTES } }, { uid: true });
-        if (!m) throw new Error("That message isn't in the inbox.");
-        const body = (m.source ? await textOf(m.source) : "").slice(0, MAX_BODY_CHARS);
+    async searchFolder(names: readonly string[], sinceDays: number, maxResults: number): Promise<EmailSummary[]> {
+      const path = findFolder(await imap.list(), names);
+      if (!path || path.toUpperCase() === "INBOX") return [];
+      let idx = folders.indexOf(path);
+      if (idx < 0) { folders.push(path); idx = folders.length - 1; }
+      const n = Math.min(MAX_RESULTS, Math.max(1, Math.floor(maxResults) || 10));
+      return inMailbox(path, async () => {
+        const uids = (await imap.search(imapSearch({ terms: [], sinceDays }), { uid: true })) || [];
+        return summaries(uids.sort((a, b) => b - a).slice(0, n), `f${idx}-`);
+      });
+    },
+
+    async read(id: string, maxChars = MAX_BODY_CHARS, preferHtml = false): Promise<EmailFull> {
+      const match = MESSAGE_ID.exec(id);
+      if (!match) throw new Error("That isn't a message id.");
+      const path = match[1] === undefined ? "INBOX" : folders[Number(match[1])];
+      if (!path) throw new Error("That isn't a message id.");
+      const uid = match[2];
+      return inMailbox(path, async () => {
+        const m = await imap.fetchOne(uid, { uid: true, envelope: true, source: { maxLength: READ_BYTES } }, { uid: true });
+        if (!m) throw new Error("That message isn't in the mailbox.");
+        const body = (m.source ? await textOf(m.source, preferHtml) : "").slice(0, maxChars);
         return {
           id,
           from: fromHeader(m.envelope?.from),

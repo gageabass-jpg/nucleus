@@ -225,6 +225,15 @@ service cloud.firestore {
       allow create: if false;
     }
 
+    // Today's mail from USPS Informed Delivery digests, one doc per day
+    // ({YYYY-MM-DD}), written only by the package scan (Admin SDK). Admin and
+    // partner may read. No app writes or deletes it.
+    match /households/{householdId}/mail/{day} {
+      allow read: if request.auth != null
+        && get(/databases/$(database)/documents/households/$(householdId)).data.roles.get(request.auth.uid, '') in ['admin', 'partner'];
+      allow write: if false;
+    }
+
     // "Leave by" results, one doc per shift ({date}_{who}), written only by
     // the checkCommutes function (Admin SDK). Admin and partner may read.
     match /households/{householdId}/commute/{docId} {

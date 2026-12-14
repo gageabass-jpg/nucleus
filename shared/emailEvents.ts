@@ -32,12 +32,14 @@ export function decodeBase64Url(data: string): string {
 /** HTML mail reduced to its words, for a message with no plain-text part. */
 export function stripHtml(html: string): string {
   return html
+    .replace(/\r/g, "")
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">").replace(/&quot;/gi, "\"").replace(/&#39;/g, "'")
-    .replace(/[ \t\f\v]+/g, " ")
+    .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
+    .replace(/[ \t\f\v\u00a0]+/g, " ")
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -56,12 +58,17 @@ function collect(part: GmailPart | undefined, mime: string, out: string[]): void
 }
 
 /** A message's readable text: its plain-text part, else its HTML with the tags
- *  removed, cut to `max` characters. */
-export function extractEmailText(payload: GmailPart | undefined, max = MAX_BODY_CHARS): string {
+ *  removed, cut to `max` characters. With `preferHtml` it is the other way round:
+ *  some senders (USPS Informed Delivery) put only a stub in the plain-text part. */
+export function extractEmailText(payload: GmailPart | undefined, max = MAX_BODY_CHARS, preferHtml = false): string {
   const plain: string[] = [];
   collect(payload, "text/plain", plain);
-  let text = plain.join("\n").trim();
-  if (!text) {
+  let text = preferHtml ? "" : plain.join("\n").trim();
+  if (preferHtml) {
+    const html: string[] = [];
+    collect(payload, "text/html", html);
+    text = stripHtml(html.join("\n")) || plain.join("\n").trim();
+  } else if (!text) {
     const html: string[] = [];
     collect(payload, "text/html", html);
     text = stripHtml(html.join("\n"));

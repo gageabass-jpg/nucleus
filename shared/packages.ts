@@ -18,6 +18,10 @@ export const REVIEW_LABEL = "Nucleus Package Review";
 /** Gmail's search name for a label: lower case, spaces and slashes as hyphens. */
 export const gmailLabelQuery = (label: string) => `label:${label.trim().toLowerCase().replace(/[\s/]+/g, "-")}`;
 export const REVIEW_LABEL_QUERY = gmailLabelQuery(REVIEW_LABEL);
+/** iCloud has no labels: the scan reads a folder with one of these names instead
+ *  (case and spaces ignored). An Apple Mail Smart Mailbox is not a folder and the
+ *  server can't see it; an iCloud.com Mail rule that moves mail into a folder works. */
+export const REVIEW_FOLDERS: readonly string[] = ["Nucleus Package Track", REVIEW_LABEL];
 
 /** Longest label a person may give a package. */
 export const MAX_LABEL = 40;
@@ -230,6 +234,36 @@ export function parseUspsTracking(j: Record<string, unknown>): UspsResult {
     ...(status === "delivered" ? { deliveredOn: day(latest?.at) } : {}),
     statusLine: (place ? `${what} · ${place}` : what).slice(0, 70),
   };
+}
+
+/**
+ * Pick one number's record out of a USPS Tracking 3.2 answer. 3.2 is a POST of
+ * [{ trackingNumber }] and may answer with an array, or an object holding one
+ * (under any key); each entry carries the v3 fields (status, trackingEvents, …),
+ * either directly or under one more key. Throws with USPS's own words when the
+ * entry for this number is an error, or no entry matches.
+ */
+export function uspsV3r2Entry(body: unknown, tracking: string): Record<string, unknown> {
+  const want = normalizeTracking(tracking);
+  const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const numberOf = (e: Record<string, unknown>) => normalizeTracking(e.trackingNumber ?? e.trackingID ?? e.trackingId);
+  const tracked = (e: Record<string, unknown>) => "trackingEvents" in e || "status" in e || "statusCategory" in e;
+  const list: unknown[] = Array.isArray(body) ? body
+    : !isObj(body) ? []
+    : tracked(body) ? [body]
+    : (Object.values(body).find(Array.isArray) as unknown[] | undefined) ?? [body];
+  for (const raw of list) {
+    if (!isObj(raw)) continue;
+    // The tracking fields may sit one level down ({ trackingNumber, trackingResponse: {...} }).
+    const inner = tracked(raw) ? raw : (Object.values(raw).find((v) => isObj(v) && tracked(v)) as Record<string, unknown> | undefined);
+    const n = numberOf(raw) ?? (inner ? numberOf(inner) : null);
+    if (list.length > 1 && n && n !== want) continue;
+    if (inner) return inner;
+    const err = raw.error ?? raw.errors ?? raw.message;
+    const msg = isObj(err) ? err.message ?? err.detail : Array.isArray(err) ? (isObj(err[0]) ? err[0].message ?? err[0].detail : err[0]) : err;
+    throw new Error(`USPS: ${String(msg ?? "no tracking data").slice(0, 60)}`);
+  }
+  throw new Error("USPS answered with no entry for this number");
 }
 
 // ── UPS (Track API v1: GET /api/track/v1/details/{number}) ─────────────────

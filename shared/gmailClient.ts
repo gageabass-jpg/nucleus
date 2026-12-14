@@ -8,6 +8,7 @@ import { extractEmailText, headerOf, type GmailPart } from "./emailEvents";
 
 export interface EmailSummary { id: string; from: string; subject: string; date: string; snippet: string }
 export interface EmailFull extends EmailSummary { body: string }
+export interface FolderSearch { path: string | null; mailboxes: string[]; emails: EmailSummary[] }
 
 /** What a scan needs from a mailbox, whichever provider it is: Gmail's client
  *  below, or the iCloud one (functions/src/icloudMail.ts). */
@@ -18,9 +19,10 @@ export interface MailClient {
    *  `preferHtml` reads the HTML part first, for senders whose plain text is a stub. */
   read(id: string, maxChars?: number, preferHtml?: boolean): Promise<EmailFull>;
   /** Messages in a named folder (not the inbox) from the last `sinceDays` days, newest
-   *  first. Their ids work with `read`. Only providers with real folders have it (iCloud);
-   *  [] when no folder has one of these names. */
-  searchFolder?(names: readonly string[], sinceDays: number, maxResults: number): Promise<EmailSummary[]>;
+   *  first. Their ids work with `read`. Only providers with real folders have it (iCloud).
+   *  `path` is null when no folder has one of these names; `mailboxes` lists the
+   *  folders the server does have, for the scan's log. */
+  searchFolder?(names: readonly string[], sinceDays: number, maxResults: number): Promise<FolderSearch>;
   /** Let go of the connection, for providers that hold one open. */
   close?(): Promise<void>;
 }

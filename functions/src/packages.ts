@@ -135,6 +135,8 @@ interface ScanCtx {
   provider: "gmail" | "icloud";
   /** Emails with the review label (Gmail) or in the review folder (iCloud) read up front. */
   labelled?: number;
+  /** iCloud only: whether the review folder exists, and the folders the server has. */
+  folder?: { path: string | null; mailboxes: string[] };
   /** Today's mail from the USPS digests read, by day. */
   mailDays: Map<string, MailDay>;
   /** The day an email was sent, in the household's time zone (for a digest that names none). */
@@ -208,9 +210,14 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: ScanCt
  *  scan's window, newest first, as the model will see them. Digests also give
  *  today's mail. HTML first: USPS puts only a stub in a digest's plain text. */
 async function readLabelled(ctx: ScanCtx, days: number): Promise<EmailFull[]> {
-  const found = ctx.provider === "gmail"
-    ? await ctx.mail.search(`${REVIEW_LABEL_QUERY} newer_than:${days}d`, MAX_LABELLED)
-    : (await ctx.mail.searchFolder?.(REVIEW_FOLDERS, days, MAX_LABELLED)) ?? [];
+  let found: EmailSummary[] = [];
+  if (ctx.provider === "gmail") {
+    found = await ctx.mail.search(`${REVIEW_LABEL_QUERY} newer_than:${days}d`, MAX_LABELLED);
+  } else if (ctx.mail.searchFolder) {
+    const f = await ctx.mail.searchFolder(REVIEW_FOLDERS, days, MAX_LABELLED);
+    ctx.folder = { path: f.path, mailboxes: f.mailboxes };
+    found = f.emails;
+  }
   const out: EmailFull[] = [];
   for (const s of found) {
     const m = await ctx.mail.read(s.id, LABELLED_CHARS, true);
@@ -365,7 +372,7 @@ const CARRIER_APIS: Record<TrackSource, CarrierApi> = {
   },
 };
 
-export interface CarrierRun { checked: number; failed: number; skipped?: string }
+export interface CarrierRun { checked: number; failed: number; skipped?: string; lastError?: string }
 
 /** Ask one carrier about each of its packages still on its way. Changes `packages` in memory. */
 async function refreshFromCarrier(source: TrackSource, packages: Map<string, TrackedPackage>, now: number): Promise<CarrierRun> {
@@ -378,16 +385,19 @@ async function refreshFromCarrier(source: TrackSource, packages: Map<string, Tra
   if (!keys) return { checked: 0, failed: 0, skipped: `no ${api.name} key` };
   const token = await api.token(keys);
   let checked = 0, failed = 0;
+  let lastError: string | undefined;
   for (const p of due) {
     try {
       packages.set(p.id, mergeCarrier(p, await api.lookup(token, p.tracking), source, now));
       checked++;
     } catch (e) {
-      packages.set(p.id, { ...p, checkedAt: now, checkError: (e instanceof Error ? e.message : String(e)).slice(0, 80) });
+      const checkError = (e instanceof Error ? e.message : String(e)).slice(0, 80);
+      packages.set(p.id, { ...p, checkedAt: now, checkError });
+      lastError = checkError;
       failed++;
     }
   }
-  return { checked, failed };
+  return { checked, failed, ...(lastError ? { lastError } : {}) };
 }
 
 // ── One household ───────────────────────────────────────────────────────────
@@ -457,6 +467,11 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
         const who = `${link.ownerCode === "G" ? gName : kName} (${link.email})`;
         result.scanned += await scanMailboxForPackages(client!, ctx, who, packageLookbackDays(link.lastPackageScanAt, now));
         result.found += ctx.recorded.size;
+        logger.info("package scan: inbox", {
+          householdId, provider: ctx.provider, domain: link.email.split("@")[1] ?? "", lookbackDays: packageLookbackDays(link.lastPackageScanAt, now),
+          labelled: ctx.labelled ?? 0, recorded: ctx.recorded.size, mailDays: ctx.mailDays.size,
+          ...(ctx.folder ? { folderFound: ctx.folder.path !== null, folder: ctx.folder.path, mailboxes: ctx.folder.mailboxes } : {}),
+        });
         result.labelled += ctx.labelled ?? 0;
         // Two inboxes may both get a day's digest; the first one read keeps it.
         for (const [d, m] of ctx.mailDays) if (!mailDays.has(d)) mailDays.set(d, m);

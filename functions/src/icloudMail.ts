@@ -9,7 +9,7 @@
 import { ImapFlow, type SearchObject } from "imapflow";
 import { simpleParser } from "mailparser";
 import { MAX_BODY_CHARS, stripHtml } from "./shared/emailEvents";
-import type { EmailFull, EmailSummary, MailClient } from "./shared/gmailClient";
+import type { EmailFull, EmailSummary, FolderSearch, MailClient } from "./shared/gmailClient";
 import { parseMailQuery, type MailQuery } from "./shared/mailQuery";
 import { LinkNeedsReconnect } from "./gmailLinks";
 
@@ -125,16 +125,19 @@ export async function createIcloudClient(email: string, appPassword: string): Pr
       });
     },
 
-    async searchFolder(names: readonly string[], sinceDays: number, maxResults: number): Promise<EmailSummary[]> {
-      const path = findFolder(await imap.list(), names);
-      if (!path || path.toUpperCase() === "INBOX") return [];
+    async searchFolder(names: readonly string[], sinceDays: number, maxResults: number): Promise<FolderSearch> {
+      const boxes = await imap.list();
+      const mailboxes = boxes.map((b) => b.path).slice(0, 40);
+      const path = findFolder(boxes, names);
+      if (!path || path.toUpperCase() === "INBOX") return { path: null, mailboxes, emails: [] };
       let idx = folders.indexOf(path);
       if (idx < 0) { folders.push(path); idx = folders.length - 1; }
       const n = Math.min(MAX_RESULTS, Math.max(1, Math.floor(maxResults) || 10));
-      return inMailbox(path, async () => {
+      const emails = await inMailbox(path, async () => {
         const uids = (await imap.search(imapSearch({ terms: [], sinceDays }), { uid: true })) || [];
         return summaries(uids.sort((a, b) => b - a).slice(0, n), `f${idx}-`);
       });
+      return { path, mailboxes, emails };
     },
 
     async read(id: string, maxChars = MAX_BODY_CHARS, preferHtml = false): Promise<EmailFull> {

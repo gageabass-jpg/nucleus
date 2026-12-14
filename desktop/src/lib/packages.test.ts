@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REVIEW_LABEL_QUERY, gmailLabelQuery, activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
   classifyFedex, classifyUps, mergeCarrier, mergeUsps, normalizeTracking, packageName, packagesByDay, parseFedexTracking,
-  parseUpsTracking, parseUspsTracking, trackSource, type TrackedPackage,
+  parseUpsTracking, parseUspsTracking, trackSource, uspsV3r2Entry, type TrackedPackage,
 } from "../../../shared/packages";
 
 const NOW = Date.UTC(2026, 11, 12, 15);
@@ -198,3 +198,33 @@ describe("the review label", () => {
     expect(gmailLabelQuery(" Mail/USPS Digest ")).toBe("label:mail-usps-digest");
   });
 });
+
+describe("uspsV3r2Entry", () => {
+  const N = "9400111200008841220745";
+  const rec = { trackingNumber: N, status: "In Transit", trackingEvents: [] };
+  it("takes the one entry of an array answer", () => {
+    expect(uspsV3r2Entry([rec], N)).toBe(rec);
+  });
+  it("finds the list inside an object answer, and the record one level down", () => {
+    const inner = { status: "Delivered", trackingEvents: [] };
+    expect(uspsV3r2Entry({ trackingResults: [{ trackingNumber: N, trackingResponse: inner }] }, N)).toBe(inner);
+  });
+  it("takes a bare record", () => {
+    expect(uspsV3r2Entry(rec, N)).toBe(rec);
+  });
+  it("picks this number's entry from several", () => {
+    const other = { trackingNumber: "9200000000000000000001", status: "x" };
+    expect(uspsV3r2Entry([other, rec], N)).toBe(rec);
+  });
+  it("reports USPS's error for the number", () => {
+    expect(() => uspsV3r2Entry([{ trackingNumber: N, error: { message: "Label not found" } }], N)).toThrow("USPS: Label not found");
+    expect(() => uspsV3r2Entry([], N)).toThrow(/no entry/);
+  });
+  it("reads a 3.2 record with the v3 parser", () => {
+    const r = parseUspsTracking(uspsV3r2Entry([{ trackingNumber: N, status: "Delivered", statusCategory: "Delivered",
+      trackingEvents: [{ eventType: "DELIVERED", eventTimestamp: "2026-12-14T10:00:00", eventCity: "MORGANTOWN", eventState: "WV" }] }], N));
+    expect(r.status).toBe("delivered");
+    expect(r.deliveredOn).toBe("2026-12-14");
+  });
+});
+

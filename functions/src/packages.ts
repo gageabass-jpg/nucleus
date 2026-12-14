@@ -34,7 +34,7 @@ import type { HouseholdState } from "./shared/state";
 import { GmailError, type EmailFull, type EmailSummary, type MailClient } from "./shared/gmailClient";
 import {
   CARRIERS, REVIEW_FOLDERS, REVIEW_LABEL, REVIEW_LABEL_QUERY, MAX_PACKAGES_PER_SCAN, PACKAGE_STATUSES, isStale, mergeCarrier, mergeFinding,
-  normalizeTracking, parseFedexTracking, parseUpsTracking, parseUspsTracking, trackSource, validIsoDate,
+  normalizeTracking, parseFedexTracking, uspsV3r2Entry, parseUpsTracking, parseUspsTracking, trackSource, validIsoDate,
   type Carrier, type CarrierResult, type PackageFinding, type PackageStatus, type TrackSource, type TrackedPackage,
 } from "./shared/packages";
 import { isMailDigest, isOldMailDay, parseMailDigest, type MailDay } from "./shared/mailDigest";
@@ -322,11 +322,15 @@ const CARRIER_APIS: Record<TrackSource, CarrierApi> = {
     secret: USPS_TRACKING_KEY,
     token: (k) => formToken("https://apis.usps.com/oauth2/v3/token", { grant_type: "client_credentials", client_id: k.key, client_secret: k.secret }, "USPS"),
     async lookup(token, tracking) {
-      const res = await fetch(`https://apis.usps.com/tracking/v3/tracking/${encodeURIComponent(tracking)}?expand=DETAIL`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      // Tracking 3.2: a POST of [{ trackingNumber }]. The old GET /tracking/v3 answers
+      // 401 "invalid_oauth_scope" for new apps (USPS support, SR 94334727, 2026-12-14).
+      const res = await fetch("https://apis.usps.com/tracking/v3r2/tracking", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify([{ trackingNumber: tracking }]),
       });
       if (!res.ok) throw new Error(res.status === 404 ? "USPS doesn't know this number yet" : `USPS error ${res.status}`);
-      return parseUspsTracking((await res.json()) as Record<string, unknown>);
+      return parseUspsTracking(uspsV3r2Entry(await res.json(), tracking));
     },
   },
   ups: {

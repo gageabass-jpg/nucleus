@@ -14,8 +14,8 @@ export interface EmailFull extends EmailSummary { body: string }
 export interface MailClient {
   /** Messages matching a search in Gmail's shorthand ("newer_than:30d appointment"), newest first. */
   search(query: string, maxResults?: number): Promise<EmailSummary[]>;
-  /** One message with its readable text. */
-  read(id: string): Promise<EmailFull>;
+  /** One message with its readable text, cut to `maxChars` (default MAX_BODY_CHARS). */
+  read(id: string, maxChars?: number): Promise<EmailFull>;
   /** Let go of the connection, for providers that hold one open. */
   close?(): Promise<void>;
 }
@@ -70,10 +70,10 @@ export function createGmailClient(token: string, fetchFn: typeof fetch = fetch) 
       return metas.map(summary);
     },
     /** One message with its readable text. */
-    async read(id: string): Promise<EmailFull> {
+    async read(id: string, maxChars?: number): Promise<EmailFull> {
       if (!MESSAGE_ID.test(id)) throw new GmailError("That isn't a message id.", 400);
       const m = await get<RawMessage>(`messages/${id}?format=full`);
-      return { ...summary(m), body: extractEmailText(m.payload) };
+      return { ...summary(m), body: extractEmailText(m.payload, maxChars) };
     },
   };
 }

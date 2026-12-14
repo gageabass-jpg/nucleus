@@ -12,6 +12,13 @@ export type PackageStatus = "ordered" | "shipped" | "transit" | "out" | "deliver
 export const CARRIERS: readonly Carrier[] = ["USPS", "UPS", "FedEx", "Amazon", "DHL", "Other"];
 export const PACKAGE_STATUSES: readonly PackageStatus[] = ["ordered", "shipped", "transit", "out", "delivered", "exception"];
 
+/** The Gmail label the household puts on USPS Informed Delivery digests.
+ *  Every message with it in a scan's window is read in full first. */
+export const REVIEW_LABEL = "Nucleus Package Review";
+/** Gmail's search name for a label: lower case, spaces and slashes as hyphens. */
+export const gmailLabelQuery = (label: string) => `label:${label.trim().toLowerCase().replace(/[\s/]+/g, "-")}`;
+export const REVIEW_LABEL_QUERY = gmailLabelQuery(REVIEW_LABEL);
+
 /** Longest label a person may give a package. */
 export const MAX_LABEL = 40;
 /** Packages one scan of one inbox may record. */

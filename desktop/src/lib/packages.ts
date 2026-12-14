@@ -18,6 +18,8 @@ export interface CarrierRun { checked: number; failed: number; skipped?: string 
 export interface PackageScanResult {
   inboxes: number;
   scanned: number;
+  /** USPS digests with the "Nucleus Package Review" label, read in full. */
+  labelled?: number;
   found: number;
   added: number;
   usps: CarrierRun;

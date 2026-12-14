@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
+  REVIEW_LABEL_QUERY, gmailLabelQuery, activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
   classifyFedex, classifyUps, mergeCarrier, mergeUsps, normalizeTracking, packageName, packagesByDay, parseFedexTracking,
   parseUpsTracking, parseUspsTracking, trackSource, type TrackedPackage,
 } from "../../../shared/packages";
@@ -189,5 +189,12 @@ describe("the calendar and the list", () => {
     expect(maskTracking("9400111200008841220745")).toBe("•••• 0745");
     expect(cleanLabel("  Daisy's   gift  ")).toBe("Daisy's gift");
     expect(cleanLabel("x".repeat(60)).length).toBe(40);
+  });
+});
+
+describe("the review label", () => {
+  it("searches Gmail by the label's search name", () => {
+    expect(REVIEW_LABEL_QUERY).toBe("label:nucleus-package-review");
+    expect(gmailLabelQuery(" Mail/USPS Digest ")).toBe("label:mail-usps-digest");
   });
 });

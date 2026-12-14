@@ -67,6 +67,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
       const r = await checkPackagesNow();
       const parts = [
         r.inboxes ? `Read ${r.inboxes} inbox${r.inboxes === 1 ? "" : "es"}` : "No linked inboxes",
+        r.labelled ? `${r.labelled} USPS digest${r.labelled === 1 ? "" : "s"}` : "",
         r.added ? `${r.added} new` : "nothing new",
         ...carrierNotes(r),
         r.failed.length ? `${r.failed.length} inbox${r.failed.length === 1 ? "" : "es"} failed` : "",

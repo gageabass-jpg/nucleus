@@ -45,6 +45,17 @@ describe("extractEmailText", () => {
     expect(extractEmailText(payload)).toBe("Plain: see you Tuesday");
   });
 
+  it("reads the HTML part first when asked, for senders whose plain text is a stub", () => {
+    const payload: GmailPart = {
+      mimeType: "multipart/alternative",
+      parts: [
+        { mimeType: "text/plain", body: { data: b64url("You can view your mailpieces online.") } },
+        { mimeType: "text/html", body: { data: b64url("<div>MAIL</div>\r\n<div>FROM: Capital One</div>") } },
+      ],
+    };
+    expect(extractEmailText(payload, 6000, true)).toBe("MAIL\n\nFROM: Capital One");
+  });
+
   it("falls back to the HTML part with its tags removed", () => {
     const payload: GmailPart = { mimeType: "multipart/alternative", parts: [{ mimeType: "text/html", body: { data: b64url("<p>Visit on <b>Nov 10</b></p>") } }] };
     expect(extractEmailText(payload)).toBe("Visit on Nov 10");

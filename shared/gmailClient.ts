@@ -14,8 +14,13 @@ export interface EmailFull extends EmailSummary { body: string }
 export interface MailClient {
   /** Messages matching a search in Gmail's shorthand ("newer_than:30d appointment"), newest first. */
   search(query: string, maxResults?: number): Promise<EmailSummary[]>;
-  /** One message with its readable text, cut to `maxChars` (default MAX_BODY_CHARS). */
-  read(id: string, maxChars?: number): Promise<EmailFull>;
+  /** One message with its readable text, cut to `maxChars` (default MAX_BODY_CHARS).
+   *  `preferHtml` reads the HTML part first, for senders whose plain text is a stub. */
+  read(id: string, maxChars?: number, preferHtml?: boolean): Promise<EmailFull>;
+  /** Messages in a named folder (not the inbox) from the last `sinceDays` days, newest
+   *  first. Their ids work with `read`. Only providers with real folders have it (iCloud);
+   *  [] when no folder has one of these names. */
+  searchFolder?(names: readonly string[], sinceDays: number, maxResults: number): Promise<EmailSummary[]>;
   /** Let go of the connection, for providers that hold one open. */
   close?(): Promise<void>;
 }
@@ -70,10 +75,10 @@ export function createGmailClient(token: string, fetchFn: typeof fetch = fetch) 
       return metas.map(summary);
     },
     /** One message with its readable text. */
-    async read(id: string, maxChars?: number): Promise<EmailFull> {
+    async read(id: string, maxChars?: number, preferHtml?: boolean): Promise<EmailFull> {
       if (!MESSAGE_ID.test(id)) throw new GmailError("That isn't a message id.", 400);
       const m = await get<RawMessage>(`messages/${id}?format=full`);
-      return { ...summary(m), body: extractEmailText(m.payload, maxChars) };
+      return { ...summary(m), body: extractEmailText(m.payload, maxChars, preferHtml) };
     },
   };
 }

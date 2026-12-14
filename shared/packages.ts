@@ -18,6 +18,10 @@ export const REVIEW_LABEL = "Nucleus Package Review";
 /** Gmail's search name for a label: lower case, spaces and slashes as hyphens. */
 export const gmailLabelQuery = (label: string) => `label:${label.trim().toLowerCase().replace(/[\s/]+/g, "-")}`;
 export const REVIEW_LABEL_QUERY = gmailLabelQuery(REVIEW_LABEL);
+/** iCloud has no labels: the scan reads a folder with one of these names instead
+ *  (case and spaces ignored). An Apple Mail Smart Mailbox is not a folder and the
+ *  server can't see it; an iCloud.com Mail rule that moves mail into a folder works. */
+export const REVIEW_FOLDERS: readonly string[] = ["Nucleus Package Track", REVIEW_LABEL];
 
 /** Longest label a person may give a package. */
 export const MAX_LABEL = 40;

@@ -168,7 +168,7 @@ export function Sidebar({
 
       {/* One list for everyone. Click filters the calendar to that person; hover
           swaps the count for Import / Edit-week icons (right-click edits too).
-          Daisy has no calendar filter, so her row click opens her import. */}
+          Daisy has no calendar filter, so her row click opens her school week. */}
       <SidebarSection label="People" t={t}>
         <PersonRow
           color={palette.G}
@@ -199,10 +199,10 @@ export function Sidebar({
             label={look.names.D}
             // Her class schedule; anyone else's caregiver's is just theirs.
             tag={look.familyPhotos ? "SCHOOL" : "SCHEDULE"}
-            onClick={() => slotFor("dependent-daisy", onOpenScheduleImport)}
+            onClick={() => slotFor("dependent-daisy", onEditSchedule)}
             onImport={() => slotFor("dependent-daisy", onOpenScheduleImport)}
             onEdit={() => slotFor("dependent-daisy", onEditSchedule)}
-            title={`Click to import ${look.names.D}'s schedule · right-click to edit their week`}
+            title={`Click to see and edit ${look.names.D}'s school week`}
             t={t}
           />
         )}

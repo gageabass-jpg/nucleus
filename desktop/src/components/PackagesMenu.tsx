@@ -14,8 +14,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Package, RefreshCw, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { subscribeMailDays, subscribePackageScan, updatedText, type MailDay, type PackageScanMeta } from "../lib/mail";
-import { NumberCircleIcon, NumberSquareIcon } from "./ui/status-glyphs";
+import { subscribePackageScan, updatedText, type PackageScanMeta } from "../lib/mail";
 import { motion, useReducedMotion } from "motion/react";
 import type { Palette } from "../theme";
 import {
@@ -33,6 +32,9 @@ interface Props {
   today: string;
   palette: Palette;
   onSelectDate: (date: string) => void;
+  /** Controlled open state (the sidebar opens one card at a time). Omit to let the card keep its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const MAX_HEIGHT = 260;
@@ -42,12 +44,13 @@ const DONE_MS = 2500;
 /** How long a click on a name waits to see if it's a double click (which edits the label). */
 const DOUBLE_MS = 240;
 
-export function PackagesMenu({ householdId, packages, today, palette, onSelectDate }: Props) {
+export function PackagesMenu({ householdId, packages, today, palette, onSelectDate, open: openProp, onOpenChange }: Props) {
   const reduce = useReducedMotion() ?? false;
   const baseId = useId();
   const list = activePackages(packages, today);
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? list.length > 0;
+  const open = openProp ?? userOpen ?? list.length > 0;
+  const setOpen = (next: boolean) => { setUserOpen(next); onOpenChange?.(next); };
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [checking, setChecking] = useState(false);
@@ -57,9 +60,6 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
   const cardRef = useRef<HTMLElement>(null);
   const [scan, setScan] = useState<PackageScanMeta>({});
   useEffect(() => subscribePackageScan(householdId, setScan), [householdId]);
-  const [mailDays, setMailDays] = useState<MailDay[]>([]);
-  useEffect(() => subscribeMailDays(householdId, setMailDays), [householdId]);
-  const mailToday = mailDays.find((d) => d.date === today);
   const clickTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(clickTimer.current), []);
 
@@ -95,7 +95,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
     try {
       const r = await checkPackagesNow();
       if (!r.inboxes) setNote("No linked inboxes. Link one in Integrations.");
-      setUserOpen(true);
+      setOpen(true);
       setDone(true);
     } catch (e) {
       setNote(e instanceof Error ? e.message : "The check failed.");
@@ -129,23 +129,10 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
           type="button"
           aria-expanded={open}
           aria-controls={`${baseId}-content`}
-          onClick={() => setUserOpen(!open)}
+          onClick={() => setOpen(!open)}
           className="group flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-2xl pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <h3 className="m-0 min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/90">Packages</h3>
-          <span
-            className="flex shrink-0 items-center gap-1 text-muted-foreground"
-            aria-label={`${list.length} package${list.length === 1 ? "" : "s"} on the way${mailToday ? `, ${mailToday.count} piece${mailToday.count === 1 ? "" : "s"} of mail today` : ""}`}
-          >
-            <span title={`${list.length} package${list.length === 1 ? "" : "s"} on the way`} className="inline-flex">
-              <NumberSquareIcon aria-hidden="true" size={17} value={list.length} />
-            </span>
-            {mailToday && (
-              <span title={`${mailToday.count} piece${mailToday.count === 1 ? "" : "s"} of mail today`} className="inline-flex">
-                <NumberCircleIcon aria-hidden="true" size={17} value={mailToday.count} />
-              </span>
-            )}
-          </span>
           <motion.span
             aria-hidden="true"
             animate={{ rotate: open ? 180 : 0 }}

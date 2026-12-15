@@ -22,12 +22,18 @@ interface Props {
   events: ReadonlyArray<Event>;
   palette: Palette;
   onSelectDate: (date: string) => void;
+  /** Controlled open state (the sidebar opens one card at a time). Omit to let the card keep its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface ViewProps {
   found: ReadonlyArray<FoundEvent>;
   palette: Palette;
   onSelectDate: (date: string) => void;
+  /** Controlled open state (the sidebar opens one card at a time). Omit to let the card keep its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const MAX_HEIGHT = 232;
@@ -44,7 +50,7 @@ function colorFor(who: FoundEvent["who"], palette: Palette): string {
 }
 
 /** The menu, fed live from what the email scans have recorded. */
-export function EmailFoundMenu({ householdId, events, palette, onSelectDate }: Props) {
+export function EmailFoundMenu({ householdId, events, palette, onSelectDate, open, onOpenChange }: Props) {
   const [meta, setMeta] = useState<EmailScanMeta>({});
 
   useEffect(() => {
@@ -53,16 +59,17 @@ export function EmailFoundMenu({ householdId, events, palette, onSelectDate }: P
   }, [householdId]);
 
   const found = useMemo(() => foundInEmail(householdId ? meta.found : undefined, events), [householdId, meta.found, events]);
-  return <FoundMenu found={found} palette={palette} onSelectDate={onSelectDate} />;
+  return <FoundMenu found={found} palette={palette} onSelectDate={onSelectDate} open={open} onOpenChange={onOpenChange} />;
 }
 
 /** The menu itself: a card with the found events under a collapsible header. */
-export function FoundMenu({ found, palette, onSelectDate }: ViewProps) {
+export function FoundMenu({ found, palette, onSelectDate, open: openProp, onOpenChange }: ViewProps) {
   const reduce = useReducedMotion() ?? false;
   const baseId = useId();
   // null = the person hasn't touched it: open when there is something to see.
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? found.length > 0;
+  const open = openProp ?? userOpen ?? found.length > 0;
+  const setOpen = (next: boolean) => { setUserOpen(next); onOpenChange?.(next); };
 
   return (
     <section aria-label="Events found in email" className="glass-card w-full overflow-hidden rounded-2xl border border-border/70">
@@ -71,7 +78,7 @@ export function FoundMenu({ found, palette, onSelectDate }: ViewProps) {
         type="button"
         aria-expanded={open}
         aria-controls={`${baseId}-content`}
-        onClick={() => setUserOpen(!open)}
+        onClick={() => setOpen(!open)}
         className="group flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-muted-foreground">

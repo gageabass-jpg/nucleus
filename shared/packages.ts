@@ -122,6 +122,12 @@ export function trackingFromLinks(html: string): string[] {
     for (let i = 0; i < 3; i++) {
       try { const d = decodeURIComponent(url); if (d === url) break; url = d; } catch { break; }
     }
+    // Store links carry item and order numbers that look like tracking numbers
+    // (an eBay item number is 12 digits, like FedEx's), and eBay puts "trk" in
+    // nearly every link (_trksid, _trkparms). Drop those parts before looking.
+    url = url
+      .replace(/\/itm\/[^/?#&]*/gi, "/")
+      .replace(/([?&;])(_?trksid|_?trkparms|item_?id|itm|order_?id|orderno|transid|transaction_?id|txn_?id|purchase_?id|mkevt|mkcid|mkrid|campid|var|hash|amdata)=[^&#;]*/gi, "$1");
     if (!/track|trk/i.test(url)) continue;
     for (const tok of url.match(/[A-Za-z0-9]{10,34}/g) ?? []) {
       const t = normalizeTracking(tok);

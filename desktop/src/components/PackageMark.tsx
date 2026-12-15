@@ -1,5 +1,6 @@
-// The package mark in a month cell: a box, with a count when more than one
-// package is due that day. Hover lists them. It's a span, not a button,
+// The package mark in a month cell: a box, and when more than one package is
+// due that day, the count as a small Teal badge on the box's corner (so it
+// can't be read as the cell's item count, which sits right after it). Hover lists them. It's a span, not a button,
 // because the cell is already one; the sidebar's Packages card is where a
 // package is labelled.
 
@@ -16,9 +17,28 @@ export function PackageMark({ packages, today, color }: { packages: ReadonlyArra
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span role="img" aria-label={label} className="flex items-center" style={{ color, gap: 1, opacity: delivered ? 0.6 : 1 }}>
+        <span
+          role="img"
+          aria-label={label}
+          className="relative flex items-center"
+          style={{ color, opacity: delivered ? 0.6 : 1, marginRight: n > 1 ? 5 : 0 }}
+        >
           <Package size={13} strokeWidth={2.2} aria-hidden="true" />
-          {n > 1 && <span style={{ fontSize: 9.5, fontWeight: 700, lineHeight: 1 }}>{n}</span>}
+          {n > 1 && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute", top: -5, right: -6,
+                minWidth: 11, height: 11, padding: "0 2px", borderRadius: 999,
+                background: "var(--primary)", color: "#fff",
+                fontSize: 8, fontWeight: 700, lineHeight: "11px", textAlign: "center",
+                fontVariantNumeric: "tabular-nums",
+                boxShadow: "0 0 0 1.5px var(--glass-cell, transparent)",
+              }}
+            >
+              {n > 9 ? "9+" : n}
+            </span>
+          )}
         </span>
       </TooltipTrigger>
       <TooltipContent side="top" size="sm">

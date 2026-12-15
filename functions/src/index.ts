@@ -51,7 +51,12 @@ interface CoverageRequest {
     endTime: string;
     endsNextDay?: boolean;
     note?: string;
+    proposedAt?: number;
   };
+  /** ISO time of the caregiver's last answer (caregiverLogic.ts). */
+  caregiverActedAt?: string;
+  /** The caregiver's answer to the last proposal (caregiverLogic.ts). */
+  changeResponse?: { approved: boolean; note?: string; at: number };
 }
 
 type CaregiverRequestType = "schedule-block" | "shift-conflict" | "other";
@@ -419,16 +424,28 @@ async function notifyScheduleDiff(
       statusChanges.push({ req, from: prev.status, to: req.status });
     }
     // Proposal appeared → tell the caregiver.
-    if (!prev.proposedChange && req.proposedChange) {
+    // A new ask that replaces an unanswered one counts too.
+    if (req.proposedChange && (!prev.proposedChange
+      || prev.proposedChange.proposedAt !== req.proposedChange.proposedAt)) {
       newProposals.push(req);
     }
-    // Proposal cleared → tell the managers whether she took it. If the
-    // request now sits on the proposed window, she approved it.
-    if (prev.proposedChange && !req.proposedChange) {
-      const approved = req.startTime === prev.proposedChange.startTime
-        && req.endTime === prev.proposedChange.endTime;
+    // Proposal answered → tell the managers whether she took it.
+    // Only her answer counts: a manager taking the ask back clears it too,
+    // and that sends nothing. caregiverAction stamps caregiverActedAt.
+    if (prev.proposedChange && !req.proposedChange && req.caregiverActedAt !== prev.caregiverActedAt) {
+      // changeResponse says it outright; older clients left only the times.
+      const approved = req.changeResponse
+        ? req.changeResponse.approved
+        : req.startTime === prev.proposedChange.startTime
+          && req.endTime === prev.proposedChange.endTime;
       resolvedProposals.push({ req, approved });
     }
+  }
+
+  // Approving new times on a declined day also confirms it; the change push
+  // below says so, so don't send an "accepted" push for it as well.
+  for (let i = statusChanges.length - 1; i >= 0; i--) {
+    if (resolvedProposals.some((rp) => rp.req.id === statusChanges[i].req.id)) statusChanges.splice(i, 1);
   }
 
   if (newPending.length === 0 && statusChanges.length === 0
@@ -525,7 +542,8 @@ async function notifyScheduleDiff(
       await recordNotification(householdId, {
         kind: "change_proposed",
         title: "Coverage time change requested",
-        body: `${friendlyDate(req.date)} · now ${pc.startTime} → ${pc.endTime} (was ${req.startTime} → ${req.endTime})`,
+        body: `${friendlyDate(req.date)} · now ${pc.startTime} → ${pc.endTime} (was ${req.startTime} → ${req.endTime})`
+          + (pc.note ? ` — “${pc.note}”` : ""),
         roles: ["supporting"],
         date: req.date,
         requestId: req.id,
@@ -538,7 +556,8 @@ async function notifyScheduleDiff(
         await sendToTokens(tokens, {
           title: "Coverage time change requested",
           body: `${friendlyDate(req.date)} · now ${pc.startTime} → ${pc.endTime}`
-            + ` (was ${req.startTime} → ${req.endTime})`,
+            + ` (was ${req.startTime} → ${req.endTime})`
+            + (pc.note ? ` — “${pc.note}”` : ""),
         }, {
           kind: "change_proposed",
           householdId,
@@ -553,8 +572,9 @@ async function notifyScheduleDiff(
     for (const rp of resolvedProposals) {
       await recordNotification(householdId, {
         kind: "change_resolved",
-        title: rp.approved ? "Caregiver approved the new time" : "Caregiver kept the original time",
-        body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`,
+        title: rp.approved ? "Caregiver approved the new time" : "Caregiver denied the time change",
+        body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`
+          + (rp.req.changeResponse?.note ? ` — “${rp.req.changeResponse.note}”` : ""),
         roles: ["admin", "partner"],
         date: rp.req.date,
         requestId: rp.req.id,
@@ -566,8 +586,9 @@ async function notifyScheduleDiff(
         await sendToTokens(tokens, {
           title: rp.approved
             ? "Caregiver approved the new time"
-            : "Caregiver kept the original time",
-          body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`,
+            : "Caregiver denied the time change",
+          body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`
+            + (rp.req.changeResponse?.note ? ` — “${rp.req.changeResponse.note}”` : ""),
         }, {
           kind: "change_resolved",
           householdId,

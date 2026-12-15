@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { personColor, type Palette, type ThemeTokens } from "../theme";
+import type { Palette, ThemeTokens } from "../theme";
 import type { HouseholdState } from "../state";
 import { writeNewShift, type ShiftTarget } from "../lib/writeShift";
 import { compactTime, isCustomType } from "../state";
@@ -93,7 +93,6 @@ export function NewShiftModal({ open, onClose, palette, t, dark, householdId, st
   const dateLabel = fmtLongDate(date);
   const selfName = state?.selfName?.trim() || "You";
   const partnerName = state?.partner?.name?.trim() || "Partner";
-  const daisyName = state?.dependents?.daisy?.name?.trim() || "Caregiver";
 
   // The dates a submit will write, from the Repeats choice.
   const occurrenceDates = (): string[] => {
@@ -144,8 +143,6 @@ export function NewShiftModal({ open, onClose, palette, t, dark, householdId, st
       setBusy(false);
     }
   };
-
-  const isDaisy = target === "dependent-daisy";
 
   return (
     <>
@@ -211,7 +208,6 @@ export function NewShiftModal({ open, onClose, palette, t, dark, householdId, st
               <div style={{ display: "flex", gap: 8 }}>
                 <PersonCard name={selfName} initial={selfName.charAt(0).toUpperCase() || "Y"} color={palette.G} active={target === "self-ot"} onClick={() => setTarget("self-ot")} t={t} />
                 {look.hasPartner && <PersonCard name={partnerName} initial={partnerName.charAt(0).toUpperCase() || "P"} color={palette.K} active={target === "partner"} onClick={() => setTarget("partner")} t={t} />}
-                {look.hasCaregiver && <PersonCard name={daisyName} initial={daisyName.charAt(0).toUpperCase() || "C"} color={personColor("D", palette)} active={isDaisy} onClick={() => setTarget("dependent-daisy")} t={t} />}
               </div>
             </div>
 
@@ -302,16 +298,6 @@ export function NewShiftModal({ open, onClose, palette, t, dark, householdId, st
                 <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything the household should know" style={inputStyle(t)} />
               </Field>
             </div>
-
-            {/* Childcare block — shown when Daisy is who works it. */}
-            {isDaisy && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 2, padding: "12px 14px", background: t.tealTint, border: `1px solid ${t.tealText}`, borderRadius: 4 }}>
-                <span style={{ fontSize: 14, fontWeight: 600, color: t.tealText }}>Childcare block</span>
-                <span style={{ fontSize: 12, lineHeight: 1.5, color: t.tealText }}>
-                  This puts {daisyName} on the calendar covering the kids for this time. It's not a work shift.
-                </span>
-              </div>
-            )}
 
             {err && <div style={{ fontSize: 12, color: t.clayText }}>{err}</div>}
           </div>

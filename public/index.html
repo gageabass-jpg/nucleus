@@ -8727,7 +8727,7 @@ function renderCaregiverScreen(requests) {
   // changes to days she already agreed to) ---
   const badge = document.getElementById("cgRequestsBadge");
   const actionable = requests.filter(r => r && (
-    r.status === "pending" || (r.status === "confirmed" && r.proposedChange)
+    r.status === "pending" || r.proposedChange
   )).length;
   if (badge) {
     if (actionable > 0) { badge.textContent = String(actionable); badge.hidden = false; }
@@ -8747,7 +8747,7 @@ function renderCaregiverScreen(requests) {
 
   // --- Requests pane: every request, action buttons on pending ---
   const needsAction = (r) =>
-    (r.status || "pending") === "pending" || (r.status === "confirmed" && r.proposedChange);
+    (r.status || "pending") === "pending" || !!r.proposedChange;
   const sorted = requests.slice().sort((a, b) => {
     const ap = needsAction(a) ? 0 : 1;
     const bp = needsAction(b) ? 0 : 1;
@@ -8991,20 +8991,26 @@ function caregiverCardHTML(r) {
        </div>`
     : "";
 
-  // A manager-proposed change to a day she already agreed to. Her original
-  // times stay in effect above; this asks whether to move to the new window.
+  // A manager-asked change of times, with the family's reason. The current
+  // times stay in effect above; she approves or denies, with a note.
   const pc = r.proposedChange;
   const changeBlock = (pc && pc.startTime && pc.endTime)
     ? `<div class="cg-change">
          <div class="cg-change-title">Change requested</div>
          <div class="cg-change-window">${escapeHtml(pc.startTime)}<span class="arrow">→</span>${escapeHtml(pc.endTime)}${pc.endsNextDay ? `<span style="font-size:11px;font-weight:600;margin-left:6px;">+1d</span>` : ""}</div>
-         <div class="cg-change-sub">Currently agreed: ${startTime} → ${endTime}</div>
-         ${pc.note ? `<div class="cg-change-sub">${escapeHtml(pc.note)}</div>` : ""}
+         <div class="cg-change-sub">${status === "confirmed" ? "Currently agreed" : "Currently asked"}: ${startTime} → ${endTime}</div>
+         ${pc.note ? `<div class="cg-change-sub"><b>Why:</b> ${escapeHtml(pc.note)}</div>` : ""}
          <div class="cg-actions">
            <button type="button" class="cg-btn cg-btn-accept"  data-cg-id="${id}" data-cg-action="approve_change">Approve change</button>
-           <button type="button" class="cg-btn cg-btn-decline" data-cg-id="${id}" data-cg-action="reject_change">Keep original</button>
+           <button type="button" class="cg-btn cg-btn-decline" data-cg-id="${id}" data-cg-action="reject_change">Deny</button>
          </div>
        </div>`
+    : "";
+
+  // Her answer to the last change, until another change is asked.
+  const cr = r.changeResponse;
+  const changeAnswerBlock = (cr && !pc)
+    ? `<div class="cg-caregiver-note"><b>${cr.approved ? "You approved" : "You denied"} ${escapeHtml(cr.startTime || "")} → ${escapeHtml(cr.endTime || "")}</b>${cr.note ? `: ${escapeHtml(cr.note)}` : ""}</div>`
     : "";
 
   return `
@@ -9017,6 +9023,7 @@ function caregiverCardHTML(r) {
       ${arriveBy ? `<div class="cg-arrive">Arrive by <b>${arriveBy}</b></div>` : ""}
       ${notesBlock}
       ${caregiverNoteBlock}
+      ${changeAnswerBlock}
       ${changeBlock}
       ${actionsBlock}
     </article>
@@ -10398,7 +10405,18 @@ async function handleCaregiverAction(id, action) {
   // Change proposals resolve without a status transition — the request was
   // and stays confirmed; only the times move (or don't).
   if (action === "approve_change" || action === "reject_change") {
-    return handleCaregiverChangeResponse(id, action === "approve_change");
+    const approve = action === "approve_change";
+    // A denial needs a reason; an approval may carry a note.
+    let note = prompt(approve
+      ? "Approve the new times. Add a note? (Optional)"
+      : "Why can't you do the new times? (Required — the family needs to know)");
+    if (note == null) return;                   // cancelled
+    note = note.trim();
+    if (!approve && !note) {
+      alert("Please add a reason — even a short one helps.");
+      return;
+    }
+    return handleCaregiverChangeResponse(id, approve, note || undefined);
   }
 
   let nextStatus = null;
@@ -10444,15 +10462,15 @@ function caregiverCallError(e, fallback) {
 }
 
 /**
- * Resolve a manager-proposed change on a confirmed request.
+ * Answer a manager-asked change of times, with a note.
  *   approve → the proposed window becomes the request's window
- *   reject  → the proposal is dropped; the originally agreed times stand
- *             (silently, by design — no flag raised on the family's side)
- * Either way the proposal is cleared and the request stays confirmed.
+ *   deny    → the proposal is dropped; the times stand
+ * Either way the proposal is cleared and her answer + note are kept in
+ * `changeResponse` for the family.
  */
-async function handleCaregiverChangeResponse(id, approve) {
+async function handleCaregiverChangeResponse(id, approve, note) {
   try {
-    await caregiverCall({ action: "resolveChange", id, approve });
+    await caregiverCall({ action: "resolveChange", id, approve, note });
   } catch (e) {
     console.error("caregiver change response failed:", e);
     alert(caregiverCallError(e, "Couldn't update that request. Check your connection."));

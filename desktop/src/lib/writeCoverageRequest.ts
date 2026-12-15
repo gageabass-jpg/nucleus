@@ -1,5 +1,5 @@
 import { auth } from "../firebase";
-import type { CoverageRequest, CoverageStatus, HouseholdState } from "../state";
+import type { CoverageChangeProposal, CoverageRequest, CoverageStatus, HouseholdState } from "../state";
 import { generateCoverageId } from "../state";
 import { readHouseholdState, writeHouseholdState } from "./householdState";
 
@@ -127,6 +127,49 @@ export async function markCoverageReviewed(
 export async function deleteCoverageRequest(householdId: string, id: string): Promise<void> {
   const current = await readState(householdId);
   const list = (current.coverageRequests ?? []).filter((r) => r.id !== id);
+  await writeState(householdId, current, { ...current, coverageRequests: list });
+}
+
+/**
+ * Ask the caregiver to move a coverage request to new times, with the reason.
+ * The request keeps its times until she approves (caregiverAction
+ * `resolveChange`); a new ask replaces one she hasn't answered yet.
+ */
+export async function requestCoverageChange(
+  householdId: string,
+  id: string,
+  change: { startTime: string; endTime: string; endsNextDay?: boolean; note: string },
+): Promise<void> {
+  if (!/^\d{2}:\d{2}$/.test(change.startTime) || !/^\d{2}:\d{2}$/.test(change.endTime)) {
+    throw new WriteCoverageError("Times must be HH:MM.");
+  }
+  const note = change.note.trim();
+  if (!note) throw new WriteCoverageError("Say why the times need to change.");
+  const current = await readState(householdId);
+  const list = [...(current.coverageRequests ?? [])];
+  const idx = list.findIndex((r) => r.id === id);
+  if (idx < 0) throw new WriteCoverageError("That coverage request no longer exists.");
+  const proposal: CoverageChangeProposal = {
+    startTime: change.startTime,
+    endTime: change.endTime,
+    proposedAt: Date.now(),
+    note,
+  };
+  if (change.endsNextDay) proposal.endsNextDay = true;
+  const uid = auth.currentUser?.uid;
+  if (uid) proposal.proposedBy = uid;
+  list[idx] = { ...list[idx], proposedChange: proposal };
+  await writeState(householdId, current, { ...current, coverageRequests: list });
+}
+
+/** Take back a change request the caregiver hasn't answered. */
+export async function withdrawCoverageChange(householdId: string, id: string): Promise<void> {
+  const current = await readState(householdId);
+  const list = [...(current.coverageRequests ?? [])];
+  const idx = list.findIndex((r) => r.id === id);
+  if (idx < 0) throw new WriteCoverageError("That coverage request no longer exists.");
+  const { proposedChange: _drop, ...rest } = list[idx];
+  list[idx] = rest;
   await writeState(householdId, current, { ...current, coverageRequests: list });
 }
 

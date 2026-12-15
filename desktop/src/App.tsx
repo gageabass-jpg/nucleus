@@ -72,6 +72,11 @@ import { DayDetailPopover } from "./components/DayDetailPopover";
 import type { Event as SbEvent } from "./state";
 import { deleteShift, restoreShift } from "./lib/writeShift";
 import { ShiftContextMenu, type ShiftMenuTarget, type ShiftMenuAction } from "./components/ShiftContextMenu";
+import { ContextMenu } from "./components/ContextMenu";
+import { CoverageChangeModal } from "./components/CoverageChangeModal";
+import { deleteCoverageRequest, withdrawCoverageChange } from "./lib/writeCoverageRequest";
+
+type CoverageMenuAction = "modify" | "withdraw" | "delete";
 import { shiftHasMenu } from "./lib/shiftMenu";
 import { CancelShiftModal, type CancelShiftTarget } from "./components/CancelShiftModal";
 import { toggleChildcareOff } from "./lib/writeChildcareOff";
@@ -236,6 +241,10 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
   // Right-click on a shift: Edit / Cancel / Delete (Restore / Delete when cancelled).
   const [shiftMenu, setShiftMenu] = useState<ShiftMenuTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelShiftTarget | null>(null);
+  // Right-click on a coverage chip (Coverage view): Delete shift / Request
+  // Shift Modification (and Withdraw while an ask is unanswered).
+  const [coverageMenu, setCoverageMenu] = useState<{ requestId: string; x: number; y: number } | null>(null);
+  const [coverageChangeId, setCoverageChangeId] = useState<string | null>(null);
   const [dayDetail, setDayDetail] = useState<{ date: string; anchor?: DOMRect | null } | null>(null);
   // A popover points at a day cell; once the month moves (a swipe, the arrows)
   // that cell is gone, so close it rather than leave it pointing at nothing.
@@ -627,7 +636,9 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
     }
     for (const r of state.coverageRequests ?? []) {
       const kind = r.status === "confirmed" ? "has" : r.status === "pending" ? "waiting" : "nobody";
-      put(r.date, { kind, startTime: r.startTime, endTime: r.endTime, requested: true });
+      const mark: CoverageMark = { kind, startTime: r.startTime, endTime: r.endTime, requested: true, requestId: r.id };
+      if (r.proposedChange) mark.changeAsked = { startTime: r.proposedChange.startTime, endTime: r.proposedChange.endTime };
+      put(r.date, mark);
     }
     return out;
   }, [state, shifts]);
@@ -705,6 +716,32 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
       restoreShift(householdId, date, shift.who, shift.shiftTypeId).catch((err) => {
         window.alert(err instanceof Error ? err.message : "Couldn't restore the shift.");
       });
+    }
+  };
+
+  const openCoverageMenu = (_date: string, requestId: string, e: React.MouseEvent) => {
+    setShiftDetail(null);
+    setDayDetail(null);
+    setCoverageMenu({ requestId, x: e.clientX, y: e.clientY });
+  };
+  const coverageMenuRequest = coverageMenu ? state?.coverageRequests?.find((r) => r.id === coverageMenu.requestId) : undefined;
+  const coverageChangeRequest = coverageChangeId ? state?.coverageRequests?.find((r) => r.id === coverageChangeId) : undefined;
+
+  const handleCoverageMenuAction = async (action: CoverageMenuAction) => {
+    const req = coverageMenuRequest;
+    setCoverageMenu(null);
+    if (!req || !householdId) return;
+    if (action === "modify") { setCoverageChangeId(req.id); return; }
+    try {
+      if (action === "withdraw") {
+        await withdrawCoverageChange(householdId, req.id);
+      } else if (action === "delete") {
+        const when = `${req.startTime}–${req.endTime}`;
+        if (!window.confirm(`Delete this coverage shift (${req.date}, ${when})?\n\n${look.names.D} is not notified.`)) return;
+        await deleteCoverageRequest(householdId, req.id);
+      }
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Couldn't update the coverage shift.");
     }
   };
 
@@ -798,6 +835,7 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
         viewFilter={viewFilter}
         coverageDates={coverageDates}
         coverageMarks={coverageByDate}
+        onCoverageContextMenu={openCoverageMenu}
         onOpenShiftDetail={(date, s, anchor) => { setDayDetail(null); setShiftDetail({ date, shift: s, anchor }); }}
         onOpenDayDetail={(date, anchor) => { setShiftDetail(null); setDayDetail({ date, anchor }); }}
         calLayout={calLayout}
@@ -1122,6 +1160,33 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
           onClose={() => setShiftMenu(null)}
         />
       )}
+      {coverageMenu && coverageMenuRequest && (
+        <ContextMenu<CoverageMenuAction>
+          key={`${coverageMenu.requestId}-${coverageMenu.x}-${coverageMenu.y}`}
+          x={coverageMenu.x}
+          y={coverageMenu.y}
+          label="Coverage shift actions"
+          items={[
+            { id: "modify", label: "Request Shift Modification…" },
+            ...(coverageMenuRequest.proposedChange ? [{ id: "withdraw" as const, label: "Withdraw change request" }] : []),
+            { id: "delete", label: "Delete shift", danger: true },
+          ]}
+          t={t}
+          onAction={(a) => void handleCoverageMenuAction(a)}
+          onClose={() => setCoverageMenu(null)}
+        />
+      )}
+      <ModalPresence open={!!coverageChangeRequest}>
+        {coverageChangeRequest && (
+          <CoverageChangeModal
+            request={coverageChangeRequest}
+            caregiverName={look.names.D}
+            onClose={() => setCoverageChangeId(null)}
+            t={t}
+            householdId={householdId}
+          />
+        )}
+      </ModalPresence>
       <ModalPresence open={!!cancelTarget}>
         {cancelTarget && (
           <CancelShiftModal

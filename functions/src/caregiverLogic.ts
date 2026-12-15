@@ -87,7 +87,8 @@ function assertAddressedToCaller(req: Obj, ctx: ActionContext): void {
  * CaregiverForbiddenError for a request addressed to another caregiver.
  *
  *   respond       — accept / decline / flag an issue on a coverage request
- *   resolveChange — approve or reject a manager-proposed change of times
+ *   resolveChange — approve or deny a manager-proposed change of times, with a
+ *                   note (required to deny)
  *   addEvent      — a life event on the calendar
  *   addBlock      — a schedule block: one day, or date … endDate
  */
@@ -118,8 +119,21 @@ export function applyCaregiverAction(state: Obj, input: unknown, ctx: ActionCont
 
     const pc = cur.proposedChange as Obj | undefined;
     if (!pc) throw new CaregiverInputError("That change was already resolved.");
+    if (a.approve !== true && a.approve !== false) {
+      throw new CaregiverInputError("Say whether to approve the change.");
+    }
+    // A denial says why, like a decline; an approval may say something too.
+    const note = text(a.note, "A reason", { required: a.approve === false });
     const updated: Obj = { ...cur, caregiverUid: ctx.uid, caregiverActedAt: ctx.nowIso };
     delete updated.proposedChange;
+    const response: Obj = {
+      approved: a.approve === true,
+      startTime: pc.startTime,
+      endTime: pc.endTime,
+      at: ctx.nowMs,
+    };
+    if (note !== undefined) response.note = note;
+    updated.changeResponse = response;
     if (a.approve === true) {
       updated.startTime = pc.startTime;
       updated.endTime = pc.endTime;
@@ -127,8 +141,8 @@ export function applyCaregiverAction(state: Obj, input: unknown, ctx: ActionCont
       else delete updated.endsNextDay;
       if (pc.reason) updated.reason = pc.reason;
       updated.changeAppliedAt = ctx.nowMs;
-    } else if (a.approve !== false) {
-      throw new CaregiverInputError("Say whether to approve the change.");
+      // Saying yes to new times on a day she had turned down means she has it.
+      if (cur.status === "declined" || cur.status === "issue") updated.status = "confirmed";
     }
     list[idx] = updated;
     return { coverageRequests: list };

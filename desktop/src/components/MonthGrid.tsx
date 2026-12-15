@@ -64,6 +64,8 @@ interface Props {
   coverageDates?: Set<string>;
   /** Where each coverage day stands, drawn as a chip in the Coverage view. */
   coverageMarks?: Map<string, CoverageMark>;
+  /** Right-click on a coverage chip that stands for a request. */
+  onCoverageContextMenu?: (date: string, requestId: string, e: React.MouseEvent) => void;
   onOpenShiftDetail?: (date: string, shift: Shift, anchor?: DOMRect) => void;
   /** A click on the day cell itself opens the day-detail popover. */
   onOpenDayDetail?: (date: string, anchor?: DOMRect) => void;
@@ -103,7 +105,7 @@ const CARE_STEP = `(${CARE_COL} + 4px)`;
 export function MonthGrid({
   palette, t, dark, flat: _flat, shifts, cancelledShifts, onShiftContextMenu, state, viewYear, viewMonth, selected, today,
   onSelectDate, onPrev, onNext, onToday, onNewShift, onOpenAskClaude,
-  viewFilter, coverageDates, coverageMarks, onOpenShiftDetail, onOpenDayDetail, calLayout, onSetCalLayout, onTimelineSpan, selfName, partnerName,
+  viewFilter, coverageDates, coverageMarks, onCoverageContextMenu, onOpenShiftDetail, onOpenDayDetail, calLayout, onSetCalLayout, onTimelineSpan, selfName, partnerName,
   eventsByDate, onEditEvent, wvuGames, packagesByDay, dayFlags, onFlagDay, toolbarEnd, stretches, careConfirmedAt,
 }: Props) {
   const look = useHouseholdLook();
@@ -730,7 +732,12 @@ export function MonthGrid({
                       return (
                         <>
                         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                          {cover && <CoverageChip mark={cover} t={t} dark={dark} daisyName={daisyName} />}
+                          {cover && (
+                            <CoverageChip
+                              mark={cover} t={t} dark={dark} daisyName={daisyName}
+                              onContextMenu={cover.requestId && onCoverageContextMenu ? (e) => onCoverageContextMenu(key, cover.requestId!, e) : undefined}
+                            />
+                          )}
                           {shiftSlice.map((s, i) => {
                             const color = personColor(s.who, palette);
                             const name = s.who === "G" ? selfName : s.who === "K" ? partnerName : daisyName;
@@ -1286,6 +1293,10 @@ export interface CoverageMark {
   endTime: string;
   /** False for a gap nobody has been asked about yet. */
   requested: boolean;
+  /** The coverage request this chip stands for (absent for an unasked gap). */
+  requestId?: string;
+  /** New times asked of her that she hasn't answered. */
+  changeAsked?: { startTime: string; endTime: string };
 }
 
 const COVER_TEAL = "#0F6E64";
@@ -1304,7 +1315,10 @@ function CoverageDot({ kind, dark }: { kind: CoverageMark["kind"]; dark: boolean
   );
 }
 
-function CoverageChip({ mark, t, dark, daisyName }: { mark: CoverageMark; t: ThemeTokens; dark: boolean; daisyName: string }) {
+function CoverageChip({ mark, t, dark, daisyName, onContextMenu }: {
+  mark: CoverageMark; t: ThemeTokens; dark: boolean; daisyName: string;
+  onContextMenu?: (e: React.MouseEvent) => void;
+}) {
   const who = mark.kind === "has" ? daisyName : mark.kind === "waiting" ? "Asked" : "Nobody";
   const hours = `${compactTime(mark.startTime)}–${compactTime(mark.endTime)}`;
   const box: React.CSSProperties =
@@ -1318,9 +1332,11 @@ function CoverageChip({ mark, t, dark, daisyName }: { mark: CoverageMark; t: The
       : mark.kind === "waiting" ? `Asked ${daisyName} for ${hours}; waiting on her`
         : mark.requested ? `${daisyName} can't do ${hours}; nobody has the kids`
           : `Nobody has the kids ${hours}`;
+  const asked = mark.changeAsked ? ` · asked to change to ${compactTime(mark.changeAsked.startTime)}–${compactTime(mark.changeAsked.endTime)}` : "";
   return (
     <div
-      title={title}
+      title={`${title}${asked}${onContextMenu ? " · right-click for options" : ""}`}
+      onContextMenu={onContextMenu ? (e) => { e.preventDefault(); e.stopPropagation(); onContextMenu(e); } : undefined}
       style={{
         display: "flex", alignItems: "center", gap: 5,
         padding: "2px 6px", borderRadius: 4, fontSize: 11, fontWeight: 600, letterSpacing: "-0.01em",
@@ -1331,7 +1347,7 @@ function CoverageChip({ mark, t, dark, daisyName }: { mark: CoverageMark; t: The
     >
       <CoverageDot kind={mark.kind} dark={dark} />
       <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{who}</span>
-      <span style={{ marginLeft: "auto", fontWeight: 500, opacity: 0.85, flexShrink: 0 }}>{hours}</span>
+      <span style={{ marginLeft: "auto", fontWeight: 500, opacity: 0.85, flexShrink: 0 }}>{mark.changeAsked ? "↻ " : ""}{hours}</span>
     </div>
   );
 }

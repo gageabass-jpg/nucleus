@@ -240,6 +240,14 @@ describe("trackingFromLinks", () => {
       <a href="https://www.ebay.com/itm/123456789012">item</a><a href="https://www.ebay.com/track?ref=abc">no number</a>`;
     expect(trackingFromLinks(html)).toEqual(["1Z999AA10123456784"]);
   });
+  it("doesn't take an eBay item number from a link eBay tagged with _trksid", () => {
+    const html = `<a href="https://www.ebay.com/itm/406123456789?_trksid=p4429486.m3561.l161211&amp;_trkparms=parentrq%3A1234567890ab">Nike Calm Mule</a>`;
+    expect(trackingFromLinks(html)).toEqual([]);
+  });
+  it("takes the tracking number, not the item or order number, from eBay's tracking page link", () => {
+    const html = `<a href="https://www.ebay.com/ship/trk/tracking-details?itemid=406123456789&amp;transid=1234567890123&amp;tracking_number=794612345678&amp;carrier=FedEx">Track</a>`;
+    expect(trackingFromLinks(html)).toEqual(["794612345678"]);
+  });
   it("gives each number once", () => {
     const a = `<a href="https://x.com/track/9200190424040717290000">a</a>`;
     expect(trackingFromLinks(a + a)).toEqual(["9200190424040717290000"]);

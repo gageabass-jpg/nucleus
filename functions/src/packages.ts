@@ -106,7 +106,7 @@ const TOOLS: Anthropic.Messages.Tool[] = [
       type: "object",
       properties: {
         emailId: { type: "string", description: "The id of the email you read it in." },
-        tracking: { type: "string", description: "The tracking number exactly as the email shows it." },
+        tracking: { type: "string", description: "The tracking number exactly as the email shows it. Never an item, order, listing or transaction number (an eBay item number is 12 digits, like a FedEx tracking number: only use a number the email calls a tracking number or that sits in the carrier's tracking link)." },
         carrier: { type: "string", enum: [...CARRIERS] },
         status: {
           type: "string", enum: [...PACKAGE_STATUSES],

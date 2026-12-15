@@ -629,12 +629,6 @@ export function MonthGrid({
                           </Tooltip>
                         ) : mark;
                       })()}
-                      {/* Packages ride beside the day number, away from the item count at the right. */}
-                      {packagesByDay?.get(key) && (
-                        <span style={{ display: "flex", marginLeft: 4 }}>
-                          <PackageMark packages={packagesByDay.get(key)!} today={today} color={t.tealText} />
-                        </span>
-                      )}
                       <div style={{ display: "flex", alignItems: "center", gap: 3, marginLeft: "auto" }}>
                         {/* End of a schedule period: the last day a shift is scheduled
                             from an uploaded schedule. Green for Gage, purple for Kaylene;
@@ -659,6 +653,9 @@ export function MonthGrid({
                               </Tooltip>
                             );
                           })}
+                        {packagesByDay?.get(key) && (
+                          <PackageMark packages={packagesByDay.get(key)!} today={today} color={t.tealText} />
+                        )}
                         {state?.paydays?.G && isPaydayOn(key, state.paydays.G) && (
                           <span
                             title="Gage payday"
@@ -679,13 +676,6 @@ export function MonthGrid({
                             }}
                           >$</span>
                         )}
-                        {(() => {
-                          const dayEvents = eventsByDate[key] ?? [];
-                          const totalItems = (dayShifts?.length ?? 0) + dayEvents.length;
-                          return totalItems > 1 ? (
-                            <span style={{ fontSize: 9, color: t.text3, fontWeight: 600 }}>{totalItems}</span>
-                          ) : null;
-                        })()}
                       </div>
                     </div>
                     {(() => {

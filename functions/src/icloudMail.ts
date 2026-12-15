@@ -133,11 +133,13 @@ export async function createIcloudClient(email: string, appPassword: string): Pr
       let idx = folders.indexOf(path);
       if (idx < 0) { folders.push(path); idx = folders.length - 1; }
       const n = Math.min(MAX_RESULTS, Math.max(1, Math.floor(maxResults) || 10));
+      let total: number | undefined;
       const emails = await inMailbox(path, async () => {
+        total = imap.mailbox ? imap.mailbox.exists : undefined;
         const uids = (await imap.search(imapSearch({ terms: [], sinceDays }), { uid: true })) || [];
         return summaries(uids.sort((a, b) => b - a).slice(0, n), `f${idx}-`);
       });
-      return { path, mailboxes, emails };
+      return { path, mailboxes, total, emails };
     },
 
     async read(id: string, maxChars = MAX_BODY_CHARS, preferHtml = false): Promise<EmailFull> {

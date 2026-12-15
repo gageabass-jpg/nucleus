@@ -8,7 +8,13 @@ import { extractEmailText, headerOf, type GmailPart } from "./emailEvents";
 
 export interface EmailSummary { id: string; from: string; subject: string; date: string; snippet: string }
 export interface EmailFull extends EmailSummary { body: string }
-export interface FolderSearch { path: string | null; mailboxes: string[]; emails: EmailSummary[] }
+export interface FolderSearch {
+  path: string | null;
+  mailboxes: string[];
+  /** Messages in the folder, of any date (for the scan's log). */
+  total?: number;
+  emails: EmailSummary[];
+}
 
 /** What a scan needs from a mailbox, whichever provider it is: Gmail's client
  *  below, or the iCloud one (functions/src/icloudMail.ts). */

@@ -94,13 +94,13 @@ function pillClass(s: PackageStatus): string {
 const CARRIERS = [["usps", "USPS"], ["ups", "UPS"], ["fedex", "FedEx"]] as const;
 
 /** One carrier's last run, as a mark and a line. */
-function carrierRow(c: { checked: number; failed: number; skipped?: string; lastError?: string } | undefined): { mark: Mark; text: string } {
+function carrierRow(c: { checked: number; failed: number; skipped?: string; lastError?: string } | undefined): { mark: Mark; text: string; why?: string } {
   if (!c) return { mark: "none", text: "Nothing to check" };
   if (c.skipped) return { mark: "bad", text: c.skipped === "no key" || /key/.test(c.skipped) ? "No API key set" : c.skipped };
   if (c.failed) {
     const err = c.lastError ?? "failed";
     const waiting = /doesn't know|no entry|not found/i.test(err);
-    if (waiting) return { mark: "wait", text: c.failed === 1 ? "Tracking ID not yet recognized" : `${c.failed} tracking IDs not yet recognized` };
+    if (waiting) return { mark: "wait", text: c.failed === 1 ? "Tracking ID not yet recognized" : `${c.failed} tracking IDs not yet recognized`, why: err };
     return { mark: "bad", text: `${c.checked ? `${c.checked} answered, ` : ""}${c.failed} failed · ${err}` };
   }
   return c.checked ? { mark: "ok", text: `${c.checked} answered` } : { mark: "none", text: "Nothing to check" };
@@ -406,7 +406,7 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
                         <dt className="text-muted-foreground">{name}</dt>
                         <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
                           <StatusMark mark={r.mark} />
-                          <span className="truncate" title={r.text}>{r.text}</span>
+                          <span className="truncate" title={r.why ?? r.text}>{r.text}</span>
                         </dd>
                       </div>
                     );

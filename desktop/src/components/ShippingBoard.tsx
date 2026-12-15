@@ -123,7 +123,7 @@ export function ShippingBoard({ open, onClose, packages, today, palette, onSelec
                         )}
                       </td>
                       <td className="py-2.5 pl-3 pr-5">
-                        <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${statusTone(p)}`}>
+                        <span className={`-ml-2 -my-0.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${statusTone(p)}`}>
                           {STATUS_WORDS[p.status]}
                         </span>
                         {detail && <div className="mt-1 line-clamp-2 max-w-[170px] text-xs leading-4 text-muted-foreground" title={detail}>{detail}</div>}

@@ -85,3 +85,21 @@ describe("isOldMailDay", () => {
     expect(isOldMailDay("2026-12-15", "2026-12-14")).toBe(false);
   });
 });
+
+import { isMailpieceScan, needsScanRead, scannedSenders } from "../../../shared/mailDigest";
+
+describe("envelope scans", () => {
+  it("knows a mailpiece scan from a sender's ad", () => {
+    expect(isMailpieceScan("4178450272-020.jpg")).toBe(true);
+    expect(isMailpieceScan("content-17134.jpg")).toBe(false);
+    expect(isMailpieceScan("logo.png")).toBe(false);
+  });
+  it("reads scans only when some pieces have no sender", () => {
+    expect(needsScanRead({ date: "2026-12-14", count: 4, from: ["A"], missingImages: false })).toBe(true);
+    expect(needsScanRead({ date: "2026-12-14", count: 1, from: ["A"], missingImages: false })).toBe(false);
+  });
+  it("keeps new names only, tidied", () => {
+    expect(scannedSenders(["Capital One", null, "capital one", "  WVU   Medicine ", "unknown", "Chase"], ["Chase"]))
+      .toEqual(["Capital One", "WVU Medicine"]);
+  });
+});

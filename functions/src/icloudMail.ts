@@ -9,7 +9,8 @@
 import { ImapFlow, type SearchObject } from "imapflow";
 import { simpleParser } from "mailparser";
 import { MAX_BODY_CHARS, stripHtml } from "./shared/emailEvents";
-import type { EmailFull, EmailSummary, FolderSearch, MailClient } from "./shared/gmailClient";
+import { MAX_IMAGE_BYTES, type EmailFull, type EmailSummary, type FolderSearch, type MailClient, type MailImage } from "./shared/gmailClient";
+import { isMailpieceScan } from "./shared/mailDigest";
 import { parseMailQuery, type MailQuery } from "./shared/mailQuery";
 import { trackingFromLinks } from "./shared/packages";
 import { LinkNeedsReconnect } from "./gmailLinks";
@@ -21,6 +22,8 @@ const MESSAGE_ID = /^(?:f(\d{1,2})-)?(\d{1,10})$/;
 /** Bytes of one message read for its summary, and for reading it whole. */
 const PEEK_BYTES = 24 * 1024;
 const READ_BYTES = 1024 * 1024;
+// A digest with its envelope scans runs to ~0.5 MB; room for a busy day.
+const IMAGE_READ_BYTES = 4 * 1024 * 1024;
 const MAX_RESULTS = 15;
 
 /** What to ask the server for: the date floor and the words, as IMAP search keys. */
@@ -165,6 +168,28 @@ export async function createIcloudClient(email: string, appPassword: string): Pr
           snippet: body.replace(/\s+/g, " ").slice(0, 300),
           body,
         };
+      });
+    },
+
+    async images(id: string, max: number): Promise<MailImage[]> {
+      const match = MESSAGE_ID.exec(id);
+      if (!match) throw new Error("That isn't a message id.");
+      const path = match[1] === undefined ? "INBOX" : folders[Number(match[1])];
+      if (!path) throw new Error("That isn't a message id.");
+      return inMailbox(path, async () => {
+        const m = await imap.fetchOne(match[2], { uid: true, source: { maxLength: IMAGE_READ_BYTES } }, { uid: true });
+        if (!m || !m.source) return [];
+        const parsed = await simpleParser(m.source);
+        const out: MailImage[] = [];
+        for (const a of parsed.attachments ?? []) {
+          if (out.length >= max) break;
+          const type = (a.contentType ?? "").toLowerCase();
+          if (!a.filename || !isMailpieceScan(a.filename)) continue;
+          if (type !== "image/jpeg" && type !== "image/png") continue;
+          if (a.content.length > MAX_IMAGE_BYTES) continue;
+          out.push({ name: a.filename, mediaType: type, data: a.content.toString("base64") });
+        }
+        return out;
       });
     },
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REVIEW_LABEL_QUERY, gmailLabelQuery, activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
   classifyFedex, classifyUps, mergeCarrier, mergeUsps, normalizeTracking, packageName, packagesByDay, parseFedexTracking,
-  parseUpsTracking, parseUspsTracking, STATUS_TEXT, trackSource, trackingFromLinks, uspsV3r2Entry, type TrackedPackage,
+  parseUpsTracking, parseUspsTracking, STATUS_TEXT, apiState, trackSource, trackingFromLinks, uspsV3r2Entry, type TrackedPackage,
 } from "../../../shared/packages";
 
 const NOW = Date.UTC(2026, 11, 12, 15);
@@ -259,5 +259,16 @@ describe("shippedOn", () => {
   it("names every status in the words stores use", () => {
     expect(STATUS_TEXT.shipped).toBe("Label created");
     expect(STATUS_TEXT.out).toBe("Out for delivery");
+  });
+});
+
+describe("apiState", () => {
+  it("reads the carrier check", () => {
+    expect(apiState(pkg({ checkedAt: NOW }))).toBe("ok");
+    expect(apiState(pkg({ checkedAt: NOW, checkError: "USPS error 403" }))).toBe("failed");
+    expect(apiState(pkg({ carrier: "FedEx", checkedAt: NOW, checkError: "FedEx doesn't know this number yet" }))).toBe("unknown");
+    expect(apiState(pkg({ checkError: "USPS answered with no entry for this number" }))).toBe("unknown");
+    expect(apiState(pkg({}))).toBe("unknown");
+    expect(apiState(pkg({ carrier: "Amazon" }))).toBe("none");
   });
 });

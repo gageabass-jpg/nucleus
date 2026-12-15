@@ -392,6 +392,18 @@ export function mergeCarrier(p: TrackedPackage, u: CarrierResult, source: TrackS
   return next;
 }
 
+/** How the carrier's tracking API is doing for one package: it answered (ok),
+ *  it doesn't know the number yet (unknown), it failed (failed), or there's
+ *  no API for this carrier (none). Not asked yet counts as unknown. */
+export type ApiState = "ok" | "unknown" | "failed" | "none";
+
+export function apiState(p: Pick<TrackedPackage, "carrier" | "checkedAt" | "checkError" | "uspsError">): ApiState {
+  if (!trackSource(p)) return "none";
+  const err = p.checkError ?? p.uspsError;
+  if (err) return /doesn't know|no entry|not found/i.test(err) ? "unknown" : "failed";
+  return p.checkedAt ? "ok" : "unknown";
+}
+
 /** The record after a USPS answer. */
 export const mergeUsps = (p: TrackedPackage, u: CarrierResult, now: number) => mergeCarrier(p, u, "usps", now);
 

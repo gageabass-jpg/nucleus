@@ -442,6 +442,19 @@ async function notifyScheduleDiff(
     }
   }
 
+  // Removed requests → caregiver, for an upcoming day she had (or was asked
+  // for). A day that got a fresh request in the same save was rewritten,
+  // not cancelled, so it sends nothing here.
+  const today = nyTodayIso();
+  const addedDates = new Set([...afterMap.values()].filter((r) => !beforeMap.has(r.id)).map((r) => r.date));
+  const removed: CoverageRequest[] = [];
+  for (const [id, req] of beforeMap) {
+    if (afterMap.has(id)) continue;
+    if (req.date < today || addedDates.has(req.date)) continue;
+    if (req.status !== "pending" && req.status !== "confirmed") continue;
+    removed.push(req);
+  }
+
   // Approving new times on a declined day also confirms it; the change push
   // below says so, so don't send an "accepted" push for it as well.
   for (let i = statusChanges.length - 1; i >= 0; i--) {
@@ -449,7 +462,7 @@ async function notifyScheduleDiff(
   }
 
   if (newPending.length === 0 && statusChanges.length === 0
-    && newProposals.length === 0 && resolvedProposals.length === 0) {
+    && newProposals.length === 0 && resolvedProposals.length === 0 && removed.length === 0) {
     logger.info("No coverage diff to push", { householdId });
     return;
   }
@@ -460,6 +473,7 @@ async function notifyScheduleDiff(
     statusChanges: statusChanges.length,
     newProposals: newProposals.length,
     resolvedProposals: resolvedProposals.length,
+    removed: removed.length,
     statusChangeSummary: statusChanges.map((c) => `${c.req.id}:${c.from}->${c.to}`),
   });
 
@@ -594,6 +608,34 @@ async function notifyScheduleDiff(
           householdId,
           requestId: rp.req.id,
           approved: rp.approved ? "1" : "0",
+        }, householdId);
+      }
+    }
+  }
+
+  // 5. Deleted coverage → caregivers. Three at most per save, so a bulk
+  //    clean-up can't fire a burst.
+  if (removed.length > 0) {
+    const sends = removed.slice(0, 3);
+    for (const req of sends) {
+      await recordNotification(householdId, {
+        kind: "coverage_deleted",
+        title: "Coverage cancelled",
+        body: `${friendlyDate(req.date)} · ${fmtWindow(req)} is no longer needed`,
+        roles: ["supporting"],
+        date: req.date,
+      });
+    }
+    const tokens = await tokensForRoles(householdId, ["supporting"]);
+    if (tokens.length > 0) {
+      for (const req of sends) {
+        await sendToTokens(tokens, {
+          title: "Coverage cancelled",
+          body: `${friendlyDate(req.date)} · ${fmtWindow(req)} is no longer needed`,
+        }, {
+          kind: "coverage_deleted",
+          householdId,
+          requestId: req.id,
         }, householdId);
       }
     }

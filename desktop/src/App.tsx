@@ -737,7 +737,7 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
         await withdrawCoverageChange(householdId, req.id);
       } else if (action === "delete") {
         const when = `${req.startTime}–${req.endTime}`;
-        if (!window.confirm(`Delete this coverage shift (${req.date}, ${when})?\n\n${look.names.D} is not notified.`)) return;
+        if (!window.confirm(`Delete this coverage shift (${req.date}, ${when})?\n\n${look.names.D} gets a notification.`)) return;
         await deleteCoverageRequest(householdId, req.id);
       }
     } catch (e) {

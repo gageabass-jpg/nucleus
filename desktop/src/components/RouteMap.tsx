@@ -267,7 +267,7 @@ export function RouteMap({ result, name, color, t, dark = true, stack }: {
 }
 
 /** How far the cards under the top one show below it. */
-const PEEK = 7;
+const PEEK = 10;
 
 /**
  * Two or more commute cards as one stack: the top card in full, the edges of
@@ -312,7 +312,7 @@ export function CommuteStack({ cards, t, dark }: {
             // the top card's glass header.
             top: "50%", bottom: PEEK * (under - 1 - n),
             left: 10 * (n + 1), right: 10 * (n + 1),
-            opacity: 0.75 - n * 0.2,
+            opacity: 0.95 - n * 0.25,
             zIndex: under - n,
           }}
         />

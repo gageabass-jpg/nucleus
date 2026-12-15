@@ -262,7 +262,7 @@ export function Inspector({
         // up the next person's card. A new day starts the stack over.
         return (
           <CommuteStack
-            key={selected} t={t} dark={dark}
+            key={`commute-${selected}`} t={t} dark={dark}
             cards={maps.map(({ who, r }) => ({
               who, result: r,
               name: who === "G" ? selfName : partnerName,

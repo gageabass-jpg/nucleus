@@ -105,6 +105,45 @@ export function detectCarrier(tracking: string): Carrier {
   return "Other";
 }
 
+/** Shapes only one carrier uses; a number like these is a tracking number wherever it appears. */
+function distinctShape(t: string): boolean {
+  const c = detectCarrier(t);
+  return c === "UPS" || c === "USPS" || c === "Amazon" || /^96\d{20}$/.test(t);
+}
+
+/**
+ * Whether the email shows `tracking` as a tracking number, not as an item, order or
+ * listing number. Bare 10–15 digit numbers (FedEx 12/15, DHL 10) look just like a
+ * store's item or order number (eBay item numbers are 12 digits), so for those at
+ * least one place in the text must name it as tracking: "Tracking", "Track",
+ * "Shipment", "Waybill" close before it, or the links line the scan adds. Numbers
+ * of a shape only one carrier uses pass as they are.
+ */
+export function shownAsTracking(text: string, tracking: string): boolean {
+  if (distinctShape(tracking)) return true;
+  const chars = tracking.split("").map((c) => c.replace(/[^A-Z0-9]/gi, ""));
+  const re = new RegExp(chars.join("[\\s-]?"), "gi");
+  for (const m of text.matchAll(re)) {
+    const before = text.slice(Math.max(0, m.index - 80), m.index);
+    const near = before.slice(-30);
+    if (/(item|order|listing|transaction|invoice|confirmation|account|reference|receipt|model|sku)\s*(number|no\.?|num|#|id)?\s*[:#.-]?\s*$/i.test(near)) continue;
+    if (/track|shipment|waybill|airbill|\bawb\b|package (id|number)/i.test(before)) return true;
+  }
+  return false;
+}
+
+/** Whether the carrier the model named can carry a number of this shape. */
+export function carrierFitsShape(carrier: Carrier | undefined, tracking: string): boolean {
+  if (!carrier || carrier === "Other") return true;
+  const shape = detectCarrier(tracking);
+  if (shape === "Other") return carrier !== "UPS" && carrier !== "FedEx";
+  // A bare 10-digit number reads as DHL but stores reuse such shapes; trust the named carrier only if it can be that long.
+  if (carrier === "FedEx") return /^(\d{12}|\d{15}|96\d{20}|\d{20}|\d{22})$/.test(tracking);
+  if (carrier === "UPS") return shape === "UPS";
+  if (carrier === "USPS") return shape === "USPS" || /^\d{20,22}$/.test(tracking);
+  return true;
+}
+
 /** Most tracking numbers taken from one email's links. */
 const MAX_LINK_TRACKING = 10;
 
@@ -122,8 +161,15 @@ export function trackingFromLinks(html: string): string[] {
     for (let i = 0; i < 3; i++) {
       try { const d = decodeURIComponent(url); if (d === url) break; url = d; } catch { break; }
     }
-    if (!/track|trk/i.test(url)) continue;
-    for (const tok of url.match(/[A-Za-z0-9]{10,34}/g) ?? []) {
+    // Store links carry click-tracking ("_trksid", "trkparms") that isn't a parcel:
+    // drop those before asking whether the link is about tracking a package.
+    const plain = url.replace(/[?&#]_?trk(?:sid|parms|id)=[^&#]*/gi, "");
+    if (!/track|trk/i.test(plain)) continue;
+    // A store's item, listing or order id is not a tracking number (eBay /itm/123…, item=…).
+    const ids = new Set<string>();
+    for (const m of plain.matchAll(/(?:\/itm\/(?:[^/?#]*\/)?|[?&](?:item(?:id)?|itm|listing(?:id)?|order(?:id|number)?|orderNo|transaction(?:id)?)=)([A-Za-z0-9]{6,34})/gi)) ids.add(m[1].toUpperCase());
+    for (const tok of plain.match(/[A-Za-z0-9]{10,34}/g) ?? []) {
+      if (ids.has(tok.toUpperCase())) continue;
       const t = normalizeTracking(tok);
       if (!t || !/^[A-Z0-9]+$/.test(t) || !/\d{6}/.test(t) || out.includes(t)) continue;
       out.push(t);

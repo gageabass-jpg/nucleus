@@ -272,3 +272,30 @@ describe("apiState", () => {
     expect(apiState(pkg({ carrier: "Amazon" }))).toBe("none");
   });
 });
+
+import { carrierFitsShape, shownAsTracking } from "../../../shared/packages";
+
+describe("item numbers are not tracking numbers", () => {
+  it("drops eBay item ids and click-tracking from track links", () => {
+    const html = `<a href="https://www.ebay.com/itm/356123456789?_trksid=p2060353.m2749&amp;trkparms=abc">View item</a>`;
+    expect(trackingFromLinks(html)).toEqual([]);
+  });
+  it("keeps a real carrier number in a track link", () => {
+    const html = `<a href="https://www.fedex.com/fedextrack/?trknbr=773912345678">Track</a>`;
+    expect(trackingFromLinks(html)).toEqual(["773912345678"]);
+  });
+  it("needs a 12-digit number to be labelled as tracking", () => {
+    expect(shownAsTracking("Item number: 356123456789\nShipped via FedEx", "356123456789")).toBe(false);
+    expect(shownAsTracking("FedEx tracking number: 7739 1234 5678", "773912345678")).toBe(true);
+    expect(shownAsTracking("Tracking numbers in this email's links: 773912345678\n\nYour order", "773912345678")).toBe(true);
+  });
+  it("lets numbers of a one-carrier shape through as they are", () => {
+    expect(shownAsTracking("9400111899223397581234", "9400111899223397581234")).toBe(true);
+    expect(shownAsTracking("1Z999AA10123456784", "1Z999AA10123456784")).toBe(true);
+  });
+  it("checks the named carrier against the shape", () => {
+    expect(carrierFitsShape("FedEx", "773912345678")).toBe(true);
+    expect(carrierFitsShape("FedEx", "1Z999AA10123456784")).toBe(false);
+    expect(carrierFitsShape("UPS", "773912345678")).toBe(false);
+  });
+});

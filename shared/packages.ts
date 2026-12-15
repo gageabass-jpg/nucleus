@@ -102,6 +102,34 @@ export function detectCarrier(tracking: string): Carrier {
   return "Other";
 }
 
+/** Most tracking numbers taken from one email's links. */
+const MAX_LINK_TRACKING = 10;
+
+/**
+ * Tracking numbers that an email shows only inside its links ("Track package"
+ * buttons), which the text of the email loses. Only links whose address reads
+ * like tracking (track, trk) are used, decoded up to three times (stores wrap
+ * the carrier's link in their own redirect), and only tokens that can be a
+ * tracking number are kept, upper case, no repeats.
+ */
+export function trackingFromLinks(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    let url = (m[1] ?? m[2] ?? "").replace(/&amp;/gi, "&");
+    for (let i = 0; i < 3; i++) {
+      try { const d = decodeURIComponent(url); if (d === url) break; url = d; } catch { break; }
+    }
+    if (!/track|trk/i.test(url)) continue;
+    for (const tok of url.match(/[A-Za-z0-9]{10,34}/g) ?? []) {
+      const t = normalizeTracking(tok);
+      if (!t || !/^[A-Z0-9]+$/.test(t) || !/\d{6}/.test(t) || out.includes(t)) continue;
+      out.push(t);
+      if (out.length >= MAX_LINK_TRACKING) return out;
+    }
+  }
+  return out;
+}
+
 /** Which carrier's tracking API can be asked about this one, if any. */
 export function trackSource(p: Pick<TrackedPackage, "carrier">): TrackSource | null {
   if (p.carrier === "USPS") return "usps";

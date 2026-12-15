@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REVIEW_LABEL_QUERY, gmailLabelQuery, activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
   classifyFedex, classifyUps, mergeCarrier, mergeUsps, normalizeTracking, packageName, packagesByDay, parseFedexTracking,
-  parseUpsTracking, parseUspsTracking, trackSource, uspsV3r2Entry, type TrackedPackage,
+  parseUpsTracking, parseUspsTracking, trackSource, trackingFromLinks, uspsV3r2Entry, type TrackedPackage,
 } from "../../../shared/packages";
 
 const NOW = Date.UTC(2026, 11, 12, 15);
@@ -228,3 +228,20 @@ describe("uspsV3r2Entry", () => {
   });
 });
 
+
+describe("trackingFromLinks", () => {
+  it("finds a number that is only in a track link, through a store's redirect", () => {
+    const inner = "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400150899561550370000";
+    const html = `<a href="https://www.ebay.com/rover/0/0/0?mpre=${encodeURIComponent(inner)}&amp;x=1">Track package</a>`;
+    expect(trackingFromLinks(html)).toEqual(["9400150899561550370000"]);
+  });
+  it("reads UPS numbers and leaves links that aren't tracking alone", () => {
+    const html = `<a href='https://www.ups.com/track?tracknum=1Z999AA10123456784'>x</a>
+      <a href="https://www.ebay.com/itm/123456789012">item</a><a href="https://www.ebay.com/track?ref=abc">no number</a>`;
+    expect(trackingFromLinks(html)).toEqual(["1Z999AA10123456784"]);
+  });
+  it("gives each number once", () => {
+    const a = `<a href="https://x.com/track/9200190424040717290000">a</a>`;
+    expect(trackingFromLinks(a + a)).toEqual(["9200190424040717290000"]);
+  });
+});

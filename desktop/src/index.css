@@ -245,16 +245,27 @@
   button:not([class]):not([data-day-cell]):not(:disabled):active { scale: 0.98; }
 }
 
-/* Windows draws thick, always-on scrollbars; slim them to a Line-coloured
-   thumb like the overlay ones on a Mac. */
-.platform-win ::-webkit-scrollbar { width: 10px; height: 10px; }
-.platform-win ::-webkit-scrollbar-track { background: transparent; }
-.platform-win ::-webkit-scrollbar-thumb {
-  background: var(--border); border-radius: 5px;
+/* Scroll bars, on every platform: a thin rounded thumb, no track, no arrows.
+   The thumb only shows while the pointer is over the area that scrolls, so a
+   resting window shows none. 8px wide with a 2px clear border, so the visible
+   thumb is 4px (6px under the pointer). Areas with `scrollbar-width: none`
+   (.scrollbar-hide, .day-pager) keep no scroll bar at all. */
+::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb {
+  background-color: transparent; border-radius: 999px;
   border: 2px solid transparent; background-clip: padding-box;
 }
-.platform-win ::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
-.platform-win ::-webkit-scrollbar-corner { background: transparent; }
+:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
+  border-width: 1px;
+}
 
 /* Popover cards pop in from the side their tail points to. */
 @keyframes nucleus-pop-in {
@@ -436,6 +447,19 @@
 @media (prefers-reduced-motion: reduce) {
   .day-pager { scroll-behavior: auto; }
 }
+
+/* The right rail's commute stack (RouteMap.tsx, CommuteStack). The top card's
+   header is the button that brings up the next person's card, which rises in
+   from the deck. Fills backwards only: a forwards fill would make the card a
+   backdrop root (see the Glass notes in CLAUDE.md). */
+.commute-next { border-radius: 16px 16px 0 0; transition: background-color 0.15s ease; }
+.commute-next:hover { background-color: color-mix(in srgb, var(--glass-line) 45%, transparent); }
+.commute-next:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@keyframes commute-in {
+  from { opacity: 0; translate: 0 10px; scale: 0.97; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+.commute-in { animation: commute-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 /* The card of an anchored popover (day, shift, flag). Its wrapper carries the pop
    animation and stays clear; the card is the glass. The 2px coloured top edge

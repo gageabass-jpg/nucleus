@@ -359,27 +359,23 @@ export function TodoList({
                           status === "cancelled" && "text-muted-foreground/55",
                         )}
                       >
-                        <span className="relative inline-block max-w-full">
+                        {/* The strike is a 1px background line on an inline span, with
+                            box-decoration-break: clone, so a title that wraps gets a line
+                            through each of its lines (an absolute line only crossed one). */}
+                        <motion.span
+                          initial={false}
+                          animate={{ backgroundSize: status === "completed" ? "100% 1px" : "0% 1px" }}
+                          transition={reduce ? { duration: 0 } : { duration: 0.28, ease: EASE_OUT, delay: 0.06 }}
+                          style={{
+                            backgroundImage: "linear-gradient(currentColor, currentColor)",
+                            backgroundRepeat: "no-repeat",
+                            backgroundPosition: "0 55%",
+                            WebkitBoxDecorationBreak: "clone",
+                            boxDecorationBreak: "clone",
+                          }}
+                        >
                           {item.title}
-                          <motion.span
-                            aria-hidden="true"
-                            initial={false}
-                            animate={{
-                              scaleX: status === "completed" ? 1 : 0,
-                              opacity: status === "completed" ? 1 : 0,
-                            }}
-                            transition={
-                              reduce
-                                ? { duration: 0 }
-                                : {
-                                    duration: 0.28,
-                                    ease: EASE_OUT,
-                                    delay: 0.06,
-                                  }
-                            }
-                            className="absolute inset-x-0 top-1/2 h-px origin-left bg-current"
-                          />
-                        </span>
+                        </motion.span>
                       </span>
                       {item.detail ? (
                         <span className="shrink-0 text-xs text-muted-foreground/55">

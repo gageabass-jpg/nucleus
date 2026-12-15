@@ -129,6 +129,8 @@ function MailView({ days, today }: { days: MailDay[] | null; today: string }) {
   }
   const from = m.from ?? [];
   const scanned = m.scanned ?? [];
+  // One list: the senders USPS named, then those Claude read off the envelope images.
+  const senders = [...from, ...scanned];
   const unnamed = Math.max(0, (m.count ?? 0) - from.length - scanned.length);
   const earlier = days.filter((d) => d.date < m.date).slice(0, 6);
   return (
@@ -137,28 +139,15 @@ function MailView({ days, today }: { days: MailDay[] | null; today: string }) {
         <span className="font-[family-name:var(--font-display)] text-[28px] font-semibold leading-none tabular-nums">{m.count ?? 0}</span>
         <span className="text-xs text-muted-foreground">{m.count === 1 ? "piece of mail" : "pieces of mail"} · {mailDayName(m.date, today)}</span>
       </div>
-      {from.length > 0 && (
+      {senders.length > 0 && (
         <ul className="m-0 mt-2.5 list-none space-y-0.5 p-0">
-          {from.map((f, i) => (
+          {senders.map((f, i) => (
             <li key={`${f}-${i}`} className="flex items-center gap-2.5 rounded-lg py-1 text-[13px] text-foreground/90">
               <Mail aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{f}</span>
             </li>
           ))}
         </ul>
-      )}
-      {scanned.length > 0 && (
-        <>
-          <p className="m-0 mt-2 text-[11px] text-muted-foreground">Read from the envelope</p>
-          <ul className="m-0 mt-0.5 list-none space-y-0.5 p-0">
-            {scanned.map((f, i) => (
-              <li key={`s-${f}-${i}`} className="flex items-center gap-2.5 rounded-lg py-1 text-[13px] text-foreground/90">
-                <Mail aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{f}</span>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
       {unnamed > 0 && (
         <p className="m-0 mt-2 text-xs leading-4 text-muted-foreground">

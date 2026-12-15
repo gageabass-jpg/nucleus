@@ -1,4 +1,5 @@
 export { askClaude, undoNucleusChange } from "./askClaude";
+export { logStateEdits } from "./editLog";
 export { scanEmailForEvents } from "./emailEvents";
 export { createGmailLink, gmailLinkStart, gmailOAuthCallback, disconnectGmailLink } from "./gmailLinks";
 export { connectIcloudInbox } from "./icloudLinks";

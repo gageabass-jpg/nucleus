@@ -9613,7 +9613,8 @@ async function sendAskClaude(text) {
   _askSetBusy(true);
   let reply;
   try {
-    const fn = firebase.functions().httpsCallable("askClaude");
+    // A package refresh that reads the inboxes can take a couple of minutes.
+    const fn = firebase.functions().httpsCallable("askClaude", { timeout: 300000 });
     const res = await fn({ message, history: _askHistory });
     const data = res && res.data;
     if (data && Array.isArray(data.messages)) _askHistory = data.messages;

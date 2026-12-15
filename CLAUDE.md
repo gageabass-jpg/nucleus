@@ -99,6 +99,11 @@ Kept on purpose: kitchen wall display (+ Pi keypad, now playing, photos, occasio
 - **Today's mail:** `shared/mailDigest.ts` parses each Informed Delivery digest (no model) into `households/{hid}/mail/{YYYY-MM-DD}` = `{count, from[], missingImages, packagesToday}`; kept 14 days; functions write it, admin/partner read it. Where USPS names fewer senders than pieces, Claude vision reads the digest's envelope scans (attachments named `<digits>-<digits>.jpg`, `isMailpieceScan`; the `content-…` images are ads) once per day and count; new names go in `scanned` (`readEnvelopeSenders` in `functions/src/packages.ts`, `MailClient.images`). Phone: the Today card "Mail & packages" opens a sheet (`openPostSheet`, reuses `#eventSheet`) with a Today's mail / Packages toggle; `scanned` names are listed with `from` as one list (Gage asked not to mark which is which).
 - The wall's Post Buddy page still reads the static `post-buddy-data.json`; it does not use the packages collection yet.
 
+## nucleusAI edit history and package tools (Dec 2026)
+
+- **Edit log:** `logStateEdits` (`functions/src/editLog.ts`, an `onDocumentWrittenWithAuthContext` trigger on `state/main`) writes one `households/{hid}/editLog` doc per save that changed the schedule: item-level diff of the dated lists (shifts, on call, events, childcare, coverage, goals...) and a few whole settings (`functions/src/editLogic.ts`, `TRACKED_LISTS` / `TRACKED_FIELDS`), with who (`app` = signed-in user from the auth context; `nucleusAI` = matched to the reply's `nucleusChanges` record; `server` = other jobs). View fields and `imports` are never logged. Kept 45 days. Clients can't read it (no rule = deny); only the functions do.
+- **nucleusAI tools:** `list_recent_edits` and `undo_edit` (item-level undo, refuses with a list of conflicts if anything it touched changed since; `changeIndexes` for part of an entry). `list_packages`, `todays_mail`, `refresh_packages` (carriers only, or `includeEmail` = the full scan), `search_email` / `read_email` (only the caller's own linked inboxes: admin → G links, partner → K). askClaude now carries the Gmail and carrier secrets and a 300 s timeout; both apps call it with a 300 s client timeout. Tests: `tests/editLogic.test.mjs`.
+
 ## Firebase
 
 - **Project ID:** `schedule-buddy-dd2cf`

@@ -27,7 +27,7 @@ const fns = getFunctions(firebaseApp, "us-central1");
 const callAsk = httpsCallable<
   { message: string; history?: AskMessage[]; mode?: AskMode },
   AskResponse
->(fns, "askClaude");
+>(fns, "askClaude", { timeout: 300_000 }); // a package refresh that reads the inboxes can take minutes
 
 /**
  * `mode: "read"` asks the function to withhold every write tool, so the

@@ -3,18 +3,21 @@
 // Fed live from households/{hid}/packages (lib/packages.ts). Each row shows the
 // package's name (its label, else what the email called it), the carrier and
 // the last four digits of the tracking number, and when it comes. Click the
-// name to give it a label; click the date to show that day on the calendar;
-// the cross hides it. The refresh button runs the scan now. Styled like the
-// "Found in email" card above it.
+// name to give it a label; click the carrier line to open the Shipping Board
+// (ShippingBoard.tsx), where a date shows that day on the calendar; the cross
+// hides it. The refresh button runs the scan now: it spins while the scan
+// runs, then shows a check for a few seconds. Styled like the "Found in email"
+// card above it.
 
-import { useId, useState } from "react";
-import { ChevronDown, Package, RefreshCw, X } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { Check, ChevronDown, Package, RefreshCw, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { Palette } from "../theme";
 import {
-  activePackages, arrivalText, calendarDay, checkPackagesNow, hidePackage, maskTracking, MAX_LABEL, packageName,
-  setPackageLabel, type PackageScanResult, type TrackSource, type TrackedPackage,
+  activePackages, arrivalText, checkPackagesNow, hidePackage, maskTracking, MAX_LABEL, packageName,
+  setPackageLabel, type TrackedPackage,
 } from "../lib/packages";
+import { ShippingBoard } from "./ShippingBoard";
 import { AgentDisclosure } from "./ui/todo-list-utils/agent-disclosure";
 import { SPRING_SWAP } from "./ui/todo-list-utils/ease";
 
@@ -28,20 +31,8 @@ interface Props {
 
 const MAX_HEIGHT = 260;
 
-const CARRIER_NAMES: Record<TrackSource, string> = { usps: "USPS", ups: "UPS", fedex: "FedEx" };
-
-/** "UPS checked 2", "FedEx key not set": one note per carrier that had work. */
-function carrierNotes(r: PackageScanResult): string[] {
-  const runs = r.carriers ?? { usps: r.usps };
-  return (Object.keys(CARRIER_NAMES) as TrackSource[]).map((k) => {
-    const c = runs[k];
-    const name = CARRIER_NAMES[k];
-    if (!c) return "";
-    if (c.skipped === `no ${name} key`) return `${name} key not set`;
-    if (c.skipped) return `${name} failed`;
-    return c.checked ? `${name} checked ${c.checked}` : "";
-  });
-}
+/** How long the check mark stays after a scan finishes. */
+const DONE_MS = 2500;
 
 export function PackagesMenu({ householdId, packages, today, palette, onSelectDate }: Props) {
   const reduce = useReducedMotion() ?? false;
@@ -52,7 +43,16 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [checking, setChecking] = useState(false);
+  const [done, setDone] = useState(false);
+  const [boardOpen, setBoardOpen] = useState(false);
+  /** Only problems are shown: a failed scan, label or hide. */
   const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!done) return;
+    const id = window.setTimeout(() => setDone(false), DONE_MS);
+    return () => window.clearTimeout(id);
+  }, [done]);
 
   const save = async (p: TrackedPackage) => {
     setEditing(null);
@@ -62,17 +62,14 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
 
   const checkNow = async () => {
     setChecking(true);
+    setDone(false);
     setNote(null);
     try {
       const r = await checkPackagesNow();
-      const parts = [
-        r.inboxes ? `Read ${r.inboxes} inbox${r.inboxes === 1 ? "" : "es"}` : "No linked inboxes",
-        r.labelled ? `${r.labelled} USPS digest${r.labelled === 1 ? "" : "s"}` : "",
-        r.added ? `${r.added} new` : "nothing new",
-        ...carrierNotes(r),
-        r.failed.length ? `${r.failed.length} inbox${r.failed.length === 1 ? "" : "es"} failed` : "",
-      ].filter(Boolean);
-      setNote(`${parts.join(", ")}.`);
+      if (r.failed.length) {
+        setNote(`${r.failed.length} inbox${r.failed.length === 1 ? "" : "es"} couldn't be read. Reconnect ${r.failed.length === 1 ? "it" : "them"} in Admin Console → Integrations.`);
+      }
+      setDone(true);
       setUserOpen(true);
     } catch (e) {
       setNote(e instanceof Error ? e.message : "The check failed.");
@@ -113,22 +110,25 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
           type="button"
           onClick={checkNow}
           disabled={checking}
-          aria-label="Check email and carriers for packages now"
-          title="Check email, USPS, UPS and FedEx now"
-          className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          aria-label={checking ? "Checking for packages" : done ? "Packages are up to date. Check again" : "Check email and carriers for packages now"}
+          title={done ? "Up to date" : "Check email, USPS, UPS and FedEx now"}
+          className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
         >
-          <RefreshCw className={`size-3.5 ${checking && !reduce ? "animate-spin" : ""}`} />
+          {done ? (
+            <Check aria-hidden="true" strokeWidth={2.5} className="size-3.5 text-accent-foreground" />
+          ) : (
+            <RefreshCw aria-hidden="true" className={`size-3.5 ${checking && !reduce ? "animate-spin" : ""}`} />
+          )}
         </button>
+        <span role="status" className="sr-only">{checking ? "Checking for packages" : done ? "Packages are up to date" : ""}</span>
       </div>
 
       <AgentDisclosure id={`${baseId}-content`} role="region" aria-labelledby={`${baseId}-trigger`} open={open}>
         <div className="scrollbar-hide overflow-y-auto px-2 pb-2" style={{ maxHeight: MAX_HEIGHT }}>
           {note && !checking && <p role="status" className="m-0 px-1.5 pb-1.5 text-xs leading-4 text-muted-foreground">{note}</p>}
-          {checking && <p role="status" className="m-0 px-1.5 pb-1.5 text-xs leading-4 text-muted-foreground">Checking… this takes up to a minute.</p>}
           {list.length ? (
             <ul className="m-0 list-none space-y-0.5 p-0">
               {list.map((p) => {
-                const day = calendarDay(p);
                 return (
                   <li key={p.id} className="group/row flex items-start gap-2.5 rounded-xl px-1.5 py-1 hover:bg-foreground/5">
                     <span aria-hidden="true" className="mt-[3px] h-3.5 w-[3px] shrink-0 rounded-sm" style={{ background: ownerColor(p) }} />
@@ -160,10 +160,10 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
                       )}
                       <button
                         type="button"
-                        disabled={!day}
-                        onClick={() => day && onSelectDate(day)}
-                        title={day ? "Show this day on the calendar" : p.checkError ?? p.uspsError ?? undefined}
-                        className="block w-full truncate rounded-md text-left text-xs tabular-nums text-muted-foreground outline-none enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => setBoardOpen(true)}
+                        aria-haspopup="dialog"
+                        title="Open the Shipping Board"
+                        className="block w-full truncate rounded-md text-left text-xs tabular-nums text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {p.carrier} {maskTracking(p.tracking)} · {arrivalText(p, today)}
                       </button>
@@ -188,6 +188,14 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
           )}
         </div>
       </AgentDisclosure>
+      <ShippingBoard
+        open={boardOpen}
+        onClose={() => setBoardOpen(false)}
+        packages={packages}
+        today={today}
+        palette={palette}
+        onSelectDate={onSelectDate}
+      />
     </section>
   );
 }

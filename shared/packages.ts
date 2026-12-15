@@ -40,6 +40,8 @@ export interface TrackedPackage {
   etaSource?: "email" | TrackSource;
   /** The day it was delivered, YYYY-MM-DD. */
   deliveredOn?: string;
+  /** The day it shipped (label made or handed to the carrier), YYYY-MM-DD, when an email says. */
+  shippedOn?: string;
   /** The latest status in a few words ("Arrived at hub · Charleston, WV"). */
   statusLine?: string;
   /** The person's own name for it. Scans never write this. */
@@ -72,6 +74,7 @@ export interface PackageFinding {
   status?: PackageStatus;
   eta?: string;
   deliveredOn?: string;
+  shippedOn?: string;
   statusLine?: string;
   merchant?: string;
   item?: string;
@@ -189,6 +192,8 @@ export function mergeFinding(existing: TrackedPackage | undefined, f: PackageFin
   if (merchant && !next.merchant) next.merchant = merchant;
   if (item && !next.item) next.item = item;
   if (f.owner && !next.owner) next.owner = f.owner;
+  // The earliest ship day any email gave.
+  if (validIsoDate(f.shippedOn) && (!next.shippedOn || f.shippedOn < next.shippedOn)) next.shippedOn = f.shippedOn;
 
   const status = f.status && PACKAGE_STATUSES.includes(f.status) ? f.status : undefined;
   const forward = status && (RANK[status] > RANK[next.status] || !existing);
@@ -424,6 +429,17 @@ export function activePackages<P extends TrackedPackage>(pkgs: ReadonlyArray<P>,
   return pkgs
     .filter((p) => !p.hidden && (p.status !== "delivered" || daysBetween(p.deliveredOn ?? today, today) <= 2))
     .sort((a, b) => (calendarDay(a) ?? "9999").localeCompare(calendarDay(b) ?? "9999") || a.firstSeenAt - b.firstSeenAt);
+}
+
+/** A status in words, for the Shipping Board: "Label created", "In transit". */
+export const STATUS_WORDS: Record<PackageStatus, string> = {
+  ordered: "Ordered", shipped: "Label created", transit: "In transit", out: "Out for delivery", delivered: "Delivered", exception: "Problem",
+};
+
+/** "Tue, Dec 16" for a YYYY-MM-DD day. */
+export function shortDay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /** "Arriving today", "Due Tue, Dec 16", "Delivered Dec 12": the status for a row. */

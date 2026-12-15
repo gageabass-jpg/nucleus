@@ -245,3 +245,14 @@ describe("trackingFromLinks", () => {
     expect(trackingFromLinks(a + a)).toEqual(["9200190424040717290000"]);
   });
 });
+
+describe("shippedOn", () => {
+  const N = "9400111200008841220745";
+  it("keeps the earliest ship day any email gave", () => {
+    const a = mergeFinding(undefined, { tracking: N, status: "transit", shippedOn: "2026-12-12" }, 1);
+    expect(a.shippedOn).toBe("2026-12-12");
+    expect(mergeFinding(a, { tracking: N, shippedOn: "2026-12-13" }, 2).shippedOn).toBe("2026-12-12");
+    expect(mergeFinding(a, { tracking: N, shippedOn: "2026-12-10" }, 2).shippedOn).toBe("2026-12-10");
+    expect(mergeFinding(a, { tracking: N, shippedOn: "not a day" }, 2).shippedOn).toBe("2026-12-12");
+  });
+});

@@ -114,6 +114,7 @@ const TOOLS: Anthropic.Messages.Tool[] = [
         },
         eta: { type: "string", description: "Expected delivery date, YYYY-MM-DD, when the email gives one. For a range use the last day." },
         deliveredOn: { type: "string", description: "YYYY-MM-DD, when the email says it was delivered." },
+        shippedOn: { type: "string", description: "YYYY-MM-DD the package shipped or its label was made, when the email says (or the email's own date for a \"has shipped\" email)." },
         statusLine: { type: "string", description: "The latest status in under 60 characters, e.g. \"Arrived at USPS facility · Charleston, WV\"." },
         merchant: { type: "string", description: "Who it's from, in a word or two: Amazon, Target, Depop." },
         item: { type: "string", description: "What it is, in under 40 characters, if the email says. No order numbers or prices." },
@@ -199,10 +200,11 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: ScanCt
       if (!status) return refuse(`status must be one of ${PACKAGE_STATUSES.join(", ")}.`);
       const eta = validIsoDate(input.eta) && inWindow(input.eta, ctx.today, 14, 90) ? input.eta : undefined;
       const deliveredOn = validIsoDate(input.deliveredOn) && inWindow(input.deliveredOn, ctx.today, 30, 0) ? input.deliveredOn : undefined;
+      const shippedOn = validIsoDate(input.shippedOn) && inWindow(input.shippedOn, ctx.today, 60, 0) ? input.shippedOn : undefined;
       const finding: PackageFinding = {
         tracking,
         ...(CARRIERS.includes(input.carrier as Carrier) ? { carrier: input.carrier as Carrier } : {}),
-        status, eta, deliveredOn,
+        status, eta, deliveredOn, shippedOn,
         statusLine: typeof input.statusLine === "string" ? input.statusLine : undefined,
         merchant: typeof input.merchant === "string" ? input.merchant : undefined,
         item: typeof input.item === "string" ? input.item : undefined,

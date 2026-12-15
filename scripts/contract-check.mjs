@@ -63,7 +63,7 @@ else pass(`all ${desktopFields.length} desktop fields are in the iOS allowlist`)
 
 // ───────────── CHECK 2 — override shape renders via real generateEvents ─────────────
 console.log("CHECK 2: Mac-shape overrides render through iOS generateEvents()");
-const fns = ["parseISODate", "toISODate", "eachDay", "addDays", "isOnWeekend", "findShift", "parseHM", "compactTime", "templateSlotShift", "personTemplate", "makeEvent", "generationWindow", "generateEvents", "partnerEvents"];
+const fns = ["parseISODate", "toISODate", "eachDay", "addDays", "isOnWeekend", "findShift", "parseHM", "compactTime", "templateSlotShift", "personTemplate", "makeEvent", "generationWindow", "generateEvents", "partnerEvents", "withoutCancelled"];
 let code = fns.map((f) => extractFn(html, f)).join("\n") + "\n";
 const tp = /const\s+TEMPLATE_PAUSED\s*=\s*(true|false)/.exec(html);
 code += "const TEMPLATE_PAUSED = " + (tp ? tp[1] : "false") + ";\n";
@@ -128,6 +128,37 @@ if (failures === 0) {
   if (ovOutside.some((e) => e.startDate === "2026-07-29"))
     pass("self override beyond state.range renders");
   else fail("self override outside state.range did NOT render");
+}
+
+// ───────────── CHECK 3b — Mac-cancelled shifts leave the phone calendar ─────────────
+// The Mac's Cancel shift keeps the entry and adds { date, who, shiftTypeId }
+// to state.cancelledShifts. iOS must not show it as worked.
+console.log("CHECK 3b: cancelled shifts are left out on iOS");
+if (failures === 0) {
+  const runPartner = (stateObj) => { ctx.state = stateObj; return vm.runInContext("partnerEvents()", ctx); };
+  const cancelled = [
+    { date: "2026-06-18", who: "G", shiftTypeId: "st_w7c861", reason: "called-off", at: 1 },
+    { date: "2026-06-20", who: "K", shiftTypeId: "st_w7c861", reason: "traded", at: 1 },
+  ];
+  const g = run({ ...base, cancelledShifts: cancelled, overrides: [
+    { date: "2026-06-18", label: "Evening", shiftTypeId: "st_w7c861" },
+    { date: "2026-06-19", label: "Evening", shiftTypeId: "st_w7c861" },
+  ] });
+  const k = runPartner({ ...base, cancelledShifts: cancelled, overrides: [], partner: { name: "K", shifts: [
+    { date: "2026-06-18", shiftTypeId: "st_w7c861", label: "" },
+    { date: "2026-06-20", shiftTypeId: "st_w7c861", label: "" },
+  ] } });
+  const gOk = !g.some((e) => e.startDate === "2026-06-18") && g.some((e) => e.startDate === "2026-06-19");
+  const kOk = !k.some((e) => e.startDate === "2026-06-20") && k.some((e) => e.startDate === "2026-06-18");
+  if (gOk && kOk) pass("a cancelled shift is hidden for its person only");
+  else fail("cancelled shifts render on iOS (or the wrong person's shift was hidden)");
+
+  // Kaylene's template switched off for one day (partner.templateOff).
+  const kt = runPartner({ ...base, overrides: [], weeklyTemplates: { K: { days: Array(7).fill("st_w7c861") } },
+    partner: { name: "K", shifts: [], templateOff: ["2026-06-18"] } });
+  if (!kt.some((e) => e.startDate === "2026-06-18") && kt.some((e) => e.startDate === "2026-06-19"))
+    pass("partner.templateOff switches Kaylene's template off for that day");
+  else fail("partner.templateOff is ignored on iOS");
 }
 
 // ───────────── CHECK 4 — per-person weekly templates + inline custom times ─────────────

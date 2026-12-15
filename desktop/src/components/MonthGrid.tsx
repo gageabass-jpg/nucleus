@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildMonthGrid, fmtDate, dayKindFromShifts, WEEKDAYS_3, type Shift, type ShiftMap } from "../data";
+import { buildMonthGrid, cancelReasonLabel, fmtDate, dayKindFromShifts, WEEKDAYS_3, type Shift, type ShiftMap } from "../data";
 import type { CalLayout, EventMap, ViewFilter } from "../App";
 import type { Event as SbEvent, HouseholdState, OnCallDay } from "../state";
 import { compactTime, isPaydayOn } from "../state";
@@ -45,6 +45,10 @@ interface Props {
   dark: boolean;
   flat: boolean;
   shifts: ShiftMap;
+  /** Cancelled shifts by date: drawn struck through after the day's shifts. */
+  cancelledShifts?: ShiftMap;
+  /** Right-click on a shift chip (Edit / Cancel / Delete menu). */
+  onShiftContextMenu?: (date: string, shift: Shift, e: React.MouseEvent) => void;
   state: HouseholdState | null;
   viewYear: number;
   viewMonth: number;
@@ -97,7 +101,7 @@ const CARE_COL = "((100% - 24px) / 7)";
 const CARE_STEP = `(${CARE_COL} + 4px)`;
 
 export function MonthGrid({
-  palette, t, dark, flat: _flat, shifts, state, viewYear, viewMonth, selected, today,
+  palette, t, dark, flat: _flat, shifts, cancelledShifts, onShiftContextMenu, state, viewYear, viewMonth, selected, today,
   onSelectDate, onPrev, onNext, onToday, onNewShift, onOpenAskClaude,
   viewFilter, coverageDates, coverageMarks, onOpenShiftDetail, onOpenDayDetail, calLayout, onSetCalLayout, onTimelineSpan, selfName, partnerName,
   eventsByDate, onEditEvent, wvuGames, packagesByDay, dayFlags, onFlagDay, toolbarEnd, stretches, careConfirmedAt,
@@ -699,7 +703,9 @@ export function MonthGrid({
                       // there (or the day has more items than fit) the chips give
                       // up their last row, and whatever is left over folds into a
                       // footer: the hidden people's avatars and a "+N".
-                      const allShifts = dayShifts ?? [];
+                      // Cancelled shifts follow the day's real ones, so they are
+                      // the first to fold into "+N" when the cell is full.
+                      const allShifts = [...(dayShifts ?? []), ...(cancelledShifts?.[key] ?? [])];
                       // The holiday label takes the bottom row, so the chips give up one.
                       const rows = (cover ? 2 : 3) - (holiday ? 1 : 0);
                       const hasMarks = wvuGames.has(key) || !!stretches?.get(key) || !!onCallOn(state, key) || (confirmedCareDates.has(key) && !noCareByDate.has(key));
@@ -737,6 +743,40 @@ export function MonthGrid({
                             const name = s.who === "G" ? selfName : s.who === "K" ? partnerName : daisyName;
                             const st = state?.shiftTypes?.find((x) => x.id === s.shiftTypeId);
                             const hours = st ? `${compactTime(st.start)}–${compactTime(st.end)}` : s.label;
+                            if (s.cancelled) {
+                              // Kept on the calendar, struck through, no hover sweep.
+                              // Any click opens the Restore / Delete menu.
+                              const why = cancelReasonLabel(s.cancelled.reason);
+                              return (
+                                <div
+                                  key={`c${i}`}
+                                  onClick={onShiftContextMenu ? (e) => onShiftContextMenu(key, s, e) : undefined}
+                                  onContextMenu={onShiftContextMenu ? (e) => onShiftContextMenu(key, s, e) : undefined}
+                                  title={`${name} · ${s.label} · Cancelled (${why})${s.cancelled.note ? ` · ${s.cancelled.note}` : ""}`}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 4,
+                                    fontSize: 11,
+                                    fontWeight: 500,
+                                    letterSpacing: "-0.01em",
+                                    padding: "2px 6px",
+                                    borderRadius: 4,
+                                    background: "transparent",
+                                    color: t.text3,
+                                    border: `1px dashed ${t.sep}`,
+                                    borderLeft: `3px solid ${color}`,
+                                    opacity: 0.75,
+                                    overflow: "hidden",
+                                    whiteSpace: "nowrap",
+                                    cursor: onShiftContextMenu ? "pointer" : "default",
+                                  }}
+                                >
+                                  <span style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", textDecoration: "line-through" }}>{s.label}</span>
+                                  <span style={{ flexShrink: 0, fontSize: 9.5, fontWeight: 600 }}>{why}</span>
+                                </div>
+                              );
+                            }
                             // White chip with the person's hue as a left-edge bar
                             // and Ink text (design boards). Hovering the day sweeps
                             // the chip in that hue and swaps the label for who's on.
@@ -745,7 +785,8 @@ export function MonthGrid({
                                 key={`s${i}`}
                                 className="relative"
                                 onClick={onOpenShiftDetail ? (e) => { e.stopPropagation(); onOpenShiftDetail(key, s, e.currentTarget.getBoundingClientRect()); } : undefined}
-                                title={onOpenShiftDetail ? "Shift details" : undefined}
+                                onContextMenu={onShiftContextMenu ? (e) => onShiftContextMenu(key, s, e) : undefined}
+                                title={onOpenShiftDetail ? "Shift details (right-click for more)" : undefined}
                                 style={{
                                   display: "flex",
                                   alignItems: "center",

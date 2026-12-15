@@ -14,6 +14,19 @@ export type DayKind = "g" | "k" | "both" | "off";
 
 export type Who = "G" | "K" | "D";
 
+/** Why a shift was cancelled (kept on the calendar, not deleted). */
+export type CancelReason = "called-in" | "called-off" | "traded";
+
+export const CANCEL_REASONS: ReadonlyArray<{ id: CancelReason; label: string }> = [
+  { id: "called-in", label: "Called in" },
+  { id: "called-off", label: "Called off" },
+  { id: "traded", label: "Traded" },
+];
+
+export function cancelReasonLabel(r: CancelReason | string | undefined): string {
+  return CANCEL_REASONS.find((x) => x.id === r)?.label ?? "Cancelled";
+}
+
 /**
  * Where a rendered shift chip came from in the underlying state. Used to
  * power edit/delete: discrete entries (override/ot/partner) can be mutated
@@ -38,6 +51,9 @@ export interface Shift {
   note?: string;
   /** Where this shift is worked. Falls back to the person's employer. */
   where?: string;
+  /** Set only on shifts from buildCancelledShiftMap: the shift is kept on
+   *  the calendar but nobody works it. */
+  cancelled?: { reason: CancelReason; note?: string; at?: number };
 }
 export type ShiftMap = Record<string, Shift[]>;
 

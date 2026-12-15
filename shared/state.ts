@@ -1,6 +1,6 @@
 // Mirrors households/{id}/state/main — see BRIDGE.md §3.2 for the contract.
 
-import { fmtDate, type ShiftMap, type Who, type Shift, type ShiftSource } from "./schedule";
+import { fmtDate, type ShiftMap, type Who, type Shift, type ShiftSource, type CancelReason } from "./schedule";
 
 export interface ShiftType {
   id: string;
@@ -74,6 +74,22 @@ export interface CaregiverBlackout {
 }
 
 /** Dated shift for a dependent (e.g., Daisy at school). */
+/**
+ * A shift that was cancelled but kept on the calendar (called in, called off,
+ * traded). Keyed by date + who + shiftTypeId so it works for every source
+ * (template, override, OT, partner) without changing the shift entry itself.
+ * Restoring the shift removes the record.
+ */
+export interface CancelledShift {
+  date: string;          // YYYY-MM-DD
+  who: "G" | "K";
+  shiftTypeId: string;
+  reason: CancelReason;
+  note?: string;
+  /** When it was cancelled (ms since epoch). */
+  at: number;
+}
+
 export interface DependentShift {
   date: string;        // YYYY-MM-DD
   shiftTypeId?: string;   // optional, if school has named blocks
@@ -296,7 +312,18 @@ export interface HouseholdState {
   calName: string;
   calView: "schedule" | "fatigue" | "childcare" | "couple";
   selfName: string;
-  partner: { name: string; shifts: PartnerShift[]; onCall?: OnCallDay[] };
+  partner: {
+    name: string;
+    shifts: PartnerShift[];
+    onCall?: OnCallDay[];
+    /** Dates where Kaylene's weekly template is switched off (a recurring
+     *  shift deleted or edited for one day). Gage's one-day changes use
+     *  `overrides`; Kaylene has no override layer, so hers live here. */
+    templateOff?: string[];
+  };
+  /** Shifts kept on the calendar but not worked. buildShiftMap leaves them
+   *  out; buildCancelledShiftMap returns them for display. Allowlisted on iOS. */
+  cancelledShifts?: CancelledShift[];
   caregiverBlackouts: CaregiverBlackout[];
   ui: { calLayout: string; viewMonth: string; viewWeekStart: string };
   /** Dependents (kids, pets, etc) — schedules written by the desktop manager
@@ -564,8 +591,63 @@ export function selfShiftId(state: HouseholdState, dateISO: string): ResolvedSel
  * Build a date → Shift[] map for the visible window from a live HouseholdState.
  * Includes self's recurring + overrides + accepted OT, plus partner's dated
  * shifts. windowFrom/windowTo bracket the calendar view.
+ *
+ * Cancelled shifts (state.cancelledShifts) are left out, so coverage, hours,
+ * commute alerts and nucleusAI all treat them as not worked. Use
+ * buildCancelledShiftMap to draw them.
  */
 export function buildShiftMap(
+  state: HouseholdState,
+  windowFrom: string,
+  windowTo: string,
+): ShiftMap {
+  return splitCancelled(state, buildAllShifts(state, windowFrom, windowTo)).active;
+}
+
+/** Only the cancelled shifts in the window, each with `cancelled` set. */
+export function buildCancelledShiftMap(
+  state: HouseholdState,
+  windowFrom: string,
+  windowTo: string,
+): ShiftMap {
+  if (!state.cancelledShifts?.length) return {};
+  return splitCancelled(state, buildAllShifts(state, windowFrom, windowTo)).cancelled;
+}
+
+/** The cancellation record that matches a shift on a date, if any. */
+export function findCancellation(
+  state: Pick<HouseholdState, "cancelledShifts">,
+  date: string,
+  shift: Pick<Shift, "who" | "shiftTypeId">,
+): CancelledShift | undefined {
+  return (state.cancelledShifts ?? []).find(
+    (c) => c.date === date && c.who === shift.who && c.shiftTypeId === shift.shiftTypeId,
+  );
+}
+
+function splitCancelled(state: HouseholdState, all: ShiftMap): { active: ShiftMap; cancelled: ShiftMap } {
+  const list = state.cancelledShifts ?? [];
+  if (!list.length) return { active: all, cancelled: {} };
+  const active: ShiftMap = {};
+  const cancelled: ShiftMap = {};
+  for (const [date, shifts] of Object.entries(all)) {
+    // Each record cancels one shift, so two identical shifts on a day need
+    // two records.
+    const open = list.filter((c) => c.date === date);
+    for (const s of shifts) {
+      const i = open.findIndex((c) => c.who === s.who && c.shiftTypeId === s.shiftTypeId);
+      if (i >= 0) {
+        const c = open.splice(i, 1)[0];
+        push(cancelled, date, { ...s, cancelled: { reason: c.reason, ...(c.note ? { note: c.note } : {}), at: c.at } });
+      } else {
+        push(active, date, s);
+      }
+    }
+  }
+  return { active, cancelled };
+}
+
+function buildAllShifts(
   state: HouseholdState,
   windowFrom: string,
   windowTo: string,
@@ -619,9 +701,11 @@ export function buildShiftMap(
   // Kaylene's recurring template — same shape as Gage's, no alt-weekend or
   // overrides layer. One-off partner shifts (below) still stack on top.
   const kTmpl = personTemplate(state, "K");
+  const kOff = new Set(state.partner?.templateOff ?? []);
   if (kTmpl) {
     for (let cur = new Date(start); cur <= end; cur.setDate(cur.getDate() + 1)) {
       const key = fmtDate(cur.getFullYear(), cur.getMonth(), cur.getDate());
+      if (kOff.has(key)) continue;
       const dow = cur.getDay();
       const id = templateShiftId(kTmpl, key, dow);
       const label = chipLabel(types, id);

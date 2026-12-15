@@ -36,7 +36,7 @@ import { pendingCoverageNeeds, coverageNeedsSignature } from "./lib/pendingCover
 import { scheduleEndOf } from "./lib/scheduleEnds";
 import { scheduleTasks } from "./lib/scheduleTasks";
 import { useScheduleTasks } from "./hooks/useScheduleTasks";
-import { buildShiftMap, compactTime, expandCustomTemplateTypes, type Event, type HouseholdState } from "./state";
+import { buildShiftMap, buildCancelledShiftMap, compactTime, expandCustomTemplateTypes, type Event, type HouseholdState } from "./state";
 
 export type EventMap = Record<string, Event[]>;
 import { Sidebar } from "./components/Sidebar";
@@ -70,7 +70,10 @@ import { NewRequestModal } from "./components/NewRequestModal";
 import { ShiftDetailPopover } from "./components/ShiftDetailPopover";
 import { DayDetailPopover } from "./components/DayDetailPopover";
 import type { Event as SbEvent } from "./state";
-import { deleteShift } from "./lib/writeShift";
+import { deleteShift, restoreShift } from "./lib/writeShift";
+import { ShiftContextMenu, type ShiftMenuTarget, type ShiftMenuAction } from "./components/ShiftContextMenu";
+import { shiftHasMenu } from "./lib/shiftMenu";
+import { CancelShiftModal, type CancelShiftTarget } from "./components/CancelShiftModal";
 import { toggleChildcareOff } from "./lib/writeChildcareOff";
 import { DayFlagPopover } from "./components/DayFlagPopover";
 import type { AskContext } from "./components/AskClaudePanel";
@@ -230,6 +233,9 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const [shiftDetail, setShiftDetail] = useState<{ date: string; shift: Shift; anchor?: DOMRect | null } | null>(null);
+  // Right-click on a shift: Edit / Cancel / Delete (Restore / Delete when cancelled).
+  const [shiftMenu, setShiftMenu] = useState<ShiftMenuTarget | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelShiftTarget | null>(null);
   const [dayDetail, setDayDetail] = useState<{ date: string; anchor?: DOMRect | null } | null>(null);
   // A popover points at a day cell; once the month moves (a swipe, the arrows)
   // that cell is gone, so close it rather than leave it pointing at nothing.
@@ -341,6 +347,16 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
     const lastOfNext = new Date(viewYear, viewMonth + 2, 0).getDate();
     const to = fmtDate(viewYear, viewMonth + 1, lastOfNext);
     return buildShiftMap(state, from, to);
+  }, [state, viewYear, viewMonth]);
+
+  // Cancelled shifts over the same window: drawn struck through, never
+  // counted as worked (buildShiftMap leaves them out).
+  const cancelledShifts: ShiftMap = useMemo(() => {
+    if (!state?.cancelledShifts?.length) return {};
+    const from = fmtDate(viewYear, viewMonth - 1, 1);
+    const lastOfNext = new Date(viewYear, viewMonth + 2, 0).getDate();
+    const to = fmtDate(viewYear, viewMonth + 1, lastOfNext);
+    return buildCancelledShiftMap(state, from, to);
   }, [state, viewYear, viewMonth]);
 
   // Kaylene's stretches (runs of consecutive days she works), for the fire
@@ -662,9 +678,33 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
     const ok = window.confirm(`${verb}?`);
     if (!ok) return;
     try {
-      await deleteShift(householdId, date, shift.source);
+      await deleteShift(householdId, date, shift.source, shift);
     } catch (e) {
       window.alert(e instanceof Error ? e.message : "Couldn't update the shift.");
+    }
+  };
+
+  const openShiftMenu = (date: string, shift: Shift, e: React.MouseEvent) => {
+    if (!shiftHasMenu(shift)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setShiftDetail(null);
+    setDayDetail(null);
+    setShiftMenu({ date, shift, x: e.clientX, y: e.clientY });
+  };
+
+  const handleShiftMenuAction = (action: ShiftMenuAction) => {
+    const target = shiftMenu;
+    setShiftMenu(null);
+    if (!target) return;
+    const { date, shift } = target;
+    if (action === "edit") handleEditShift(date, shift);
+    else if (action === "cancel") setCancelTarget({ date, shift });
+    else if (action === "delete") void handleDeleteShift(date, shift);
+    else if (action === "restore" && householdId && shift.shiftTypeId && (shift.who === "G" || shift.who === "K")) {
+      restoreShift(householdId, date, shift.who, shift.shiftTypeId).catch((err) => {
+        window.alert(err instanceof Error ? err.message : "Couldn't restore the shift.");
+      });
     }
   };
 
@@ -739,6 +779,8 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
         dark={dark}
         flat={FLAT}
         shifts={shifts}
+        cancelledShifts={cancelledShifts}
+        onShiftContextMenu={openShiftMenu}
         state={state}
         viewYear={viewYear}
         viewMonth={viewMonth}
@@ -793,6 +835,8 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
         t={t}
         dark={dark}
         shifts={shifts}
+        cancelledShifts={cancelledShifts}
+        onShiftContextMenu={openShiftMenu}
         state={state}
         selfName={selfName}
         partnerName={partnerName}
@@ -1065,6 +1109,28 @@ function ManagerApp({ dark, themePref, onSetThemePref, onReady }: ManagerAppProp
               setNewRequestOpen(true);
             }}
             onDelete={() => { const target = shiftDetail; setShiftDetail(null); void handleDeleteShift(target.date, target.shift); }}
+            onCancelShift={shiftHasMenu(shiftDetail.shift) ? () => { const target = shiftDetail; setShiftDetail(null); setCancelTarget({ date: target.date, shift: target.shift }); } : undefined}
+          />
+        )}
+      </ModalPresence>
+      {shiftMenu && (
+        <ShiftContextMenu
+          key={`${shiftMenu.date}-${shiftMenu.x}-${shiftMenu.y}`}
+          target={shiftMenu}
+          t={t}
+          onAction={handleShiftMenuAction}
+          onClose={() => setShiftMenu(null)}
+        />
+      )}
+      <ModalPresence open={!!cancelTarget}>
+        {cancelTarget && (
+          <CancelShiftModal
+            target={cancelTarget}
+            onClose={() => setCancelTarget(null)}
+            palette={palette}
+            t={t}
+            householdId={householdId}
+            state={state}
           />
         )}
       </ModalPresence>

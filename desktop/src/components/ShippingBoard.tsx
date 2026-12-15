@@ -100,7 +100,8 @@ function carrierRow(c: { checked: number; failed: number; skipped?: string; last
   if (c.failed) {
     const err = c.lastError ?? "failed";
     const waiting = /doesn't know|no entry|not found/i.test(err);
-    return { mark: waiting ? "wait" : "bad", text: `${c.checked ? `${c.checked} answered, ` : ""}${c.failed} ${waiting ? "not known yet" : "failed"} · ${err}` };
+    if (waiting) return { mark: "wait", text: c.failed === 1 ? "Tracking ID not yet recognized" : `${c.failed} tracking IDs not yet recognized` };
+    return { mark: "bad", text: `${c.checked ? `${c.checked} answered, ` : ""}${c.failed} failed · ${err}` };
   }
   return c.checked ? { mark: "ok", text: `${c.checked} answered` } : { mark: "none", text: "Nothing to check" };
 }

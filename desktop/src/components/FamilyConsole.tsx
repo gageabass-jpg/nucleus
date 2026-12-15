@@ -26,6 +26,7 @@ import { ConsoleNav, type NavKey, type WallSub } from "./ConsoleNav";
 import { useModalMotion } from "../lib/modalMotion";
 import { RedTrash } from "./RedTrash";
 import { EmployerField } from "./EmployerField";
+import { daisyScheduleSummary } from "../lib/daisySchedule";
 import { subscribeCommuteConfig, setCommuteHome, setCommuteWork, setCommuteCushion, DEFAULT_CUSHION, type CommuteConfig, type CommutePlace } from "../lib/commute";
 
 /** Where the Piper Locke mark in the corner goes (opens in the browser). */
@@ -736,20 +737,20 @@ function PeopleTab(p: {
 
       {/* DEPENDENTS */}
       <Section t={t} label="Dependents" desc="Kids and others whose schedule lives in the household.">
-        {p.daisy ? (
+        {p.daisy || p.state?.weeklyTemplates?.daisy ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
             <div style={rowCard(t)}>
               <PhotoAv who="D" size={34} palette={palette} dark={dark} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{p.daisy.name || "Caregiver"}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{p.daisy?.name || "Daisy"}</div>
                 <div style={{ fontSize: 12, color: t.text2 }}>
-                  School schedule · {p.daisy.shifts?.length ?? 0} class day{(p.daisy.shifts?.length ?? 0) === 1 ? "" : "s"} on file
+                  {daisyScheduleSummary(p.state)} · edit from her row in the sidebar
                 </div>
               </div>
               <RoleChip t={t} role="dependent" />
-              {editBtn("dependent:daisy", p.daisy.name || "Caregiver")}
+              {editBtn("dependent:daisy", p.daisy?.name || "Daisy")}
             </div>
-            {editing === "dependent:daisy" && editor("D", p.daisy.name || "Caregiver", null)}
+            {editing === "dependent:daisy" && editor("D", p.daisy?.name || "Daisy", null)}
           </div>
         ) : (
           <div style={{ fontSize: 12.5, color: t.text3 }}>

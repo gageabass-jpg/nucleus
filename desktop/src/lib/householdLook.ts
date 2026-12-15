@@ -34,12 +34,18 @@ export function lookOf(household: HouseholdMeta | null, state: HouseholdState | 
   }
   const partner = state.partner?.name?.trim() ?? "";
   const caregiver = state.dependents?.daisy?.name?.trim() ?? "";
+  const familyPhotos = household.familyPhotos !== false;
   return {
-    names: { G: state.selfName?.trim() || "Me", K: partner || "Partner", D: caregiver || "Caregiver" },
+    names: { G: state.selfName?.trim() || "Me", K: partner || "Partner", D: caregiver || (familyPhotos ? "Daisy" : "Caregiver") },
     hasPartner: !!partner,
-    hasCaregiver: !!state.dependents?.daisy,
+    // Daisy is part of the household even before `dependents.daisy` exists:
+    // her recurring school week lives in `weeklyTemplates.daisy` on its own.
+    // Keying this on `dependents` alone hid her sidebar row and her tab in the
+    // week editor, so her schedule could be seen on the calendar but never
+    // opened or changed.
+    hasCaregiver: familyPhotos || !!state.dependents?.daisy || !!state.weeklyTemplates?.daisy,
     childcare: household.childcare !== false,
-    familyPhotos: household.familyPhotos !== false,
+    familyPhotos,
   };
 }
 

@@ -92,11 +92,7 @@ export function TemplateEditor({ open, initialPerson, onClose, palette, t, dark,
 
   if (!open) return null;
 
-  const names: Record<TemplatePerson, string> = {
-    G: state?.selfName || "You",
-    K: state?.partner?.name || "Partner",
-    daisy: state?.dependents?.daisy?.name || "Caregiver",
-  };
+  const names: Record<TemplatePerson, string> = { G: look.names.G, K: look.names.K, daisy: look.names.D };
   const draft = drafts[person];
   const setDraft = (patch: Partial<PersonDraft>) =>
     setDrafts((d) => ({ ...d, [person]: { ...d[person], ...patch } }));

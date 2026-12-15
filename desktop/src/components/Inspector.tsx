@@ -515,7 +515,7 @@ export function Inspector({
 
       {/* Month tab — one card: this-month totals, then the week deltas. */}
       {railTab === "month" && (
-        <div style={{ background: "var(--glass-fill-soft)", border: `1px solid var(--glass-line)`, borderRadius: 16, boxShadow: "inset 0 1px 0 var(--glass-edge)", padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ background: "var(--glass-fill-soft)", border: `1px solid var(--glass-line)`, borderRadius: 16, boxShadow: "inset 0 1px 0 var(--glass-edge)", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
           <MonthTotals state={state} palette={palette} t={t} selfName={selfName} partnerName={partnerName} daisyName={daisyName} />
           <div style={{ height: 1, background: t.sep }} />
           <MonthWeekDeltas selected={selected} state={state} t={t} open={weekOpen} onToggle={toggleWeek} />
@@ -921,7 +921,7 @@ function MonthTotals({ state, palette, t, selfName, partnerName, daisyName }: {
       </div>
       {/* Per-person hours — a thin teal magnitude bar per person, not a dot. */}
       {persons.length > 0 ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
           {persons.map((w) => (
             <div key={w} style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <span style={{ width: 56, fontSize: 14, fontWeight: 400, color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flexShrink: 0 }}>{nameFor[w]}</span>

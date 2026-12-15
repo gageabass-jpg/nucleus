@@ -15,7 +15,9 @@ import { Map as MapView, MapMarker, MarkerContent, MarkerTooltip, useMap } from 
 
 /** The map's height when the rail has room; it gives some back (down to MIN_HEIGHT) when it doesn't. */
 const HEIGHT = 200;
-const MIN_HEIGHT = 130;
+const MIN_HEIGHT = 72;
+/** The card's floor: the header (with an exit line) plus the smallest map. */
+const CARD_FLOOR = 94 + MIN_HEIGHT;
 const ROUTE_BLUE = "#3B82F6";
 
 type LatLng = [number, number];
@@ -163,7 +165,7 @@ export function RouteMap({ result, name, color, t, dark = true, stack }: {
         // needs a scroll bar, and the floor here keeps the header + that map whole
         // rather than letting overflow: hidden clip it to nothing.
         display: "flex", flexDirection: "column",
-        flex: "0 1 auto", minHeight: 224,
+        flex: "0 1 auto", minHeight: CARD_FLOOR,
       }}
     >
       {/* Header: who + where on the left (the destination wraps rather than
@@ -296,7 +298,7 @@ export function CommuteStack({ cards, t, dark }: {
         position: "relative",
         // Same give as a lone card (RouteMap's minHeight), plus the edges below it.
         display: "flex", flexDirection: "column",
-        flex: "0 1 auto", minHeight: 224 + PEEK * under,
+        flex: "0 1 auto", minHeight: CARD_FLOOR + PEEK * under,
         paddingBottom: PEEK * under,
       }}
     >
@@ -321,7 +323,7 @@ export function CommuteStack({ cards, t, dark }: {
         key={c.who}
         className={top > 0 ? "commute-in" : undefined}
         data-motion
-        style={{ position: "relative", zIndex: under + 1, display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 224 }}
+        style={{ position: "relative", zIndex: under + 1, display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: CARD_FLOOR }}
       >
         <RouteMap
           result={c.result} name={c.name} color={c.color} t={t} dark={dark}

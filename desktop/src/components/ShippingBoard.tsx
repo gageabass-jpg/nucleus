@@ -13,6 +13,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Info, Mail, Package, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Palette } from "../theme";
 import { computePopoverPos, tailStyleFor, type PopoverPos } from "../lib/popoverPos";
 import { useModalMotion } from "../lib/modalMotion";
@@ -191,6 +192,28 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
   useEffect(() => subscribeMailDays(householdId, setMailDays), [householdId]);
   const [view, setView] = useState<"packages" | "mail">("packages");
   const [info, setInfo] = useState(false);
+  const reduce = useReducedMotion() ?? false;
+  const infoRef = useRef<HTMLDivElement>(null);
+  const infoBtnRef = useRef<HTMLButtonElement>(null);
+  // While the status popover is open, Escape and a click elsewhere close it, not the board.
+  useEffect(() => {
+    if (!info) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setInfo(false);
+      infoBtnRef.current?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (infoRef.current?.contains(t) || infoBtnRef.current?.contains(t)) return;
+      setInfo(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onDown, true);
+    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("pointerdown", onDown, true); };
+  }, [info]);
 
   /** The inbox side: the package owner's linked inboxes (any, when no owner is known). */
   const emailMark = (p: TrackedPackage): { mark: "ok" | "bad" | "none"; why: string } => {
@@ -254,7 +277,9 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
             <span className="flex-1 text-xs tabular-nums text-muted-foreground">{view === "packages" ? packages.length : ""}</span>
             {issues && (
               <button
+                ref={infoBtnRef}
                 type="button"
+                aria-haspopup="dialog"
                 aria-expanded={info}
                 aria-controls="shipping-board-info"
                 onClick={() => setInfo(!info)}
@@ -291,44 +316,6 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
             ))}
           </div>
 
-          {info && (
-            <section id="shipping-board-info" aria-label="API and email status" className="mx-2 mb-2 rounded-xl bg-foreground/[0.04] px-3 py-2.5 text-xs">
-              <h3 className="m-0 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Carrier APIs</h3>
-              <dl className="m-0 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-                {CARRIERS.map(([k, name]) => {
-                  const r = carrierRow(carriers[k]);
-                  return (
-                    <div key={k} className="contents">
-                      <dt className="text-muted-foreground">{name}</dt>
-                      <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
-                        <StatusMark mark={r.mark} />
-                        <span className="truncate" title={r.text}>{r.text}</span>
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-              <h3 className="m-0 mt-2.5 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Email</h3>
-              {links?.length ? (
-                <dl className="m-0 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-                  {links.map((l) => (
-                    <div key={l.id} className="contents">
-                      <dt className="text-muted-foreground">{l.provider === "icloud" ? "iCloud" : "Gmail"}</dt>
-                      <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
-                        <StatusMark mark={l.status === "active" ? "ok" : "bad"} />
-                        <span className="truncate" title={l.lastError ?? l.email}>
-                          {l.email}{l.status === "active" ? "" : " · needs reconnecting"}
-                        </span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="m-0 text-muted-foreground">{links ? "No inbox linked. Link one in Integrations." : "Checking…"}</p>
-              )}
-              {scan.lastRun?.at && <p className="m-0 mt-2 text-[11px] text-muted-foreground">Last scan: {updatedText(scan.lastRun.at).replace(/^Updated /, "")}</p>}
-            </section>
-          )}
 
           {view === "mail" ? <MailView days={mailDays} today={today} /> : packages.length ? (
             <ul className="scrollbar-hide m-0 max-h-[min(460px,70vh)] list-none space-y-1 overflow-y-auto px-2 pb-2">
@@ -393,6 +380,60 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
             <p className="m-0 px-4 pb-4 text-[13px] text-muted-foreground">Nothing on its way.</p>
           )}
         </div>
+        {/* The status popover drops from the info button, over the board (outside the card, so it isn't clipped). */}
+        <AnimatePresence>
+          {info && (
+            <motion.div
+              ref={infoRef}
+              role="dialog"
+              aria-label="API and email status"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.96 }}
+              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.97 }}
+              transition={reduce ? { duration: 0.12 } : { type: "spring", stiffness: 520, damping: 34, mass: 0.7 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-pop absolute right-2 top-[46px] z-10 w-[min(360px,calc(100%-16px))] origin-top-right rounded-xl border border-border/70 bg-popover text-popover-foreground shadow-2xl"
+            >
+              <span aria-hidden="true" className="absolute -top-[6px] right-[42px] size-3 rotate-45 rounded-[2px] border-l border-t border-border/70 bg-popover" />
+              <section id="shipping-board-info" aria-label="API and email status" className="px-3 py-2.5 text-xs">
+                <h3 className="m-0 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Carrier APIs</h3>
+                <dl className="m-0 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+                  {CARRIERS.map(([k, name]) => {
+                    const r = carrierRow(carriers[k]);
+                    return (
+                      <div key={k} className="contents">
+                        <dt className="text-muted-foreground">{name}</dt>
+                        <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
+                          <StatusMark mark={r.mark} />
+                          <span className="truncate" title={r.text}>{r.text}</span>
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <h3 className="m-0 mt-2.5 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Email</h3>
+                {links?.length ? (
+                  <dl className="m-0 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+                    {links.map((l) => (
+                      <div key={l.id} className="contents">
+                        <dt className="text-muted-foreground">{l.provider === "icloud" ? "iCloud" : "Gmail"}</dt>
+                        <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
+                          <StatusMark mark={l.status === "active" ? "ok" : "bad"} />
+                          <span className="truncate" title={l.lastError ?? l.email}>
+                            {l.email}{l.status === "active" ? "" : " · needs reconnecting"}
+                          </span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="m-0 text-muted-foreground">{links ? "No inbox linked. Link one in Integrations." : "Checking…"}</p>
+                )}
+                {scan.lastRun?.at && <p className="m-0 mt-2 text-[11px] text-muted-foreground">Last scan: {updatedText(scan.lastRun.at).replace(/^Updated /, "")}</p>}
+              </section>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

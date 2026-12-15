@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REVIEW_LABEL_QUERY, gmailLabelQuery, activePackages, arrivalText, calendarDay, classifyUsps, cleanLabel, detectCarrier, isStale, maskTracking, mergeFinding,
   classifyFedex, classifyUps, mergeCarrier, mergeUsps, normalizeTracking, packageName, packagesByDay, parseFedexTracking,
-  parseUpsTracking, parseUspsTracking, trackSource, trackingFromLinks, uspsV3r2Entry, type TrackedPackage,
+  parseUpsTracking, parseUspsTracking, STATUS_TEXT, trackSource, trackingFromLinks, uspsV3r2Entry, type TrackedPackage,
 } from "../../../shared/packages";
 
 const NOW = Date.UTC(2026, 11, 12, 15);
@@ -243,5 +243,21 @@ describe("trackingFromLinks", () => {
   it("gives each number once", () => {
     const a = `<a href="https://x.com/track/9200190424040717290000">a</a>`;
     expect(trackingFromLinks(a + a)).toEqual(["9200190424040717290000"]);
+  });
+});
+
+describe("shippedOn", () => {
+  it("keeps the earliest day an email says it shipped", () => {
+    let p = mergeFinding(undefined, { tracking: "9400111200008841220745", status: "shipped", shippedOn: "2026-12-10" }, NOW);
+    expect(p.shippedOn).toBe("2026-12-10");
+    p = mergeFinding(p, { tracking: p.tracking, status: "transit", shippedOn: "2026-12-11" }, NOW + 1);
+    expect(p.shippedOn).toBe("2026-12-10");
+    p = mergeFinding(p, { tracking: p.tracking, status: "transit", shippedOn: "2026-12-09" }, NOW + 2);
+    expect(p.shippedOn).toBe("2026-12-09");
+    expect(mergeFinding(p, { tracking: p.tracking, shippedOn: "2026-02-30" }, NOW + 3).shippedOn).toBe("2026-12-09");
+  });
+  it("names every status in the words stores use", () => {
+    expect(STATUS_TEXT.shipped).toBe("Label created");
+    expect(STATUS_TEXT.out).toBe("Out for delivery");
   });
 });

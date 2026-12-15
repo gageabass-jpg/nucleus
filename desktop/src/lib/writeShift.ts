@@ -1,5 +1,5 @@
-import { compactTime, type HouseholdState, type OTShift, type PartnerShift, type DependentShift, type Override } from "../state";
-import type { ShiftSource } from "../data";
+import { compactTime, type HouseholdState, type OTShift, type PartnerShift, type DependentShift, type Override, type CancelledShift } from "../state";
+import type { CancelReason, ShiftSource } from "../data";
 import { crossesMidnight, generateShiftTypeId } from "./writeShiftTypes";
 import { readHouseholdState, writeHouseholdState } from "./householdState";
 
@@ -178,6 +178,8 @@ export async function deleteShift(
   householdId: string,
   dateISO: string,
   source: ShiftSource,
+  /** The shift's person and type, so a cancellation record for it goes too. */
+  shift?: { who: "G" | "K" | "D"; shiftTypeId?: string },
 ): Promise<void> {
   const current = await readState(householdId);
   const next: HouseholdState = {
@@ -186,6 +188,9 @@ export async function deleteShift(
     overrides: [...(current.overrides ?? [])],
     partner: { ...current.partner, shifts: [...(current.partner?.shifts ?? [])] },
   };
+  if (shift && current.cancelledShifts?.length) {
+    next.cancelledShifts = withoutCancellation(current.cancelledShifts, dateISO, shift.who, shift.shiftTypeId);
+  }
 
   switch (source.kind) {
     case "ot":
@@ -283,4 +288,59 @@ export async function editShift(
   }
 
   await writeState(householdId, current, next);
+}
+
+/** The list with the first record for this date/person/type taken out. */
+function withoutCancellation(
+  list: CancelledShift[],
+  date: string,
+  who: string,
+  shiftTypeId: string | undefined,
+): CancelledShift[] {
+  const i = list.findIndex((c) => c.date === date && c.who === who && c.shiftTypeId === shiftTypeId);
+  if (i < 0) return list;
+  return [...list.slice(0, i), ...list.slice(i + 1)];
+}
+
+export interface CancelShiftInput {
+  date: string;
+  who: "G" | "K";
+  shiftTypeId: string;
+  reason: CancelReason;
+  note?: string;
+}
+
+/**
+ * Mark a shift cancelled without deleting it. The shift entry (or the template
+ * day) stays as it is; a record in state.cancelledShifts says nobody works it.
+ * Cancelling an already-cancelled shift updates its reason.
+ */
+export async function cancelShift(householdId: string, input: CancelShiftInput): Promise<void> {
+  if (!input.shiftTypeId) throw new WriteShiftError("This shift can't be cancelled.");
+  const current = await readState(householdId);
+  const list = withoutCancellation(current.cancelledShifts ?? [], input.date, input.who, input.shiftTypeId);
+  const note = input.note?.trim();
+  const record: CancelledShift = {
+    date: input.date,
+    who: input.who,
+    shiftTypeId: input.shiftTypeId,
+    reason: input.reason,
+    ...(note ? { note } : {}),
+    at: Date.now(),
+  };
+  await writeState(householdId, current, { ...current, cancelledShifts: [...list, record] });
+}
+
+/** Undo a cancellation: the shift counts as worked again. */
+export async function restoreShift(
+  householdId: string,
+  date: string,
+  who: "G" | "K",
+  shiftTypeId: string,
+): Promise<void> {
+  const current = await readState(householdId);
+  const list = current.cancelledShifts ?? [];
+  const next = withoutCancellation(list, date, who, shiftTypeId);
+  if (next === list) return;
+  await writeState(householdId, current, { ...current, cancelledShifts: next });
 }

@@ -43,6 +43,8 @@ interface Props {
   onHandOff: () => void;
   onAsk: () => void;
   onDelete: () => void;
+  /** Cancel the shift (kept, marked cancelled). Omitted for read-only shifts. */
+  onCancelShift?: () => void;
 }
 
 function enteredDate(shift: Shift): Date | null {
@@ -67,7 +69,7 @@ function durStr(min: number): string { const h = Math.floor(min / 60), m = min %
 export function ShiftDetailPopover({
   open, onClose, shift, date, who, dayShifts, anchor, t, palette, dark, state, events,
   householdName, selfName, partnerName, isCoverageGap, stretch,
-  onEdit, onHandOff, onAsk, onDelete,
+  onEdit, onHandOff, onAsk, onDelete, onCancelShift,
 }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   // Position synchronously from an estimate so the box is visible on the first
@@ -234,6 +236,7 @@ export function ShiftDetailPopover({
             </button>
             <button type="button" onClick={onEdit} style={hairlineBtn}>Edit</button>
             <button type="button" onClick={onHandOff} style={hairlineBtn}>Hand it off</button>
+            {onCancelShift && <button type="button" onClick={onCancelShift} style={hairlineBtn}>Cancel</button>}
             <button
               type="button"
               aria-label="Delete shift"

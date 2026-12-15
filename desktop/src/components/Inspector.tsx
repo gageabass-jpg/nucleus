@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { dayKindFromShifts, MONTHS_LONG, WEEKDAYS_3, type Shift, type ShiftMap } from "../data";
+import { cancelReasonLabel, dayKindFromShifts, MONTHS_LONG, WEEKDAYS_3, type Shift, type ShiftMap } from "../data";
 import { buildShiftMap, compactTime, type Event as SbEvent, type HouseholdState } from "../state";
 import { personColor, rgba, BRAND_FONT, type Palette, type ThemeTokens } from "../theme";
 import { BrandMark } from "./BrandMark";
@@ -34,6 +34,10 @@ interface Props {
   t: ThemeTokens;
   dark: boolean;
   shifts: ShiftMap;
+  /** Cancelled shifts by date, listed struck through under the day's shifts. */
+  cancelledShifts?: ShiftMap;
+  /** Right-click on a shift row (Edit / Cancel / Delete menu). */
+  onShiftContextMenu?: (date: string, shift: Shift, e: React.MouseEvent) => void;
   /** Kaylene's stretches by date, for the fire beside her hours. */
   stretches?: Map<string, StretchDay>;
   /** "Leave by" results keyed `${date}_${who}` (lib/commute.ts). */
@@ -67,7 +71,7 @@ interface Props {
 
 
 export function Inspector({
-  selected, palette, t, dark, shifts: allShifts, stretches, commute, state, selfName, partnerName,
+  selected, palette, t, dark, shifts: allShifts, cancelledShifts, onShiftContextMenu, stretches, commute, state, selfName, partnerName,
   onEditShift, onDeleteShift, onOpenShiftDetail, events, eventsByDate, onAddEvent, onEditEvent, onSendCoverageForDay: _onSendCoverageForDay,
   onToggleChildcareOff: _onToggleChildcareOff,
   onOpenScheduleBlock, reminderUpdate, reminderCaregiver, coverageNeedsCount = 0,
@@ -160,7 +164,7 @@ export function Inspector({
   const nextRel = relativeDay(nextDate, _todayIso);
   const cardProps = {
     state, palette, t, dark, selfName, partnerName, daisyName, stretches, commute,
-    onEditShift, onDeleteShift, onOpenShiftDetail,
+    onEditShift, onDeleteShift, onOpenShiftDetail, onShiftContextMenu,
   };
 
   return (
@@ -231,6 +235,7 @@ export function Inspector({
             pager={{ dir: "next", label: nextRel ?? "Next day", onClick: (e) => goToPage(1, e.detail === 0) }}
             {...cardProps}
             shifts={allShifts[selected]}
+            cancelled={cancelledShifts?.[selected]}
             wvuGame={wvuGames.get(selected)}
           />
         </div>
@@ -241,6 +246,7 @@ export function Inspector({
             pager={{ dir: "prev", label: selectedRel ?? shortDate(selected), onClick: (e) => goToPage(0, e.detail === 0) }}
             {...cardProps}
             shifts={allShifts[nextDate]}
+            cancelled={cancelledShifts?.[nextDate]}
             wvuGame={wvuGames.get(nextDate)}
           />
         </div>
@@ -551,14 +557,15 @@ export function Inspector({
  * rather than reading the selection, and keeps its own edit-tray state.
  */
 function DayCard({
-  date, eyebrow, pager, shifts, wvuGame, state, palette, t, dark, selfName, partnerName, daisyName,
-  stretches, commute, onEditShift, onDeleteShift, onOpenShiftDetail,
+  date, eyebrow, pager, shifts, cancelled, wvuGame, state, palette, t, dark, selfName, partnerName, daisyName,
+  stretches, commute, onEditShift, onDeleteShift, onOpenShiftDetail, onShiftContextMenu,
 }: {
   date: string;
   /** "Tomorrow", "Today": set before the date when the card is that day. */
   eyebrow?: string | null;
   pager: { dir: "next" | "prev"; label: string; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void };
   shifts: Shift[] | undefined;
+  cancelled?: Shift[];
   wvuGame?: WvuGame;
   state: HouseholdState | null;
   palette: Palette;
@@ -572,6 +579,7 @@ function DayCard({
   onEditShift?: (date: string, shift: Shift) => void;
   onDeleteShift?: (date: string, shift: Shift) => void;
   onOpenShiftDetail?: (date: string, shift: Shift, anchor?: DOMRect) => void;
+  onShiftContextMenu?: (date: string, shift: Shift, e: React.MouseEvent) => void;
 }) {
   const look = useHouseholdLook();
   const [y, m, d] = date.split("-").map(Number);
@@ -665,6 +673,7 @@ function DayCard({
               key={i}
               onClick={(e) => onOpenShiftDetail?.(date, s, e.currentTarget.getBoundingClientRect())}
               onDoubleClick={() => hasActions && setRevealedIdx(revealed ? null : i)}
+              onContextMenu={onShiftContextMenu ? (e) => onShiftContextMenu(date, s, e) : undefined}
               title={hasActions ? "Double-click to reveal edit/delete" : undefined}
               style={{
                 display: "flex",
@@ -761,7 +770,43 @@ function DayCard({
             </div>
           );
         })}
-        {(!shifts || shifts.length === 0) && (
+        {(cancelled ?? []).map((s, i) => {
+          // Cancelled: kept for the record, struck through, no leave-by.
+          // Click or right-click for Restore / Delete.
+          const stype = state?.shiftTypes.find((x) => x.id === s.shiftTypeId);
+          const why = s.cancelled ? cancelReasonLabel(s.cancelled.reason) : "Cancelled";
+          const open = onShiftContextMenu ? (e: React.MouseEvent) => onShiftContextMenu(date, s, e) : undefined;
+          return (
+            <div
+              key={`c${i}`}
+              onClick={open}
+              onContextMenu={open}
+              title={s.cancelled?.note ? `${why}: ${s.cancelled.note}` : `Cancelled: ${why}`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "11px 2px",
+                borderTop: `1px solid ${t.sep}`,
+                cursor: open ? "pointer" : "default",
+                color: t.text3,
+              }}
+            >
+              <span style={{ width: 4, alignSelf: "stretch", minHeight: 22, borderRadius: 2, background: personColor(s.who, palette), opacity: 0.4, flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {s.who === "G" ? selfName : partnerName}
+                <span style={{ fontWeight: 400 }}> · {why}</span>
+                {s.cancelled?.note && (
+                  <div style={{ fontSize: 12, fontWeight: 400, marginTop: 2, whiteSpace: "normal", lineHeight: 1.35 }}>{s.cancelled.note}</div>
+                )}
+              </div>
+              <span style={{ fontSize: 14, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0, textDecoration: "line-through" }}>
+                {stype ? `${compactTime(stype.start)} – ${compactTime(stype.end)}` : s.label}
+              </span>
+            </div>
+          );
+        })}
+        {(!shifts || shifts.length === 0) && (!cancelled || cancelled.length === 0) && (
           <div style={{ fontSize: 12, color: t.text3, padding: "12px 2px", borderTop: `1px solid ${t.sep}` }}>{look.hasPartner ? "Free day. Plan something together." : "Nothing scheduled."}</div>
         )}
       </div>

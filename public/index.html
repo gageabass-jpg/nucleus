@@ -11644,6 +11644,10 @@ function mergeStateFromFirestore(data) {
     // No-childcare days (caregiver scheduled off), authored on the Mac. Preserve
     // so a full iOS save can't silently delete them.
     childcareOff: Array.isArray(data.childcareOff) ? data.childcareOff : [],
+    // Shifts cancelled on the Mac (called in / called off / traded):
+    // [{ date, who "G"|"K", shiftTypeId, reason, note?, at }]. The shift stays
+    // in its own list; generateEvents / partnerEvents leave it out.
+    cancelledShifts: Array.isArray(data.cancelledShifts) ? data.cancelledShifts : [],
     _migrations: Array.isArray(data._migrations) ? data._migrations.slice() : [],
   };
   // Guard against the silent cross-client drop bug: if Firestore holds a
@@ -12533,7 +12537,22 @@ function generateEvents() {
       ? a.startTime.localeCompare(b.startTime)
       : a.startDate.localeCompare(b.startDate)
   );
-  return events;
+  return withoutCancelled(events, "G");
+}
+
+// A cancelled shift (state.cancelledShifts, set on the Mac) is not worked, so
+// it leaves the calendar, the totals and the coverage check. One record takes
+// out one shift: the same person, date and shift type.
+function withoutCancelled(events, who) {
+  const list = (state.cancelledShifts || []).filter(c => c && c.who === who);
+  if (!list.length) return events;
+  const open = list.map(c => c.date + "|" + c.shiftTypeId);
+  return events.filter(e => {
+    const i = open.indexOf(e.startDate + "|" + e.shiftTypeId);
+    if (i < 0) return true;
+    open.splice(i, 1);
+    return false;
+  });
 }
 
 function makeEvent(date, shift, label, kind, pending) {
@@ -12579,7 +12598,7 @@ function partnerEvents() {
     if (!shift) continue;
     out.push(makeEvent(d, shift, row.label || shift.name, "partner", row.pending));
   }
-  return out;
+  return withoutCancelled(out, "K");
 }
 
 // ---------- Daisy (caregiver) event generation ----------

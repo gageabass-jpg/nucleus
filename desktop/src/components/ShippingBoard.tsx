@@ -1,23 +1,29 @@
 // "Shipping Board" — every package on its way, opened from a row of the
 // sidebar's Packages card. Each package shows who it's from (or its label),
 // what it is, the carrier and the last four digits of its tracking number,
-// when it shipped, when it should arrive and its latest status. The package
+// when it shipped, when it should arrive and its latest status, then whether
+// its two sources work: the carrier's tracking API and the email inbox it
+// came from (a check, an X, or a ? while the carrier doesn't know the number
+// yet; the reason is in the tooltip). The package
 // it was opened from is marked and scrolled to. Click a date to show that day
 // on the calendar.
 //
 // Anchored beside the card like the day and shift popovers (glass-pop, tail,
 // pop-in, Escape closes), so it opens to the right of the sidebar.
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Package } from "lucide-react";
 import type { Palette } from "../theme";
 import { computePopoverPos, tailStyleFor, type PopoverPos } from "../lib/popoverPos";
 import { useModalMotion } from "../lib/modalMotion";
+import { subscribeInboxLinks, type InboxLink } from "../lib/emailInboxes";
+import { CheckCircleIcon, QuestionIcon, XSquareIcon } from "./ui/status-glyphs";
 import {
-  arrivalText, calendarDay, maskTracking, packageName, STATUS_TEXT, type PackageStatus, type TrackedPackage,
+  apiState, arrivalText, calendarDay, maskTracking, packageName, STATUS_TEXT, type PackageStatus, type TrackedPackage,
 } from "../lib/packages";
 
 interface Props {
+  householdId: string;
   packages: ReadonlyArray<TrackedPackage>;
   /** The package it was opened from: marked and scrolled to. */
   focusId: string | null;
@@ -30,6 +36,27 @@ interface Props {
 }
 
 const WIDTH = 440;
+
+/** Green, red and yellow, as asked for these marks: the one place the board
+ *  uses red and yellow. Each is a shade that reads on Paper and on Ink. */
+const OK = "text-accent-foreground";
+const BAD = "text-[#DC2626] dark:text-[#F87171]";
+const WAIT = "text-[#B7791F] dark:text-[#FACC15]";
+
+/** "API ✓" / "Email ✗": a word and its mark, the reason in the tooltip. */
+function Source({ label, mark, why }: { label: string; mark: "ok" | "bad" | "wait" | "none"; why: string }) {
+  const icon: ReactNode =
+    mark === "ok" ? <CheckCircleIcon size={13} className={OK} />
+      : mark === "bad" ? <XSquareIcon size={13} className={BAD} />
+      : mark === "wait" ? <QuestionIcon size={13} className={WAIT} />
+      : <span className="text-muted-foreground">–</span>;
+  return (
+    <span className="inline-flex items-center gap-1" title={why} aria-label={`${label}: ${why}`}>
+      <span aria-hidden="true">{label}</span>
+      <span aria-hidden="true" className="inline-flex">{icon}</span>
+    </span>
+  );
+}
 
 /** "Mon, Dec 14" for a YYYY-MM-DD day. */
 function day(iso: string): string {
@@ -50,11 +77,31 @@ function pillClass(s: PackageStatus): string {
   return "bg-accent text-accent-foreground";
 }
 
-export function ShippingBoard({ packages, focusId, anchor, today, palette, onSelectDate, onClose }: Props) {
+export function ShippingBoard({ householdId, packages, focusId, anchor, today, palette, onSelectDate, onClose }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   const focusRef = useRef<HTMLLIElement>(null);
   const [pos, setPos] = useState<PopoverPos | null>(() => (anchor ? computePopoverPos(anchor, WIDTH, 360) : null));
   const mm = useModalMotion(true, onClose);
+  const [links, setLinks] = useState<InboxLink[] | null>(null);
+  useEffect(() => subscribeInboxLinks(householdId, setLinks), [householdId]);
+
+  /** The inbox side: the package owner's linked inboxes (any, when no owner is known). */
+  const emailMark = (p: TrackedPackage): { mark: "ok" | "bad" | "none"; why: string } => {
+    if (!links) return { mark: "none", why: "Checking inboxes…" };
+    const mine = links.filter((l) => !p.owner || l.ownerCode === p.owner);
+    if (!mine.length) return { mark: "bad", why: "No inbox linked for this person" };
+    const broken = mine.filter((l) => l.status !== "active");
+    if (broken.length === mine.length) return { mark: "bad", why: "Inbox needs reconnecting in Integrations" };
+    return { mark: "ok", why: broken.length ? "Reading email (another inbox needs reconnecting)" : "Reading email" };
+  };
+  const apiMark = (p: TrackedPackage): { mark: "ok" | "bad" | "wait" | "none"; why: string } => {
+    const s = apiState(p);
+    const err = p.checkError ?? p.uspsError;
+    if (s === "none") return { mark: "none", why: `${p.carrier} has no tracking API in Nucleus` };
+    if (s === "ok") return { mark: "ok", why: `${p.carrier} tracking answered` };
+    if (s === "failed") return { mark: "bad", why: err ?? "Carrier check failed" };
+    return { mark: "wait", why: err ?? `${p.carrier} hasn't been asked yet` };
+  };
 
   useLayoutEffect(() => {
     if (!anchor) return;
@@ -142,11 +189,10 @@ export function ShippingBoard({ packages, focusId, anchor, today, palette, onSel
                           </dd>
                           <dt className="text-muted-foreground">Status</dt>
                           <dd className="m-0 truncate text-left text-foreground/90" title={p.statusLine}>{p.statusLine || arrivalText(p, today)}</dd>
-                          {p.checkError && (
-                            <dd className="col-start-2 m-0 truncate text-[11px] text-muted-foreground" title={p.checkError}>
-                              Carrier check failed: {p.checkError}
-                            </dd>
-                          )}
+                          <dd className="col-start-2 m-0 mt-0.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                            <Source label="API" {...apiMark(p)} />
+                            <Source label="Email" {...emailMark(p)} />
+                          </dd>
                         </dl>
                       </div>
                     </div>

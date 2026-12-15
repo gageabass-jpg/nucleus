@@ -211,6 +211,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
       {createPortal(<ModalPresence open={!!board}>
         {board && (
           <ShippingBoard
+            householdId={householdId}
             packages={list}
             focusId={board.focusId}
             anchor={board.anchor}

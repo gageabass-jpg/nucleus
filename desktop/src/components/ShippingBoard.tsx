@@ -118,7 +118,7 @@ export function ShippingBoard({ packages, focusId, anchor, today, palette, onSel
                           </span>
                         </div>
                         {what && <div className="truncate text-xs text-muted-foreground">{what}</div>}
-                        <dl className="m-0 mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs tabular-nums">
+                        <dl className="m-0 mt-1.5 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs tabular-nums">
                           <dt className="text-muted-foreground">Carrier</dt>
                           <dd className="m-0 text-foreground/90">{p.carrier} {maskTracking(p.tracking)}</dd>
                           <dt className="text-muted-foreground">Shipped</dt>
@@ -132,7 +132,7 @@ export function ShippingBoard({ packages, focusId, anchor, today, palette, onSel
                                 type="button"
                                 onClick={() => { onSelectDate(due); onClose(); }}
                                 title="Show this day on the calendar"
-                                className="rounded-md text-left text-foreground/90 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                className="block rounded-md p-0 text-left text-foreground/90 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 {day(due)}
                               </button>
@@ -141,13 +141,13 @@ export function ShippingBoard({ packages, focusId, anchor, today, palette, onSel
                             )}
                           </dd>
                           <dt className="text-muted-foreground">Status</dt>
-                          <dd className="m-0 truncate text-foreground/90" title={p.statusLine}>{p.statusLine || arrivalText(p, today)}</dd>
+                          <dd className="m-0 truncate text-left text-foreground/90" title={p.statusLine}>{p.statusLine || arrivalText(p, today)}</dd>
+                          {p.checkError && (
+                            <dd className="col-start-2 m-0 truncate text-[11px] text-muted-foreground" title={p.checkError}>
+                              Carrier check failed: {p.checkError}
+                            </dd>
+                          )}
                         </dl>
-                        {p.checkError && (
-                          <p className="m-0 mt-1 truncate text-[11px] text-muted-foreground" title={p.checkError}>
-                            Carrier check failed: {p.checkError}
-                          </p>
-                        )}
                       </div>
                     </div>
                   </li>

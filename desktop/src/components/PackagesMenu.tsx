@@ -14,7 +14,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Package, RefreshCw, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { subscribePackageScan, updatedText, type PackageScanMeta } from "../lib/mail";
+import { subscribeMailDays, subscribePackageScan, updatedText, type MailDay, type PackageScanMeta } from "../lib/mail";
+import { NumberCircleIcon, NumberSquareIcon } from "./ui/status-glyphs";
 import { motion, useReducedMotion } from "motion/react";
 import type { Palette } from "../theme";
 import {
@@ -56,6 +57,9 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
   const cardRef = useRef<HTMLElement>(null);
   const [scan, setScan] = useState<PackageScanMeta>({});
   useEffect(() => subscribePackageScan(householdId, setScan), [householdId]);
+  const [mailDays, setMailDays] = useState<MailDay[]>([]);
+  useEffect(() => subscribeMailDays(householdId, setMailDays), [householdId]);
+  const mailToday = mailDays.find((d) => d.date === today);
   const clickTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(clickTimer.current), []);
 
@@ -129,7 +133,19 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
           className="group flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-2xl pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <h3 className="m-0 min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/90">Packages</h3>
-          <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{list.length}</span>
+          <span
+            className="flex shrink-0 items-center gap-1 text-muted-foreground"
+            aria-label={`${list.length} package${list.length === 1 ? "" : "s"} on the way${mailToday ? `, ${mailToday.count} piece${mailToday.count === 1 ? "" : "s"} of mail today` : ""}`}
+          >
+            <span title={`${list.length} package${list.length === 1 ? "" : "s"} on the way`} className="inline-flex">
+              <NumberSquareIcon aria-hidden="true" size={17} value={list.length} />
+            </span>
+            {mailToday && (
+              <span title={`${mailToday.count} piece${mailToday.count === 1 ? "" : "s"} of mail today`} className="inline-flex">
+                <NumberCircleIcon aria-hidden="true" size={17} value={mailToday.count} />
+              </span>
+            )}
+          </span>
           <motion.span
             aria-hidden="true"
             animate={{ rotate: open ? 180 : 0 }}

@@ -680,13 +680,6 @@ export function MonthGrid({
                             }}
                           >$</span>
                         )}
-                        {(() => {
-                          const dayEvents = eventsByDate[key] ?? [];
-                          const totalItems = (dayShifts?.length ?? 0) + dayEvents.length;
-                          return totalItems > 1 ? (
-                            <span style={{ fontSize: 9, color: t.text3, fontWeight: 600 }}>{totalItems}</span>
-                          ) : null;
-                        })()}
                       </div>
                     </div>
                     {(() => {

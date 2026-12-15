@@ -30,3 +30,40 @@ export function QuestionIcon({ size = 24, ...props }: Props) {
     </svg>
   );
 }
+
+// Count marks for the Packages card: a number in a square (packages on their
+// way) and a number in a circle (pieces of mail today). The frames are the
+// square and circle of the Phosphor "number" icons Gage supplied; the number
+// itself is set in Sora so any count fits, not only one digit.
+
+type CountProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number; value: number };
+
+function CountGlyph({ size = 24, value, frame, ...props }: CountProps & { frame: string }) {
+  const text = value > 99 ? "99+" : String(value);
+  const fontSize = text.length === 1 ? 132 : text.length === 2 ? 104 : 78;
+  return (
+    <svg width={size} height={size} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" {...props}>
+      <path fill="currentColor" fillRule="evenodd" d={frame} />
+      <text
+        x="128" y="132" textAnchor="middle" dominantBaseline="central"
+        fill="currentColor" fontSize={fontSize} fontWeight={600}
+        style={{ fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums" }}
+      >
+        {text}
+      </text>
+    </svg>
+  );
+}
+
+const SQUARE = "M208 32H48a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16m0 176H48V48h160z";
+const CIRCLE = "M128 24a104 104 0 1 0 104 104A104.11 104.11 0 0 0 128 24m0 192a88 88 0 1 1 88-88a88.1 88.1 0 0 1-88 88";
+
+/** A count in a square: packages on their way. */
+export function NumberSquareIcon(props: CountProps) {
+  return <CountGlyph frame={SQUARE} {...props} />;
+}
+
+/** A count in a circle: pieces of mail. */
+export function NumberCircleIcon(props: CountProps) {
+  return <CountGlyph frame={CIRCLE} {...props} />;
+}

@@ -12101,8 +12101,11 @@ function _postMailHTML() {
     return `<p class="post-empty">No USPS mail digest read yet. The scan reads it at 7 AM from the "Nucleus Package Review" label in Gmail or the "Nucleus Package Track" folder in iCloud.</p>`;
   }
   const from = Array.isArray(m.from) ? m.from : [];
-  const unnamed = Math.max(0, (m.count || 0) - from.length);
-  const rows = from.map(f => `<li class="post-row"><span class="lg-pkg" aria-hidden="true">${_MAIL_SVG}</span><span class="post-row-main">${escapeHTML(f)}</span></li>`).join("");
+  // Senders Claude read off the envelope scans where USPS named none.
+  const scanned = Array.isArray(m.scanned) ? m.scanned : [];
+  const unnamed = Math.max(0, (m.count || 0) - from.length - scanned.length);
+  const row = (f, sub) => `<li class="post-row"><span class="lg-pkg" aria-hidden="true">${_MAIL_SVG}</span><span class="post-row-text"><span class="post-row-main">${escapeHTML(f)}</span>${sub ? `<span class="post-row-sub">${sub}</span>` : ""}</span></li>`;
+  const rows = from.map(f => row(f, "")).join("") + scanned.map(f => row(f, "Read from the envelope")).join("");
   const earlier = days.filter(d => d.date < m.date).slice(0, 6)
     .map(d => `<li class="post-row post-row-quiet"><span class="post-row-main">${escapeHTML(_mailDayName(d.date))}</span><span class="post-row-sub">${escapeHTML(d.count ? _pieces(d.count) : "No mail")}</span></li>`).join("");
   return `

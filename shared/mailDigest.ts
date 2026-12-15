@@ -19,6 +19,9 @@ export interface MailDay {
   from: string[];
   /** USPS said at least one piece has no image (and so no sender). */
   missingImages: boolean;
+  /** Senders Claude read off the envelope scans in the digest, where USPS named
+   *  none: not repeats of `from`. Absent when no scan was read. */
+  scanned?: string[];
   /** Packages the digest lists as expected that day. */
   packagesToday?: number;
   updatedAt?: number;
@@ -99,6 +102,41 @@ export function parseMailDigest(text: string, fallbackDate?: string): MailDay | 
     missingImages: /do not currently have an image/i.test(mail),
     ...(pkgToday ? { packagesToday: Number(pkgToday[1]) } : {}),
   };
+}
+
+/** Mailpiece scans in a digest are attached as "<number>-<number>.jpg"; the
+ *  "content-…" images are senders' ads. */
+export function isMailpieceScan(filename: string): boolean {
+  return /^\d{6,}-\d{1,4}\.jpe?g$/i.test(filename.trim());
+}
+
+/** Envelope scans read per digest. */
+export const MAX_SCANS = 10;
+
+/** Whether a day has pieces USPS names no sender for, so the scans are worth reading. */
+export function needsScanRead(day: MailDay): boolean {
+  return day.count > day.from.length;
+}
+
+/**
+ * Tidy what Claude read off the envelopes (one entry per scan, null when it
+ * couldn't tell) into new senders: names only, no repeats, none USPS already named.
+ */
+export function scannedSenders(read: Array<string | null | undefined>, named: string[]): string[] {
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const seen = new Set(named.map(key));
+  const out: string[] = [];
+  for (const raw of read) {
+    if (typeof raw !== "string") continue;
+    const s = cleanSender(raw);
+    if (!s || /^(unknown|none|n\/?a|unreadable)$/i.test(s)) continue;
+    const k = key(s);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(s);
+    if (out.length >= MAX_SENDERS) break;
+  }
+  return out;
 }
 
 /** Whether a stored day is older than the days kept. */

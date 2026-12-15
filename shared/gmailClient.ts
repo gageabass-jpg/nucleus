@@ -5,9 +5,15 @@
  * Gmail, and the token is never stored or logged.
  */
 import { extractEmailText, headerOf, type GmailPart } from "./emailEvents";
+import { isMailpieceScan } from "./mailDigest";
 
 export interface EmailSummary { id: string; from: string; subject: string; date: string; snippet: string }
 export interface EmailFull extends EmailSummary { body: string }
+/** An image attached to an email, base64 (not base64url). */
+export interface MailImage { name: string; mediaType: "image/jpeg" | "image/png"; data: string }
+/** Bytes of one image handed on; a USPS envelope scan is ~50-100 KB. */
+export const MAX_IMAGE_BYTES = 1_500_000;
+
 export interface FolderSearch {
   path: string | null;
   mailboxes: string[];
@@ -29,6 +35,8 @@ export interface MailClient {
    *  `path` is null when no folder has one of these names; `mailboxes` lists the
    *  folders the server does have, for the scan's log. */
   searchFolder?(names: readonly string[], sinceDays: number, maxResults: number): Promise<FolderSearch>;
+  /** The USPS envelope scans attached to a message (isMailpieceScan), at most `max`. */
+  images?(id: string, max: number): Promise<MailImage[]>;
   /** Let go of the connection, for providers that hold one open. */
   close?(): Promise<void>;
 }
@@ -87,6 +95,31 @@ export function createGmailClient(token: string, fetchFn: typeof fetch = fetch) 
       if (!MESSAGE_ID.test(id)) throw new GmailError("That isn't a message id.", 400);
       const m = await get<RawMessage>(`messages/${id}?format=full`);
       return { ...summary(m), body: extractEmailText(m.payload, maxChars, preferHtml) };
+    },
+    /** The envelope scans attached to a message. */
+    async images(id: string, max: number): Promise<MailImage[]> {
+      if (!MESSAGE_ID.test(id)) throw new GmailError("That isn't a message id.", 400);
+      const m = await get<RawMessage>(`messages/${id}?format=full`);
+      const found: Array<{ name: string; mediaType: MailImage["mediaType"]; aid: string }> = [];
+      const walk = (p?: GmailPart) => {
+        if (!p || found.length >= max) return;
+        const name = p.filename ?? "";
+        const aid = p.body?.attachmentId ?? "";
+        const type = (p.mimeType ?? "").toLowerCase();
+        if (name && aid && isMailpieceScan(name) && (type === "image/jpeg" || type === "image/png")
+          && (p.body?.size ?? 0) <= MAX_IMAGE_BYTES && /^[A-Za-z0-9_-]+$/.test(aid)) {
+          found.push({ name, mediaType: type, aid });
+        }
+        for (const c of p.parts ?? []) walk(c);
+      };
+      walk(m.payload);
+      const out: MailImage[] = [];
+      for (const f of found) {
+        const a = await get<{ data?: string }>(`messages/${id}/attachments/${f.aid}`);
+        if (!a.data) continue;
+        out.push({ name: f.name, mediaType: f.mediaType, data: a.data.replace(/-/g, "+").replace(/_/g, "/") });
+      }
+      return out;
     },
   };
 }

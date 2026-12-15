@@ -9,7 +9,8 @@
 export interface GmailPart {
   mimeType?: string;
   headers?: Array<{ name?: string; value?: string }>;
-  body?: { data?: string };
+  filename?: string;
+  body?: { data?: string; attachmentId?: string; size?: number };
   parts?: GmailPart[];
 }
 

@@ -11,6 +11,7 @@ import { simpleParser } from "mailparser";
 import { MAX_BODY_CHARS, stripHtml } from "./shared/emailEvents";
 import type { EmailFull, EmailSummary, FolderSearch, MailClient } from "./shared/gmailClient";
 import { parseMailQuery, type MailQuery } from "./shared/mailQuery";
+import { trackingFromLinks } from "./shared/packages";
 import { LinkNeedsReconnect } from "./gmailLinks";
 
 const HOST = "imap.mail.me.com";
@@ -63,9 +64,13 @@ export function findFolder(boxes: ReadonlyArray<{ path: string; name: string }>,
 async function textOf(source: Buffer, preferHtml = false): Promise<string> {
   try {
     const mail = await simpleParser(source);
-    const html = typeof mail.html === "string" ? stripHtml(mail.html) : "";
+    const raw = typeof mail.html === "string" ? mail.html : "";
+    const html = raw ? stripHtml(raw) : "";
     const text = (preferHtml ? html || mail.text?.trim() : mail.text?.trim() || html) ?? "";
-    return text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    // First, so a cut-off body never loses them.
+    const links = raw ? trackingFromLinks(raw) : [];
+    const head = links.length ? `Tracking numbers in this email's links: ${links.join(", ")}\n\n` : "";
+    return head + text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   } catch {
     return "";
   }

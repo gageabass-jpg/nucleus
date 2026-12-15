@@ -59,8 +59,6 @@ const MAX_READS = 20;
  *  long, so it gets more room than an ordinary email. */
 const MAX_LABELLED = 7;
 const LABELLED_CHARS = 15000;
-/** Ordinary emails (eBay, store notices) in the label or folder are short. */
-const NOTICE_CHARS = 6000;
 /** The iCloud package folder is read over a longer window than the rest of the
  *  inbox: mail sits there by choice, and a rule may file it days after it came. */
 const FOLDER_DAYS = 14;
@@ -143,6 +141,8 @@ interface ScanCtx {
   labelled?: number;
   /** iCloud only: whether the review folder exists, and the folders the server has. */
   folder?: { path: string | null; mailboxes: string[]; total?: number };
+  /** record_package calls turned down, for the scan's log: why, and the number's last 4. */
+  refused: Array<{ reason: string; last4: string }>;
   /** Today's mail from the USPS digests read, by day. */
   mailDays: Map<string, MailDay>;
   /** The day an email was sent, in the household's time zone (for a digest that names none). */
@@ -183,15 +183,20 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: ScanCt
       };
 
     case "record_package": {
-      if (ctx.recorded.size >= MAX_PACKAGES_PER_SCAN) return { error: `That's the limit of ${MAX_PACKAGES_PER_SCAN} packages for one scan.` };
+      const refuse = (reason: string) => {
+        if (ctx.refused.length < 20) ctx.refused.push({ reason, last4: String(input.tracking ?? "").replace(/[^A-Za-z0-9]/g, "").slice(-4) });
+        return { error: reason };
+      };
+      if (ctx.recorded.size >= MAX_PACKAGES_PER_SCAN) return refuse(`That's the limit of ${MAX_PACKAGES_PER_SCAN} packages for one scan.`);
+      // Every refusal below is logged (refuse) as well as told to the model.
       const emailId = String(input.emailId ?? "");
       const text = ctx.readText.get(emailId);
-      if (!text) return { error: "emailId must be an email you read with read_email in this scan." };
+      if (!text) return refuse("emailId must be an email you read with read_email in this scan.");
       const tracking = normalizeTracking(input.tracking);
-      if (!tracking) return { error: "That isn't a tracking number." };
-      if (!text.includes(tracking)) return { error: "That tracking number isn't in the email you cited." };
+      if (!tracking) return refuse("That isn't a tracking number.");
+      if (!text.includes(tracking)) return refuse("That tracking number isn't in the email you cited.");
       const status = PACKAGE_STATUSES.includes(input.status as PackageStatus) ? (input.status as PackageStatus) : undefined;
-      if (!status) return { error: `status must be one of ${PACKAGE_STATUSES.join(", ")}.` };
+      if (!status) return refuse(`status must be one of ${PACKAGE_STATUSES.join(", ")}.`);
       const eta = validIsoDate(input.eta) && inWindow(input.eta, ctx.today, 14, 90) ? input.eta : undefined;
       const deliveredOn = validIsoDate(input.deliveredOn) && inWindow(input.deliveredOn, ctx.today, 30, 0) ? input.deliveredOn : undefined;
       const finding: PackageFinding = {
@@ -226,7 +231,7 @@ async function readLabelled(ctx: ScanCtx, days: number): Promise<EmailFull[]> {
   }
   const out: EmailFull[] = [];
   for (const s of found) {
-    const m = await ctx.mail.read(s.id, isMailDigest(s.from, s.subject) ? LABELLED_CHARS : NOTICE_CHARS, true);
+    const m = await ctx.mail.read(s.id, LABELLED_CHARS, true);
     ctx.seen.set(m.id, { id: m.id, from: m.from, subject: m.subject, date: m.date, snippet: m.snippet });
     ctx.readText.set(m.id, squash(`${m.subject}\n${m.body}`));
     out.push(m);
@@ -473,14 +478,14 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
         mail = await openMailbox(householdId, doc.id, link);
         const ctx: ScanCtx = {
           mail, today, owner: link.ownerCode, packages, seen: new Map(), readText: new Map(), reads: 0, recorded: new Set(), now,
-          provider: link.provider === "icloud" ? "icloud" : "gmail", mailDays: new Map(), dayOf,
+          provider: link.provider === "icloud" ? "icloud" : "gmail", mailDays: new Map(), dayOf, refused: [],
         };
         const who = `${link.ownerCode === "G" ? gName : kName} (${link.email})`;
         result.scanned += await scanMailboxForPackages(client!, ctx, who, packageLookbackDays(link.lastPackageScanAt, now));
         result.found += ctx.recorded.size;
         logger.info("package scan: inbox", {
           householdId, provider: ctx.provider, domain: link.email.split("@")[1] ?? "", lookbackDays: packageLookbackDays(link.lastPackageScanAt, now),
-          labelled: ctx.labelled ?? 0, recorded: ctx.recorded.size, mailDays: ctx.mailDays.size,
+          labelled: ctx.labelled ?? 0, recorded: ctx.recorded.size, mailDays: ctx.mailDays.size, refused: ctx.refused,
           ...(ctx.folder ? { folderFound: ctx.folder.path !== null, folder: ctx.folder.path, folderTotal: ctx.folder.total, mailboxes: ctx.folder.mailboxes } : {}),
         });
         result.labelled += ctx.labelled ?? 0;

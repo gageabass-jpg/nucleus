@@ -13,6 +13,9 @@ interface Props {
   onUpload: (who: "G" | "K") => void;
   /** Open the caregiver requests for the days that need cover. */
   onReconcile: () => void;
+  /** Controlled open state (the sidebar opens one card at a time). Omit to let the card keep its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const dayLabel = (iso: string) => {
@@ -20,7 +23,7 @@ const dayLabel = (iso: string) => {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 };
 
-export function ScheduleTasksCard({ tasks, onUpload, onReconcile }: Props) {
+export function ScheduleTasksCard({ tasks, onUpload, onReconcile, open, onOpenChange }: Props) {
   const act = (task: ScheduleTask) => {
     if (task.id === "gaps") onReconcile();
     else onUpload(task.id === "upload-G" ? "G" : "K");
@@ -40,5 +43,5 @@ export function ScheduleTasksCard({ tasks, onUpload, onReconcile }: Props) {
     return { id: task.id, title, status: task.status, detail: task.detail };
   });
 
-  return <TodoList className="glass-card" title={`${tasks.ended ? "Was due" : "Due"} ${dayLabel(tasks.periodEnd)}`} items={items} />;
+  return <TodoList className="glass-card" title={`${tasks.ended ? "Was due" : "Due"} ${dayLabel(tasks.periodEnd)}`} items={items} open={open} onOpenChange={onOpenChange} />;
 }

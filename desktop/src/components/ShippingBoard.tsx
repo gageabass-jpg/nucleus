@@ -19,7 +19,7 @@ import { computePopoverPos, tailStyleFor, type PopoverPos } from "../lib/popover
 import { useModalMotion } from "../lib/modalMotion";
 import { subscribeInboxLinks, type InboxLink } from "../lib/emailInboxes";
 import { subscribeMailDays, updatedText, type MailDay, type PackageScanMeta } from "../lib/mail";
-import { CheckCircleIcon, QuestionIcon, XSquareIcon } from "./ui/status-glyphs";
+import { CheckCircleIcon, NumberCircleIcon, NumberSquareIcon, QuestionIcon, XSquareIcon } from "./ui/status-glyphs";
 import {
   apiState, arrivalText, calendarDay, maskTracking, packageName, STATUS_TEXT, type PackageStatus, type TrackedPackage,
 } from "../lib/packages";
@@ -180,6 +180,7 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
   useEffect(() => subscribeInboxLinks(householdId, setLinks), [householdId]);
   const [mailDays, setMailDays] = useState<MailDay[] | null>(null);
   useEffect(() => subscribeMailDays(householdId, setMailDays), [householdId]);
+  const mailToday = mailDays?.find((d) => d.date === today);
   const [view, setView] = useState<"packages" | "mail">("packages");
   const [info, setInfo] = useState(false);
   const reduce = useReducedMotion() ?? false;
@@ -264,7 +265,7 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
           <header className="flex items-center gap-2.5 pl-4 pr-2.5 pt-3 pb-2">
             <Package aria-hidden="true" className="size-4 text-muted-foreground" />
             <h2 className="m-0 font-[family-name:var(--font-display)] text-[15px] font-semibold tracking-[-0.02em]">Shipping Board</h2>
-            <span className="flex-1 text-xs tabular-nums text-muted-foreground">{view === "packages" ? packages.length : ""}</span>
+            <span className="flex-1" />
             {issues && (
               <button
                 ref={infoBtnRef}
@@ -292,18 +293,27 @@ export function ShippingBoard({ householdId, scan, packages, focusId, anchor, to
           </header>
 
           <div role="tablist" aria-label="Show" className="mx-4 mb-2 grid grid-cols-2 rounded-lg p-0.5" style={{ background: "var(--glass-cell)" }}>
-            {([["packages", "Packages"], ["mail", "Today's mail"]] as const).map(([id, label]) => (
+            {([["packages", "Packages"], ["mail", "Today's mail"]] as const).map(([id, label]) => {
+              // The counts ride on the tabs: packages in a square, today's pieces of mail in a circle.
+              const n = id === "packages" ? packages.length : mailToday?.count;
+              const what = id === "packages" ? `${n} package${n === 1 ? "" : "s"} on the way` : `${n} piece${n === 1 ? "" : "s"} of mail today`;
+              return (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 aria-selected={view === id}
                 onClick={() => setView(id)}
-                className={`h-6 rounded-md text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                aria-label={n !== undefined ? `${label}, ${what}` : label}
+                className={`flex h-6 items-center justify-center gap-1.5 rounded-md text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {label}
+                {n !== undefined && (id === "packages"
+                  ? <NumberSquareIcon aria-hidden="true" size={15} value={n} />
+                  : <NumberCircleIcon aria-hidden="true" size={15} value={n} />)}
               </button>
-            ))}
+              );
+            })}
           </div>
 
 

@@ -12,7 +12,7 @@ import { useHouseholdLook } from "../lib/householdLook";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { EmailFoundMenu } from "./EmailFoundMenu";
 import { PackagesMenu } from "./PackagesMenu";
-import type { TrackedPackage } from "../lib/packages";
+import { activePackages, type TrackedPackage } from "../lib/packages";
 import { ScheduleTasksCard } from "./ScheduleTasksCard";
 import { ScheduleTasksEmpty } from "./ScheduleTasksEmpty";
 import type { Event } from "../state";
@@ -64,6 +64,17 @@ export function Sidebar({
   householdId, events, packages, today, tasks, onReconcileGaps,
 }: SidebarProps) {
   const look = useHouseholdLook();
+  // The cards at the foot open one at a time. Until one is clicked, the
+  // schedule to-dos are open when there are any, else the packages on their
+  // way; the "Found in email" card starts closed.
+  type Card = "email" | "packages" | "tasks";
+  const [openCard, setOpenCard] = useState<Card | null | undefined>(undefined);
+  const defaultCard: Card | null = tasks ? "tasks" : activePackages(packages, today).length ? "packages" : null;
+  const shown = openCard === undefined ? defaultCard : openCard;
+  const cardProps = (id: Card) => ({
+    open: shown === id,
+    onOpenChange: (next: boolean) => setOpenCard(next ? id : shown === id ? null : shown),
+  });
   return (
     <div
       className="glass-panel"
@@ -131,9 +142,12 @@ export function Sidebar({
           display: "flex",
           flexDirection: "column",
           gap: 8,
-          // Slight inset so the scrollbar doesn't clip section labels
-          marginRight: -4,
-          paddingRight: 4,
+          // The scrollbar's room is kept whether or not it shows, so opening a
+          // card that makes the column scroll doesn't narrow everything in it.
+          // That room (8px, index.css) sits out in the panel's edge.
+          scrollbarGutter: "stable",
+          marginRight: -10,
+          paddingRight: 2,
         }}
       >
       <div style={{ padding: "0 4px" }}>
@@ -216,11 +230,12 @@ export function Sidebar({
           own overflow, so without it this column would squash them instead. */}
       {householdId && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, flexShrink: 0, padding: "0 2px", marginTop: "auto" }}>
-          <EmailFoundMenu householdId={householdId} events={events} palette={palette} onSelectDate={onSelectDate} />
-          <PackagesMenu householdId={householdId} packages={packages} today={today} palette={palette} onSelectDate={onSelectDate} />
+          <EmailFoundMenu householdId={householdId} events={events} palette={palette} onSelectDate={onSelectDate} {...cardProps("email")} />
+          <PackagesMenu householdId={householdId} packages={packages} today={today} palette={palette} onSelectDate={onSelectDate} {...cardProps("packages")} />
           {tasks ? (
             <ScheduleTasksCard
               tasks={tasks}
+              {...cardProps("tasks")}
               onUpload={(who) => slotFor(who === "G" ? "self-ot" : "partner", onOpenScheduleImport)}
               onReconcile={onReconcileGaps}
             />

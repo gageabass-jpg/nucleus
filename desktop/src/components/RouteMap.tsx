@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CommuteResult } from "../lib/commute";
 import type { ThemeTokens } from "../theme";
 import { routeChips } from "../lib/routeChips";
@@ -126,8 +126,13 @@ function RouteLayer({ lines }: { lines: Line[] }) {
   return null;
 }
 
-export function RouteMap({ result, name, color, t, dark = true }: {
+/** What a card on top of a commute stack needs to pass the turn to the next one. */
+type StackTurn = { index: number; count: number; nextName: string; onNext: () => void };
+
+export function RouteMap({ result, name, color, t, dark = true, stack }: {
   result: CommuteResult; name: string; color: string; t: ThemeTokens; dark?: boolean;
+  /** Set when this card sits on top of a stack: its header then moves to the next card. */
+  stack?: StackTurn;
 }) {
   const lines = useMemo<Line[]>(
     () => (result.routes ?? []).map((r) => ({ min: r.durationMin, pts: decodePolyline(r.polyline) })).filter((r) => r.pts.length > 1),
@@ -164,7 +169,18 @@ export function RouteMap({ result, name, color, t, dark = true }: {
       {/* Header: who + where on the left (the destination wraps rather than
           clipping), the drive time on the right. The colour bar runs the full
           height of the text. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", flexShrink: 0, borderBottom: "1px solid var(--glass-line)" }}>
+      <div
+        className={stack ? "commute-next" : undefined}
+        role={stack ? "button" : undefined}
+        tabIndex={stack ? 0 : undefined}
+        title={stack ? `Show ${stack.nextName}'s commute` : undefined}
+        aria-label={stack ? `${name}'s commute, ${stack.index + 1} of ${stack.count}. Show ${stack.nextName}'s commute.` : undefined}
+        onClick={stack?.onNext}
+        onKeyDown={stack ? (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stack.onNext(); }
+        } : undefined}
+        style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", flexShrink: 0, borderBottom: "1px solid var(--glass-line)", cursor: stack ? "pointer" : undefined }}
+      >
         <span style={{ width: 4, alignSelf: "stretch", minHeight: 16, borderRadius: 2, background: color, flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 10, fontWeight: 600, color: t.text3, letterSpacing: "0.1em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -186,6 +202,14 @@ export function RouteMap({ result, name, color, t, dark = true }: {
         <div style={{ flexShrink: 0, lineHeight: 1, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
           <span style={{ fontSize: 20, fontWeight: 600, color: t.text, letterSpacing: "-0.02em" }}>{minutes}</span>
           <span style={{ marginLeft: 3, fontSize: 11, fontWeight: 600, color: t.text3 }}>min</span>
+          {/* Which card of the stack this is: one dot each, this one filled. */}
+          {stack && (
+            <div aria-hidden style={{ marginTop: 6, display: "flex", justifyContent: "flex-end", gap: 4 }}>
+              {Array.from({ length: stack.count }, (_, i) => (
+                <span key={i} style={{ width: 5, height: 5, borderRadius: 999, background: i === stack.index ? color : "var(--glass-line)" }} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <div style={{ position: "relative", flex: `1 1 ${HEIGHT}px`, minHeight: MIN_HEIGHT, background: "#1B2B27", overflow: "hidden" }}>
@@ -237,6 +261,72 @@ export function RouteMap({ result, name, color, t, dark = true }: {
             <MarkerTooltip offset={12} className="max-w-[200px]">{result.placeLabel}</MarkerTooltip>
           </MapMarker>
         </MapView>
+      </div>
+    </div>
+  );
+}
+
+/** How far the cards under the top one show below it. */
+const PEEK = 7;
+
+/**
+ * Two or more commute cards as one stack: the top card in full, the edges of
+ * the others showing under it. A click (or Enter) on the top card's header sends
+ * it to the back and brings the next person's card up. The map pans by drag,
+ * so the header is the click target, not the whole card. `key` the stack by day
+ * so a new day starts with whoever leaves first.
+ */
+export function CommuteStack({ cards, t, dark }: {
+  cards: Array<{ who: string; result: CommuteResult; name: string; color: string }>;
+  t: ThemeTokens; dark?: boolean;
+}) {
+  const [top, setTop] = useState(0);
+  if (!cards.length) return null;
+  if (cards.length === 1) {
+    const c = cards[0];
+    return <RouteMap result={c.result} name={c.name} color={c.color} t={t} dark={dark} />;
+  }
+  const i = top % cards.length;
+  const c = cards[i];
+  const next = cards[(i + 1) % cards.length];
+  const under = Math.min(cards.length - 1, 2);
+  return (
+    <div
+      style={{
+        position: "relative",
+        // Same give as a lone card (RouteMap's minHeight), plus the edges below it.
+        display: "flex", flexDirection: "column",
+        flex: "0 1 auto", minHeight: 224 + PEEK * under,
+        paddingBottom: PEEK * under,
+      }}
+    >
+      {/* The cards underneath: plain glass edges, each a little narrower. */}
+      {Array.from({ length: under }, (_, n) => (
+        <div
+          key={n}
+          aria-hidden
+          className="glass-card"
+          style={{
+            position: "absolute",
+            // From halfway down, behind the opaque map, so no edge shows through
+            // the top card's glass header.
+            top: "50%", bottom: PEEK * (under - 1 - n),
+            left: 10 * (n + 1), right: 10 * (n + 1),
+            opacity: 0.75 - n * 0.2,
+            zIndex: under - n,
+          }}
+        />
+      ))}
+      <div
+        key={c.who}
+        className={top > 0 ? "commute-in" : undefined}
+        data-motion
+        style={{ position: "relative", zIndex: under + 1, display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 224 }}
+      >
+        <RouteMap
+          result={c.result} name={c.name} color={c.color} t={t} dark={dark}
+          stack={{ index: i, count: cards.length, nextName: next.name, onNext: () => setTop(i + 1) }}
+        />
       </div>
     </div>
   );

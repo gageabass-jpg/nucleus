@@ -22,7 +22,7 @@ import { leaveByRange, type CommuteResult } from "../lib/commute";
 import { FLAG_RED } from "./DayFlagPopover";
 import { useHouseholdLook } from "../lib/householdLook";
 import { OnCallRow } from "./OnCallBadge";
-import { RouteMap } from "./RouteMap";
+import { CommuteStack } from "./RouteMap";
 import { onCallOn } from "../lib/onCall";
 
 /** localStorage key: whether the Month card's "This week" half is open. */
@@ -258,13 +258,18 @@ export function Inspector({
           })
           .filter((m): m is { who: "G" | "K"; r: CommuteResult } => !!m)
           .sort((a, b) => a.r.leaveByMs - b.r.leaveByMs);
-        return maps.map(({ who, r }) => (
-          <RouteMap
-            key={who} result={r} t={t} dark={dark}
-            name={who === "G" ? selfName : partnerName}
-            color={personColor(who, palette)}
+        // One stack: whoever leaves first on top; a click on its header brings
+        // up the next person's card. A new day starts the stack over.
+        return (
+          <CommuteStack
+            key={selected} t={t} dark={dark}
+            cards={maps.map(({ who, r }) => ({
+              who, result: r,
+              name: who === "G" ? selfName : partnerName,
+              color: personColor(who, palette),
+            }))}
           />
-        ));
+        );
       })()}
 
       {/* Schedule block — only renders when the selected day is covered

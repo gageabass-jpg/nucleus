@@ -199,13 +199,25 @@ export interface CoverageRequest {
   /** epoch ms — set when the caregiver approved a proposed change and the
    *  new times were written onto this request. */
   changeAppliedAt?: number;
+  /** The caregiver's answer to the last proposed change: approved or denied,
+   *  the times that were asked for, and her note. Kept after the proposal is
+   *  cleared so the family can read why. */
+  changeResponse?: CoverageChangeResponse;
+}
+
+export interface CoverageChangeResponse {
+  approved: boolean;
+  startTime: string;            // the proposed times she answered
+  endTime: string;
+  note?: string;
+  at: number;                   // epoch ms
 }
 
 /**
- * A manager-proposed change to an ALREADY-ANSWERED coverage request.
- * The caregiver approves (the new times apply and the request stays
- * confirmed) or rejects (the proposal is dropped and the originally
- * agreed times stand — no flag, by design).
+ * A manager-proposed change to the times of a coverage request.
+ * The caregiver approves (the new times apply; a declined request becomes
+ * confirmed) or denies (the proposal is dropped and the times stand). She
+ * may add a note either way; it lands in `changeResponse`.
  *
  * Deliberately nested inside CoverageRequest: `coverageRequests` passes
  * through every client as an opaque array, so fields *inside* a request

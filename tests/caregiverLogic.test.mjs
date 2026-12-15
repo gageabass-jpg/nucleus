@@ -83,11 +83,31 @@ test("approving a proposed change moves the times and clears it", () => {
   assert.equal(r.changeAppliedAt, ctx.nowMs);
 });
 
-test("rejecting a proposed change keeps the agreed times", () => {
-  const patch = applyCaregiverAction(state(), { action: "resolveChange", id: "r2", approve: false }, ctx);
+test("denying a proposed change keeps the agreed times and records why", () => {
+  const patch = applyCaregiverAction(state(), { action: "resolveChange", id: "r2", approve: false, note: " Class until 7 " }, ctx);
   const r = patch.coverageRequests[1];
   assert.equal(r.startTime, "06:00");
   assert.equal(r.proposedChange, undefined);
+  assert.deepEqual(r.changeResponse, { approved: false, startTime: "07:00", endTime: "19:00", at: ctx.nowMs, note: "Class until 7" });
+});
+
+test("a denial without a note is refused", () => {
+  assert.throws(() => applyCaregiverAction(state(), { action: "resolveChange", id: "r2", approve: false }, ctx),
+    CaregiverInputError);
+});
+
+test("an approval keeps an optional note", () => {
+  const patch = applyCaregiverAction(state(), { action: "resolveChange", id: "r2", approve: true, note: "See you at 7" }, ctx);
+  const r = patch.coverageRequests[1];
+  assert.equal(r.changeResponse.approved, true);
+  assert.equal(r.changeResponse.note, "See you at 7");
+});
+
+test("approving new times on a declined day confirms it", () => {
+  const s = state();
+  s.coverageRequests[1].status = "declined";
+  const patch = applyCaregiverAction(s, { action: "resolveChange", id: "r2", approve: true }, ctx);
+  assert.equal(patch.coverageRequests[1].status, "confirmed");
 });
 
 test("a change with nothing proposed is refused", () => {

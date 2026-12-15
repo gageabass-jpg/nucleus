@@ -52,7 +52,12 @@ interface CoverageRequest {
     endTime: string;
     endsNextDay?: boolean;
     note?: string;
+    proposedAt?: number;
   };
+  /** ISO time of the caregiver's last answer (caregiverLogic.ts). */
+  caregiverActedAt?: string;
+  /** The caregiver's answer to the last proposal (caregiverLogic.ts). */
+  changeResponse?: { approved: boolean; note?: string; at: number };
 }
 
 type CaregiverRequestType = "schedule-block" | "shift-conflict" | "other";
@@ -420,20 +425,45 @@ async function notifyScheduleDiff(
       statusChanges.push({ req, from: prev.status, to: req.status });
     }
     // Proposal appeared → tell the caregiver.
-    if (!prev.proposedChange && req.proposedChange) {
+    // A new ask that replaces an unanswered one counts too.
+    if (req.proposedChange && (!prev.proposedChange
+      || prev.proposedChange.proposedAt !== req.proposedChange.proposedAt)) {
       newProposals.push(req);
     }
-    // Proposal cleared → tell the managers whether she took it. If the
-    // request now sits on the proposed window, she approved it.
-    if (prev.proposedChange && !req.proposedChange) {
-      const approved = req.startTime === prev.proposedChange.startTime
-        && req.endTime === prev.proposedChange.endTime;
+    // Proposal answered → tell the managers whether she took it.
+    // Only her answer counts: a manager taking the ask back clears it too,
+    // and that sends nothing. caregiverAction stamps caregiverActedAt.
+    if (prev.proposedChange && !req.proposedChange && req.caregiverActedAt !== prev.caregiverActedAt) {
+      // changeResponse says it outright; older clients left only the times.
+      const approved = req.changeResponse
+        ? req.changeResponse.approved
+        : req.startTime === prev.proposedChange.startTime
+          && req.endTime === prev.proposedChange.endTime;
       resolvedProposals.push({ req, approved });
     }
   }
 
+  // Removed requests → caregiver, for an upcoming day she had (or was asked
+  // for). A day that got a fresh request in the same save was rewritten,
+  // not cancelled, so it sends nothing here.
+  const today = nyTodayIso();
+  const addedDates = new Set([...afterMap.values()].filter((r) => !beforeMap.has(r.id)).map((r) => r.date));
+  const removed: CoverageRequest[] = [];
+  for (const [id, req] of beforeMap) {
+    if (afterMap.has(id)) continue;
+    if (req.date < today || addedDates.has(req.date)) continue;
+    if (req.status !== "pending" && req.status !== "confirmed") continue;
+    removed.push(req);
+  }
+
+  // Approving new times on a declined day also confirms it; the change push
+  // below says so, so don't send an "accepted" push for it as well.
+  for (let i = statusChanges.length - 1; i >= 0; i--) {
+    if (resolvedProposals.some((rp) => rp.req.id === statusChanges[i].req.id)) statusChanges.splice(i, 1);
+  }
+
   if (newPending.length === 0 && statusChanges.length === 0
-    && newProposals.length === 0 && resolvedProposals.length === 0) {
+    && newProposals.length === 0 && resolvedProposals.length === 0 && removed.length === 0) {
     logger.info("No coverage diff to push", { householdId });
     return;
   }
@@ -444,6 +474,7 @@ async function notifyScheduleDiff(
     statusChanges: statusChanges.length,
     newProposals: newProposals.length,
     resolvedProposals: resolvedProposals.length,
+    removed: removed.length,
     statusChangeSummary: statusChanges.map((c) => `${c.req.id}:${c.from}->${c.to}`),
   });
 
@@ -526,7 +557,8 @@ async function notifyScheduleDiff(
       await recordNotification(householdId, {
         kind: "change_proposed",
         title: "Coverage time change requested",
-        body: `${friendlyDate(req.date)} · now ${pc.startTime} → ${pc.endTime} (was ${req.startTime} → ${req.endTime})`,
+        body: `${friendlyDate(req.date)} · now ${pc.startTime} → ${pc.endTime} (was ${req.startTime} → ${req.endTime})`
+          + (pc.note ? ` — “${pc.note}”` : ""),
         roles: ["supporting"],
         date: req.date,
         requestId: req.id,
@@ -539,7 +571,8 @@ async function notifyScheduleDiff(
         await sendToTokens(tokens, {
           title: "Coverage time change requested",
           body: `${friendlyDate(req.date)} · now ${pc.startTime} → ${pc.endTime}`
-            + ` (was ${req.startTime} → ${req.endTime})`,
+            + ` (was ${req.startTime} → ${req.endTime})`
+            + (pc.note ? ` — “${pc.note}”` : ""),
         }, {
           kind: "change_proposed",
           householdId,
@@ -554,8 +587,9 @@ async function notifyScheduleDiff(
     for (const rp of resolvedProposals) {
       await recordNotification(householdId, {
         kind: "change_resolved",
-        title: rp.approved ? "Caregiver approved the new time" : "Caregiver kept the original time",
-        body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`,
+        title: rp.approved ? "Caregiver approved the new time" : "Caregiver denied the time change",
+        body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`
+          + (rp.req.changeResponse?.note ? ` — “${rp.req.changeResponse.note}”` : ""),
         roles: ["admin", "partner"],
         date: rp.req.date,
         requestId: rp.req.id,
@@ -567,13 +601,42 @@ async function notifyScheduleDiff(
         await sendToTokens(tokens, {
           title: rp.approved
             ? "Caregiver approved the new time"
-            : "Caregiver kept the original time",
-          body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`,
+            : "Caregiver denied the time change",
+          body: `${friendlyDate(rp.req.date)} · ${fmtWindow(rp.req)}`
+            + (rp.req.changeResponse?.note ? ` — “${rp.req.changeResponse.note}”` : ""),
         }, {
           kind: "change_resolved",
           householdId,
           requestId: rp.req.id,
           approved: rp.approved ? "1" : "0",
+        }, householdId);
+      }
+    }
+  }
+
+  // 5. Deleted coverage → caregivers. Three at most per save, so a bulk
+  //    clean-up can't fire a burst.
+  if (removed.length > 0) {
+    const sends = removed.slice(0, 3);
+    for (const req of sends) {
+      await recordNotification(householdId, {
+        kind: "coverage_deleted",
+        title: "Coverage cancelled",
+        body: `${friendlyDate(req.date)} · ${fmtWindow(req)} is no longer needed`,
+        roles: ["supporting"],
+        date: req.date,
+      });
+    }
+    const tokens = await tokensForRoles(householdId, ["supporting"]);
+    if (tokens.length > 0) {
+      for (const req of sends) {
+        await sendToTokens(tokens, {
+          title: "Coverage cancelled",
+          body: `${friendlyDate(req.date)} · ${fmtWindow(req)} is no longer needed`,
+        }, {
+          kind: "coverage_deleted",
+          householdId,
+          requestId: req.id,
         }, householdId);
       }
     }

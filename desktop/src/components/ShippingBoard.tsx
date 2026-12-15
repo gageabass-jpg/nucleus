@@ -12,11 +12,12 @@
 // pop-in, Escape closes), so it opens to the right of the sidebar.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Package } from "lucide-react";
+import { Info, Mail, Package, X } from "lucide-react";
 import type { Palette } from "../theme";
 import { computePopoverPos, tailStyleFor, type PopoverPos } from "../lib/popoverPos";
 import { useModalMotion } from "../lib/modalMotion";
 import { subscribeInboxLinks, type InboxLink } from "../lib/emailInboxes";
+import { subscribeMailDays, updatedText, type MailDay, type PackageScanMeta } from "../lib/mail";
 import { CheckCircleIcon, QuestionIcon, XSquareIcon } from "./ui/status-glyphs";
 import {
   apiState, arrivalText, calendarDay, maskTracking, packageName, STATUS_TEXT, type PackageStatus, type TrackedPackage,
@@ -24,6 +25,8 @@ import {
 
 interface Props {
   householdId: string;
+  /** The last package scan, for the info panel (households/{hid}/meta/packageScan). */
+  scan: PackageScanMeta;
   packages: ReadonlyArray<TrackedPackage>;
   /** The package it was opened from: marked and scrolled to. */
   focusId: string | null;
@@ -37,14 +40,24 @@ interface Props {
 
 const WIDTH = 440;
 
+type Mark = "ok" | "bad" | "wait" | "none";
+
 /** Green, red and yellow, as asked for these marks: the one place the board
  *  uses red and yellow. Each is a shade that reads on Paper and on Ink. */
 const OK = "text-accent-foreground";
 const BAD = "text-[#DC2626] dark:text-[#F87171]";
 const WAIT = "text-[#B7791F] dark:text-[#FACC15]";
 
+/** A mark alone, for the info panel. */
+function StatusMark({ mark }: { mark: Mark }) {
+  if (mark === "ok") return <CheckCircleIcon aria-label="Working" size={13} className={`shrink-0 ${OK}`} />;
+  if (mark === "bad") return <XSquareIcon aria-label="Not working" size={13} className={`shrink-0 ${BAD}`} />;
+  if (mark === "wait") return <QuestionIcon aria-label="Not known yet" size={13} className={`shrink-0 ${WAIT}`} />;
+  return <span aria-hidden="true" className="inline-block w-[13px] shrink-0 text-center text-muted-foreground">–</span>;
+}
+
 /** "API ✓" / "Email ✗": a word and its mark, the reason in the tooltip. */
-function Source({ label, mark, why }: { label: string; mark: "ok" | "bad" | "wait" | "none"; why: string }) {
+function Source({ label, mark, why }: { label: string; mark: Mark; why: string }) {
   const icon: ReactNode =
     mark === "ok" ? <CheckCircleIcon size={13} className={OK} />
       : mark === "bad" ? <XSquareIcon size={13} className={BAD} />
@@ -77,13 +90,107 @@ function pillClass(s: PackageStatus): string {
   return "bg-accent text-accent-foreground";
 }
 
-export function ShippingBoard({ householdId, packages, focusId, anchor, today, palette, onSelectDate, onClose }: Props) {
+const CARRIERS = [["usps", "USPS"], ["ups", "UPS"], ["fedex", "FedEx"]] as const;
+
+/** One carrier's last run, as a mark and a line. */
+function carrierRow(c: { checked: number; failed: number; skipped?: string; lastError?: string } | undefined): { mark: Mark; text: string } {
+  if (!c) return { mark: "none", text: "Nothing to check" };
+  if (c.skipped) return { mark: "bad", text: c.skipped === "no key" || /key/.test(c.skipped) ? "No API key set" : c.skipped };
+  if (c.failed) {
+    const err = c.lastError ?? "failed";
+    const waiting = /doesn't know|no entry|not found/i.test(err);
+    return { mark: waiting ? "wait" : "bad", text: `${c.checked ? `${c.checked} answered, ` : ""}${c.failed} ${waiting ? "not known yet" : "failed"} · ${err}` };
+  }
+  return c.checked ? { mark: "ok", text: `${c.checked} answered` } : { mark: "none", text: "Nothing to check" };
+}
+
+/** "Today" / "Yesterday" / "Sat, Dec 12". */
+function mailDayName(iso: string, today: string): string {
+  if (iso === today) return "Today";
+  const [y, m, d] = today.split("-").map(Number);
+  const yest = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  return iso === yest ? "Yesterday" : day(iso);
+}
+
+const pieces = (n: number) => `${n} piece${n === 1 ? "" : "s"} of mail`;
+
+/** Today's mail, from the USPS Informed Delivery digest (the phone's Mail & packages sheet, on the Mac). */
+function MailView({ days, today }: { days: MailDay[] | null; today: string }) {
+  if (!days) return <p className="m-0 px-4 pb-4 text-[13px] text-muted-foreground">Loading…</p>;
+  const m = days.find((d) => d.date <= today);
+  if (!m) {
+    return (
+      <p className="m-0 px-4 pb-4 text-[13px] leading-[18px] text-muted-foreground">
+        No USPS mail digest read yet. The scan reads it each morning at 7 from the "Nucleus Package Review" label in Gmail or the "Nucleus Package Track" folder in iCloud.
+      </p>
+    );
+  }
+  const from = m.from ?? [];
+  const scanned = m.scanned ?? [];
+  const unnamed = Math.max(0, (m.count ?? 0) - from.length - scanned.length);
+  const earlier = days.filter((d) => d.date < m.date).slice(0, 6);
+  return (
+    <div className="scrollbar-hide max-h-[min(460px,70vh)] overflow-y-auto px-4 pb-3">
+      <div className="flex items-baseline gap-2">
+        <span className="font-[family-name:var(--font-display)] text-[28px] font-semibold leading-none tabular-nums">{m.count ?? 0}</span>
+        <span className="text-xs text-muted-foreground">{m.count === 1 ? "piece of mail" : "pieces of mail"} · {mailDayName(m.date, today)}</span>
+      </div>
+      {from.length > 0 && (
+        <ul className="m-0 mt-2.5 list-none space-y-0.5 p-0">
+          {from.map((f, i) => (
+            <li key={`${f}-${i}`} className="flex items-center gap-2.5 rounded-lg py-1 text-[13px] text-foreground/90">
+              <Mail aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{f}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {scanned.length > 0 && (
+        <>
+          <p className="m-0 mt-2 text-[11px] text-muted-foreground">Read from the envelope</p>
+          <ul className="m-0 mt-0.5 list-none space-y-0.5 p-0">
+            {scanned.map((f, i) => (
+              <li key={`s-${f}-${i}`} className="flex items-center gap-2.5 rounded-lg py-1 text-[13px] text-foreground/90">
+                <Mail aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{f}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {unnamed > 0 && (
+        <p className="m-0 mt-2 text-xs leading-4 text-muted-foreground">
+          {unnamed === m.count ? "No sender names for this mail." : `${unnamed} more without a sender name.`} Images are in the digest email.
+        </p>
+      )}
+      {earlier.length > 0 && (
+        <>
+          <h3 className="m-0 mt-3.5 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Earlier</h3>
+          <dl className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs tabular-nums">
+            {earlier.map((d) => (
+              <div key={d.date} className="contents">
+                <dt className="text-muted-foreground">{mailDayName(d.date, today)}</dt>
+                <dd className="m-0 text-foreground/90">{d.count ? pieces(d.count) : "No mail"}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ShippingBoard({ householdId, scan, packages, focusId, anchor, today, palette, onSelectDate, onClose }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   const focusRef = useRef<HTMLLIElement>(null);
   const [pos, setPos] = useState<PopoverPos | null>(() => (anchor ? computePopoverPos(anchor, WIDTH, 360) : null));
   const mm = useModalMotion(true, onClose);
   const [links, setLinks] = useState<InboxLink[] | null>(null);
   useEffect(() => subscribeInboxLinks(householdId, setLinks), [householdId]);
+  const [mailDays, setMailDays] = useState<MailDay[] | null>(null);
+  useEffect(() => subscribeMailDays(householdId, setMailDays), [householdId]);
+  const [view, setView] = useState<"packages" | "mail">("packages");
+  const [info, setInfo] = useState(false);
 
   /** The inbox side: the package owner's linked inboxes (any, when no owner is known). */
   const emailMark = (p: TrackedPackage): { mark: "ok" | "bad" | "none"; why: string } => {
@@ -102,6 +209,12 @@ export function ShippingBoard({ householdId, packages, focusId, anchor, today, p
     if (s === "failed") return { mark: "bad", why: err ?? "Carrier check failed" };
     return { mark: "wait", why: err ?? `${p.carrier} hasn't been asked yet` };
   };
+
+  const carriers = scan.lastRun?.carriers ?? {};
+  const issues =
+    packages.some((p) => { const a = apiMark(p).mark; return a === "bad" || a === "wait" || emailMark(p).mark === "bad"; })
+    || CARRIERS.some(([k]) => { const m = carrierRow(carriers[k]).mark; return m === "bad" || m === "wait"; })
+    || !!links?.some((l) => l.status !== "active");
 
   useLayoutEffect(() => {
     if (!anchor) return;
@@ -135,13 +248,89 @@ export function ShippingBoard({ householdId, packages, focusId, anchor, today, p
           aria-label="Shipping Board"
           className="glass-pop relative overflow-hidden rounded-2xl border border-border/70 bg-popover text-popover-foreground shadow-2xl"
         >
-          <header className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5">
+          <header className="flex items-center gap-2.5 pl-4 pr-2.5 pt-3 pb-2">
             <Package aria-hidden="true" className="size-4 text-muted-foreground" />
-            <h2 className="m-0 flex-1 font-[family-name:var(--font-display)] text-[15px] font-semibold tracking-[-0.02em]">Shipping Board</h2>
-            <span className="text-xs tabular-nums text-muted-foreground">{packages.length}</span>
+            <h2 className="m-0 font-[family-name:var(--font-display)] text-[15px] font-semibold tracking-[-0.02em]">Shipping Board</h2>
+            <span className="flex-1 text-xs tabular-nums text-muted-foreground">{view === "packages" ? packages.length : ""}</span>
+            {issues && (
+              <button
+                type="button"
+                aria-expanded={info}
+                aria-controls="shipping-board-info"
+                onClick={() => setInfo(!info)}
+                aria-label={info ? "Hide API and email status" : "Show API and email status"}
+                title="API and email status"
+                className={`grid size-7 place-items-center rounded-lg outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring ${info ? "bg-foreground/5 text-foreground" : WAIT}`}
+              >
+                <Info aria-hidden="true" className="size-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close the Shipping Board"
+              title="Close"
+              className="grid size-7 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
           </header>
 
-          {packages.length ? (
+          <div role="tablist" aria-label="Show" className="mx-4 mb-2 grid grid-cols-2 rounded-lg p-0.5" style={{ background: "var(--glass-cell)" }}>
+            {([["packages", "Packages"], ["mail", "Today's mail"]] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => setView(id)}
+                className={`h-6 rounded-md text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {info && (
+            <section id="shipping-board-info" aria-label="API and email status" className="mx-2 mb-2 rounded-xl bg-foreground/[0.04] px-3 py-2.5 text-xs">
+              <h3 className="m-0 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Carrier APIs</h3>
+              <dl className="m-0 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+                {CARRIERS.map(([k, name]) => {
+                  const r = carrierRow(carriers[k]);
+                  return (
+                    <div key={k} className="contents">
+                      <dt className="text-muted-foreground">{name}</dt>
+                      <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
+                        <StatusMark mark={r.mark} />
+                        <span className="truncate" title={r.text}>{r.text}</span>
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <h3 className="m-0 mt-2.5 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Email</h3>
+              {links?.length ? (
+                <dl className="m-0 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+                  {links.map((l) => (
+                    <div key={l.id} className="contents">
+                      <dt className="text-muted-foreground">{l.provider === "icloud" ? "iCloud" : "Gmail"}</dt>
+                      <dd className="m-0 flex min-w-0 items-center gap-1.5 text-foreground/90">
+                        <StatusMark mark={l.status === "active" ? "ok" : "bad"} />
+                        <span className="truncate" title={l.lastError ?? l.email}>
+                          {l.email}{l.status === "active" ? "" : " · needs reconnecting"}
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="m-0 text-muted-foreground">{links ? "No inbox linked. Link one in Integrations." : "Checking…"}</p>
+              )}
+              {scan.lastRun?.at && <p className="m-0 mt-2 text-[11px] text-muted-foreground">Last scan: {updatedText(scan.lastRun.at).replace(/^Updated /, "")}</p>}
+            </section>
+          )}
+
+          {view === "mail" ? <MailView days={mailDays} today={today} /> : packages.length ? (
             <ul className="scrollbar-hide m-0 max-h-[min(460px,70vh)] list-none space-y-1 overflow-y-auto px-2 pb-2">
               {packages.map((p) => {
                 const due = calendarDay(p);

@@ -2,20 +2,24 @@
 //
 // Fed live from households/{hid}/packages (lib/packages.ts). Each row shows the
 // package's name (its label, else what the email called it), the carrier and
-// the last four digits of the tracking number, and when it comes. Click the
-// name to give it a label; click the carrier line to open the Shipping Board
-// (ShippingBoard.tsx); the cross hides it. The refresh button runs the scan
-// now: it spins while it runs, then shows a check for a moment. Styled like
-// the "Found in email" card above it.
+// the last four digits of the tracking number, and when it comes. A click on
+// a row (or on the box icon in the header) opens the Shipping Board
+// (ShippingBoard.tsx); a double click on the name gives it a label; the cross
+// hides it. Under the header, "Updated Dec 14, 8:00 PM" is when the last scan
+// ran (meta/packageScan). The refresh button runs the scan now: it spins
+// while it runs, then shows a check for a moment. Styled like the "Found in
+// email" card above it.
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Package, RefreshCw, X } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { subscribePackageScan, updatedText, type PackageScanMeta } from "../lib/mail";
 import { motion, useReducedMotion } from "motion/react";
 import type { Palette } from "../theme";
 import {
   activePackages, arrivalText, checkPackagesNow, hidePackage, maskTracking, MAX_LABEL, packageName,
-  setPackageLabel, type PackageScanResult, type TrackSource, type TrackedPackage,
+  setPackageLabel, type TrackedPackage,
 } from "../lib/packages";
 import { AgentDisclosure } from "./ui/todo-list-utils/agent-disclosure";
 import { SPRING_SWAP } from "./ui/todo-list-utils/ease";
@@ -34,20 +38,8 @@ const MAX_HEIGHT = 260;
 /** How long the check shows after a refresh finishes. */
 const DONE_MS = 2500;
 
-const CARRIER_NAMES: Record<TrackSource, string> = { usps: "USPS", ups: "UPS", fedex: "FedEx" };
-
-/** "UPS checked 2", "FedEx key not set": one note per carrier that had work. */
-function carrierNotes(r: PackageScanResult): string[] {
-  const runs = r.carriers ?? { usps: r.usps };
-  return (Object.keys(CARRIER_NAMES) as TrackSource[]).map((k) => {
-    const c = runs[k];
-    const name = CARRIER_NAMES[k];
-    if (!c) return "";
-    if (c.skipped === `no ${name} key`) return `${name} key not set`;
-    if (c.skipped) return `${name} failed`;
-    return c.checked ? `${name} checked ${c.checked}` : "";
-  });
-}
+/** How long a click on a name waits to see if it's a double click (which edits the label). */
+const DOUBLE_MS = 240;
 
 export function PackagesMenu({ householdId, packages, today, palette, onSelectDate }: Props) {
   const reduce = useReducedMotion() ?? false;
@@ -62,6 +54,23 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
   const [done, setDone] = useState(false);
   const [board, setBoard] = useState<{ focusId: string; anchor: DOMRect | null } | null>(null);
   const cardRef = useRef<HTMLElement>(null);
+  const [scan, setScan] = useState<PackageScanMeta>({});
+  useEffect(() => subscribePackageScan(householdId, setScan), [householdId]);
+  const clickTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(clickTimer.current), []);
+
+  const openBoard = (focusId: string) =>
+    setBoard({ focusId, anchor: cardRef.current?.getBoundingClientRect() ?? null });
+  /** One click opens the board; a second click within DOUBLE_MS edits the label instead. */
+  const nameClick = (p: TrackedPackage) => {
+    window.clearTimeout(clickTimer.current);
+    clickTimer.current = window.setTimeout(() => openBoard(p.id), DOUBLE_MS);
+  };
+  const nameDoubleClick = (p: TrackedPackage) => {
+    window.clearTimeout(clickTimer.current);
+    setDraft(p.label ?? "");
+    setEditing(p.id);
+  };
 
   useEffect(() => {
     if (!done) return;
@@ -81,14 +90,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
     setNote(null);
     try {
       const r = await checkPackagesNow();
-      const parts = [
-        r.inboxes ? `Read ${r.inboxes} inbox${r.inboxes === 1 ? "" : "es"}` : "No linked inboxes",
-        r.labelled ? `${r.labelled} USPS digest${r.labelled === 1 ? "" : "s"}` : "",
-        r.added ? `${r.added} new` : "nothing new",
-        ...carrierNotes(r),
-        r.failed.length ? `${r.failed.length} inbox${r.failed.length === 1 ? "" : "es"} failed` : "",
-      ].filter(Boolean);
-      setNote(`${parts.join(", ")}.`);
+      if (!r.inboxes) setNote("No linked inboxes. Link one in Integrations.");
       setUserOpen(true);
       setDone(true);
     } catch (e) {
@@ -104,17 +106,28 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
   return (
     <section ref={cardRef} aria-label="Packages" className="glass-card w-full overflow-hidden rounded-2xl border border-border/70">
       <div className="flex h-11 items-center gap-1 pr-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label="Open Shipping Board"
+              onClick={() => openBoard(list[0]?.id ?? "")}
+              className="ml-2.5 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Package aria-hidden="true" className="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" size="sm">Open Shipping Board</TooltipContent>
+        </Tooltip>
         <button
           id={`${baseId}-trigger`}
           type="button"
           aria-expanded={open}
           aria-controls={`${baseId}-content`}
           onClick={() => setUserOpen(!open)}
-          className="group flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-2xl pl-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-2xl pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-muted-foreground">
-            <Package className="size-4" />
-          </span>
           <h3 className="m-0 min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/90">Packages</h3>
           <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{list.length}</span>
           <motion.span
@@ -144,7 +157,11 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
 
       <AgentDisclosure id={`${baseId}-content`} role="region" aria-labelledby={`${baseId}-trigger`} open={open}>
         <div className="scrollbar-hide overflow-y-auto px-2 pb-2" style={{ maxHeight: MAX_HEIGHT }}>
-          {note && !checking && <p role="status" className="m-0 px-1.5 pb-1.5 text-xs leading-4 text-muted-foreground">{note}</p>}
+          {(note || scan.lastRun?.at) && !checking && (
+            <p role="status" className="m-0 px-1.5 pb-1.5 text-xs leading-4 tabular-nums text-muted-foreground">
+              {note ?? updatedText(scan.lastRun!.at)}
+            </p>
+          )}
           {list.length ? (
             <ul className="m-0 list-none space-y-0.5 p-0">
               {list.map((p) => {
@@ -170,8 +187,11 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
                       ) : (
                         <button
                           type="button"
-                          onClick={() => { setDraft(p.label ?? ""); setEditing(p.id); }}
-                          title={p.label ? "Change the label" : "Add a label"}
+                          aria-haspopup="dialog"
+                          onClick={(e) => (e.detail === 0 ? openBoard(p.id) : nameClick(p))}
+                          onDoubleClick={() => nameDoubleClick(p)}
+                          onKeyDown={(e) => { if (e.key === "F2") { e.preventDefault(); nameDoubleClick(p); } }}
+                          title={`Open the Shipping Board · double-click to ${p.label ? "change the label" : "add a label"}`}
                           className="block w-full truncate rounded-md text-left text-[13px] leading-[18px] text-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {packageName(p)}
@@ -180,7 +200,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
                       <button
                         type="button"
                         aria-haspopup="dialog"
-                        onClick={() => setBoard({ focusId: p.id, anchor: cardRef.current?.getBoundingClientRect() ?? null })}
+                        onClick={() => openBoard(p.id)}
                         title="Open the Shipping Board"
                         className="block w-full truncate rounded-md text-left text-xs tabular-nums text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
@@ -212,6 +232,7 @@ export function PackagesMenu({ householdId, packages, today, palette, onSelectDa
         {board && (
           <ShippingBoard
             householdId={householdId}
+            scan={scan}
             packages={list}
             focusId={board.focusId}
             anchor={board.anchor}

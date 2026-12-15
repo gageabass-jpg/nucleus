@@ -152,6 +152,13 @@ if (failures === 0) {
   const kOk = !k.some((e) => e.startDate === "2026-06-20") && k.some((e) => e.startDate === "2026-06-18");
   if (gOk && kOk) pass("a cancelled shift is hidden for its person only");
   else fail("cancelled shifts render on iOS (or the wrong person's shift was hidden)");
+
+  // Kaylene's template switched off for one day (partner.templateOff).
+  const kt = runPartner({ ...base, overrides: [], weeklyTemplates: { K: { days: Array(7).fill("st_w7c861") } },
+    partner: { name: "K", shifts: [], templateOff: ["2026-06-18"] } });
+  if (!kt.some((e) => e.startDate === "2026-06-18") && kt.some((e) => e.startDate === "2026-06-19"))
+    pass("partner.templateOff switches Kaylene's template off for that day");
+  else fail("partner.templateOff is ignored on iOS");
 }
 
 // ───────────── CHECK 4 — per-person weekly templates + inline custom times ─────────────

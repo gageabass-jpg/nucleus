@@ -45,3 +45,19 @@ describe("cancelled shifts", () => {
     expect(buildCancelledShiftMap(plain, "2026-10-04", "2026-10-08")).toEqual({});
   });
 });
+
+describe("Kaylene's template days switched off", () => {
+  it("skips her template on a templateOff date and leaves Gage alone", () => {
+    const s = {
+      shiftTypes: [DAY],
+      template: ["day", null, null, null, null, null, null],
+      overrides: [],
+      ot: [],
+      weeklyTemplates: { K: { days: ["day", "day", null, null, null, null, null] } },
+      partner: { name: "Kaylene", shifts: [], templateOff: ["2026-10-04"] },
+    } as unknown as HouseholdState;
+    const map = buildShiftMap(s, "2026-10-04", "2026-10-05");
+    expect(map["2026-10-04"].map((x) => x.who)).toEqual(["G"]);
+    expect(map["2026-10-05"].map((x) => x.who)).toEqual(["K"]);
+  });
+});

@@ -210,6 +210,11 @@ export async function deleteShift(
       break;
     case "template":
     case "alt-weekend": {
+      if (shift?.who === "K") {
+        // Kaylene's template has no override layer: switch it off for the day.
+        next.partner.templateOff = addDate(next.partner.templateOff, dateISO);
+        break;
+      }
       const existing = next.overrides.findIndex((o) => o.date === dateISO);
       const offEntry = { date: dateISO, shiftTypeId: null, label: "" };
       if (existing >= 0) next.overrides[existing] = offEntry;
@@ -244,6 +249,9 @@ export async function editShift(
   dateISO: string,
   source: ShiftSource,
   updates: EditShiftInput,
+  /** Whose shift. Needed for a recurring day: Gage's change is an override,
+   *  Kaylene's switches her template off that day and adds a one-off. */
+  who: "G" | "K" = "G",
 ): Promise<void> {
   const current = await readState(householdId);
   const next: HouseholdState = {
@@ -274,6 +282,13 @@ export async function editShift(
     case "override":
     case "template":
     case "alt-weekend": {
+      if (who === "K" && source.kind !== "override") {
+        // Kaylene has no override layer: switch her template off for the day
+        // and add the edited shift as a one-off.
+        next.partner.templateOff = addDate(next.partner.templateOff, dateISO);
+        next.partner.shifts.push(withNote<PartnerShift>({ date: dateISO, shiftTypeId: updates.shiftTypeId, label: "" }, note));
+        break;
+      }
       // Editing a recurring day writes a one-off for that date, which is also
       // where its note lives.
       const existing = next.overrides.findIndex((o) => o.date === dateISO);
@@ -343,4 +358,11 @@ export async function restoreShift(
   const next = withoutCancellation(list, date, who, shiftTypeId);
   if (next === list) return;
   await writeState(householdId, current, { ...current, cancelledShifts: next });
+}
+
+/** The date list with `date` added once, sorted. */
+function addDate(list: string[] | undefined, date: string): string[] {
+  const set = new Set(list ?? []);
+  set.add(date);
+  return [...set].sort();
 }

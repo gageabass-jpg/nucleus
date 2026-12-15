@@ -61,7 +61,7 @@ export function EditShiftModal({ target, onClose, palette, t, dark, householdId,
     setErr(null);
     setBusy(true);
     try {
-      await editShift(householdId, target.date, target.source, { shiftTypeId, note });
+      await editShift(householdId, target.date, target.source, { shiftTypeId, note }, target.who);
       onClose();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Couldn't save the change.");

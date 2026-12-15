@@ -11520,6 +11520,7 @@ function loadStateFromLocalStorage() {
             name: typeof parsed.partner.name === "string" ? parsed.partner.name : d.partner.name,
             shifts: Array.isArray(parsed.partner.shifts) ? parsed.partner.shifts : [],
             onCall: Array.isArray(parsed.partner.onCall) ? parsed.partner.onCall : [],
+            templateOff: Array.isArray(parsed.partner.templateOff) ? parsed.partner.templateOff : [],
           }
         : d.partner,
       caregiverBlackouts: Array.isArray(parsed.caregiverBlackouts)
@@ -11570,6 +11571,8 @@ function mergeStateFromFirestore(data) {
           name: typeof data.partner.name === "string" ? data.partner.name : d.partner.name,
           shifts: Array.isArray(data.partner.shifts) ? data.partner.shifts : [],
           onCall: Array.isArray(data.partner.onCall) ? data.partner.onCall : [],
+          // Days Kaylene's weekly template is switched off (set on the Mac).
+          templateOff: Array.isArray(data.partner.templateOff) ? data.partner.templateOff : [],
         }
       : d.partner,
     caregiverBlackouts: Array.isArray(data.caregiverBlackouts)
@@ -12580,9 +12583,11 @@ function partnerEvents() {
   // Kaylene's recurring weekly template (new), inside its own start/end window.
   // One-off partner shifts below still stack on top.
   const kTmpl = personTemplate("K");
+  const kOff = (state.partner && state.partner.templateOff) || [];
   if (kTmpl) {
     for (const d of eachDay(from, to)) {
       const dISO = toISODate(d);
+      if (kOff.indexOf(dISO) >= 0) continue;
       if (kTmpl.startDate && dISO < kTmpl.startDate) continue;
       if (kTmpl.endDate && dISO > kTmpl.endDate) continue;
       const shift = templateSlotShift(kTmpl.days[d.getDay()]);

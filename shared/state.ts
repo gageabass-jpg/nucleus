@@ -312,7 +312,15 @@ export interface HouseholdState {
   calName: string;
   calView: "schedule" | "fatigue" | "childcare" | "couple";
   selfName: string;
-  partner: { name: string; shifts: PartnerShift[]; onCall?: OnCallDay[] };
+  partner: {
+    name: string;
+    shifts: PartnerShift[];
+    onCall?: OnCallDay[];
+    /** Dates where Kaylene's weekly template is switched off (a recurring
+     *  shift deleted or edited for one day). Gage's one-day changes use
+     *  `overrides`; Kaylene has no override layer, so hers live here. */
+    templateOff?: string[];
+  };
   /** Shifts kept on the calendar but not worked. buildShiftMap leaves them
    *  out; buildCancelledShiftMap returns them for display. Allowlisted on iOS. */
   cancelledShifts?: CancelledShift[];
@@ -693,9 +701,11 @@ function buildAllShifts(
   // Kaylene's recurring template — same shape as Gage's, no alt-weekend or
   // overrides layer. One-off partner shifts (below) still stack on top.
   const kTmpl = personTemplate(state, "K");
+  const kOff = new Set(state.partner?.templateOff ?? []);
   if (kTmpl) {
     for (let cur = new Date(start); cur <= end; cur.setDate(cur.getDate() + 1)) {
       const key = fmtDate(cur.getFullYear(), cur.getMonth(), cur.getDate());
+      if (kOff.has(key)) continue;
       const dow = cur.getDay();
       const id = templateShiftId(kTmpl, key, dow);
       const label = chipLabel(types, id);

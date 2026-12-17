@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMailDigest, isOldMailDay, parseMailDigest } from "../../../shared/mailDigest";
+import { isMailDelivered, isMailDigest, isOldMailDay, parseMailDigest } from "../../../shared/mailDigest";
 
 // The text of an Informed Delivery digest as the scan sees it (HTML reduced to
 // its words), cut down. Tracking numbers are made up.
@@ -101,5 +101,16 @@ describe("envelope scans", () => {
   it("keeps new names only, tidied", () => {
     expect(scannedSenders(["Capital One", null, "capital one", "  WVU   Medicine ", "unknown", "Chase"], ["Chase"]))
       .toEqual(["Capital One", "WVU Medicine"]);
+  });
+});
+
+describe("isMailDelivered", () => {
+  const ID = "USPS Informed Delivery <USPSInformeddelivery@email.informeddelivery.usps.com>";
+  it("knows the delivery notice", () => {
+    expect(isMailDelivered(ID, "Your Mail Was Delivered Thu, Dec 17")).toBe(true);
+  });
+  it("is not the digest, and not from anyone else", () => {
+    expect(isMailDelivered(ID, "Your Daily Digest for Thu, 12/17 is ready to view")).toBe(false);
+    expect(isMailDelivered("USPS Tracking <auto-reply@tracking.usps.com>", "USPS® Item Delivered, In/At Mailbox 9400")).toBe(false);
   });
 });

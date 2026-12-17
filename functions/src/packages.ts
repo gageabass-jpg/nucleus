@@ -37,7 +37,7 @@ import {
   carrierFitsShape, normalizeTracking, parseFedexTracking, shownAsTracking, uspsV3r2Entry, parseUpsTracking, parseUspsTracking, trackSource, validIsoDate,
   type Carrier, type CarrierResult, type PackageFinding, type PackageStatus, type TrackSource, type TrackedPackage,
 } from "./shared/packages";
-import { isMailDigest, isOldMailDay, MAX_SCANS, needsScanRead, parseMailDigest, scannedSenders, type MailDay } from "./shared/mailDigest";
+import { isMailDelivered, isMailDigest, isOldMailDay, MAX_SCANS, needsScanRead, parseMailDigest, scannedSenders, type MailDay } from "./shared/mailDigest";
 import { readHouseholdState } from "./householdState";
 import { MODEL } from "./askClaude";
 import { ANTHROPIC_API_KEY, gmailFailure } from "./emailEvents";
@@ -123,6 +123,10 @@ const TOOLS: Anthropic.Messages.Tool[] = [
     },
   },
 ];
+
+type ScanMode = "full" | "usps" | "mail";
+/** Days of labelled mail the mail-only check reads: today's digest and notice. */
+const MAIL_CHECK_DAYS = 1;
 
 interface ScanCtx {
   mail: MailClient;
@@ -244,6 +248,8 @@ async function readLabelled(ctx: ScanCtx, days: number): Promise<EmailFull[]> {
     found = f.emails;
   }
   const out: EmailFull[] = [];
+  // Delivery notices come after the day's digest but are read first (newest first).
+  const delivered = new Map<string, number>();
   for (const s of found) {
     const m = await ctx.mail.read(s.id, LABELLED_CHARS, true);
     ctx.seen.set(m.id, { id: m.id, from: m.from, subject: m.subject, date: m.date, snippet: m.snippet });
@@ -257,7 +263,15 @@ async function readLabelled(ctx: ScanCtx, days: number): Promise<EmailFull[]> {
         await addScannedSenders(ctx, m.id, day);
         ctx.mailDays.set(day.date, day);
       }
+    } else if (isMailDelivered(m.from, m.subject)) {
+      const day = ctx.dayOf(m.date);
+      const at = Date.parse(m.date);
+      if (day && !Number.isNaN(at) && !delivered.has(day)) delivered.set(day, at);
     }
+  }
+  for (const [d, at] of delivered) {
+    const day = ctx.mailDays.get(d);
+    if (day) day.deliveredAt = at;
   }
   ctx.labelled = out.length;
   return out;
@@ -526,7 +540,7 @@ export interface PackageRun {
   failed: Array<{ email: string; needsReconnect: boolean }>;
 }
 
-export async function runPackageScan(householdId: string, mode: "full" | "usps", trigger: "scheduled" | "manual"): Promise<PackageRun> {
+export async function runPackageScan(householdId: string, mode: ScanMode, trigger: "scheduled" | "manual"): Promise<PackageRun> {
   const db = getFirestore();
   const hhRef = db.collection("households").doc(householdId);
   const now = Date.now();
@@ -547,7 +561,8 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
   const mailDays = new Map<string, MailDay>();
   const prevMail = new Map<string, MailDay>();
 
-  if (mode === "full") {
+  const readsMail = mode !== "usps";
+  if (readsMail) {
     for (const d of (await hhRef.collection("mail").get()).docs) prevMail.set(d.id, d.data() as MailDay);
     const links = await hhRef.collection("gmailLinks").where("status", "==", "active").get();
     const client = links.empty ? null : new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
@@ -564,7 +579,12 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
           readEnvelopes: client ? (imgs) => readEnvelopeSenders(client, imgs) : undefined,
         };
         const who = `${link.ownerCode === "G" ? gName : kName} (${link.email})`;
-        result.scanned += await scanMailboxForPackages(client!, ctx, who, packageLookbackDays(link.lastPackageScanAt, now));
+        if (mode === "mail") {
+          // Today's mail only: the digest and delivery notice, no package search.
+          await readLabelled(ctx, MAIL_CHECK_DAYS);
+        } else {
+          result.scanned += await scanMailboxForPackages(client!, ctx, who, packageLookbackDays(link.lastPackageScanAt, now));
+        }
         result.found += ctx.recorded.size;
         logger.info("package scan: inbox", {
           householdId, provider: ctx.provider, domain: link.email.split("@")[1] ?? "", lookbackDays: packageLookbackDays(link.lastPackageScanAt, now),
@@ -575,7 +595,7 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
         // Two inboxes may both get a day's digest; the first one read keeps it.
         for (const [d, m] of ctx.mailDays) if (!mailDays.has(d)) mailDays.set(d, m);
         result.inboxes++;
-        await doc.ref.update({ lastPackageScanAt: now });
+        if (mode === "full") await doc.ref.update({ lastPackageScanAt: now });
       } catch (e) {
         const needsReconnect = e instanceof LinkNeedsReconnect;
         result.failed.push({ email: link.email, needsReconnect });
@@ -586,7 +606,7 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
     }
   }
 
-  for (const source of ["usps", "ups", "fedex"] as const) {
+  for (const source of mode === "mail" ? [] : (["usps", "ups", "fedex"] as const)) {
     try {
       result.carriers[source] = await refreshFromCarrier(source, packages, now);
     } catch (e) {
@@ -613,11 +633,13 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
     if (writes >= 450) break;
   }
   // Today's mail: one doc per digest day, and the old days let go.
-  if (mode === "full") {
+  if (readsMail) {
     const mailCol = hhRef.collection("mail");
     for (const [d, m] of mailDays) {
       if (isOldMailDay(d, today) || writes >= 480) continue;
-      batch.set(mailCol.doc(d), { ...m, updatedAt: now });
+      // A later run that sees the digest but not yet the notice keeps the earlier delivered time.
+      const keep = m.deliveredAt ?? prevMail.get(d)?.deliveredAt;
+      batch.set(mailCol.doc(d), { ...m, ...(keep ? { deliveredAt: keep } : {}), updatedAt: now });
       writes++;
     }
     const kept = await mailCol.get();
@@ -628,7 +650,7 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
   }
   if (writes) await batch.commit();
 
-  await hhRef.collection("meta").doc("packageScan").set({
+  if (mode !== "mail") await hhRef.collection("meta").doc("packageScan").set({
     lastRun: {
       at: now, mode, trigger, inboxes: result.inboxes, labelled: result.labelled, mailDays: result.mailDays, found: result.found, added: result.added,
       usps: result.usps, carriers: result.carriers, failed: result.failed.length,
@@ -638,8 +660,9 @@ export async function runPackageScan(householdId: string, mode: "full" | "usps",
   return result;
 }
 
-/** "usps" mode asks every carrier; the name is older than UPS and FedEx. */
-async function forEveryHousehold(mode: "full" | "usps"): Promise<void> {
+/** "usps" mode asks every carrier; the name is older than UPS and FedEx. "mail" reads only
+ *  the Informed Delivery digest and delivery notice. */
+async function forEveryHousehold(mode: ScanMode): Promise<void> {
   const households = await getFirestore().collection("households").get();
   for (const hh of households.docs) {
     try {
@@ -650,6 +673,14 @@ async function forEveryHousehold(mode: "full" | "usps"): Promise<void> {
       ]);
       if (links.empty && pkgs.empty) continue;
       if (mode === "usps" && pkgs.empty) continue;
+      if (mode === "mail") {
+        if (links.empty) continue;
+        // Today's digest and its delivery notice are both in: nothing left to read today.
+        const tz = ((await readHouseholdState(hh.id)) as HouseholdState | null)?.timeZone || "America/New_York";
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+        const m = (await hh.ref.collection("mail").doc(today).get()).data() as MailDay | undefined;
+        if (m?.deliveredAt) continue;
+      }
       await runPackageScan(hh.id, mode, "scheduled");
     } catch (e) {
       logger.warn("package scan: a household failed", { householdId: hh.id, error: e instanceof Error ? e.message : String(e) });
@@ -661,6 +692,14 @@ async function forEveryHousehold(mode: "full" | "usps"): Promise<void> {
 export const dailyPackageScan = onSchedule(
   { schedule: "0 7 * * *", timeZone: "America/New_York", region: "us-central1", secrets: SCAN_SECRETS, timeoutSeconds: 540, memory: "512MiB" },
   async () => forEveryHousehold("full"),
+);
+
+/** Every 30 minutes, 7:15 AM to 5:45 PM Eastern: today's Informed Delivery digest (it comes
+ *  around 7:20–7:45, after the 7 AM scan) and USPS's "Your Mail Was Delivered" notice. No
+ *  package search and no carriers; stops for the day once both are in. */
+export const mailDigestCheck = onSchedule(
+  { schedule: "15,45 7-17 * * *", timeZone: "America/New_York", region: "us-central1", secrets: SCAN_SECRETS, timeoutSeconds: 300, memory: "512MiB" },
+  async () => forEveryHousehold("mail"),
 );
 
 /** 1 PM Eastern: the carriers only, for the afternoon's "out for delivery" and "delivered". */

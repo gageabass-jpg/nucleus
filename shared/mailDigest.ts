@@ -24,6 +24,8 @@ export interface MailDay {
   scanned?: string[];
   /** Packages the digest lists as expected that day. */
   packagesToday?: number;
+  /** When USPS's "Your Mail Was Delivered" email came that day (ms). Absent until it does. */
+  deliveredAt?: number;
   updatedAt?: number;
 }
 
@@ -38,6 +40,11 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 /** Whether an email is an Informed Delivery digest, by sender and subject. */
 export function isMailDigest(from: string, subject: string): boolean {
   return /informeddelivery/i.test(from) && /daily digest/i.test(subject);
+}
+
+/** Whether an email is Informed Delivery's "Your Mail Was Delivered Thu, Dec 17" notice. */
+export function isMailDelivered(from: string, subject: string): boolean {
+  return /informeddelivery/i.test(from) && /mail (was|has been) delivered/i.test(subject);
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

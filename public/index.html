@@ -12096,6 +12096,8 @@ function _mailDayName(iso) {
   if (d && toISODate(y) === iso) return "Yesterday";
   return d ? `${_ES_DAYS[d.getDay()].slice(0, 3)}, ${_ES_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : iso;
 }
+// "1:36 PM": when USPS's "Your Mail Was Delivered" email came.
+const _mailTime = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const _pieces = n => `${n} piece${n === 1 ? "" : "s"} of mail`;
 const _MAIL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
 
@@ -12109,7 +12111,9 @@ function renderPostCard() {
   const coming = _activePackages().filter(p => p.status !== "delivered");
   el.hidden = !allowed || (!m && !coming.length);
   if (el.hidden) { el.innerHTML = ""; return; }
-  const mailLine = mailToday ? (mailToday.count ? _pieces(mailToday.count) + " today" : "No mail today") : "No mail digest yet today";
+  const mailLine = mailToday
+    ? (mailToday.count ? _pieces(mailToday.count) + (mailToday.deliveredAt ? `, delivered ${_mailTime(mailToday.deliveredAt)}` : " today") : "No mail today")
+    : "No mail digest yet today";
   const pkgLine = coming.length ? `${coming.length} package${coming.length === 1 ? "" : "s"} on the way` : "No packages on the way";
   el.innerHTML = `
     <span class="lg-eyebrow">Mail &amp; packages</span>
@@ -12124,7 +12128,7 @@ function _postMailHTML() {
   const days = Object.values(_mailDays).sort((a, b) => b.date.localeCompare(a.date));
   const m = _latestMailDay();
   if (!m) {
-    return `<p class="post-empty">No USPS mail digest read yet. The scan reads it at 7 AM from the "Nucleus Package Review" label in Gmail or the "Nucleus Package Track" folder in iCloud.</p>`;
+    return `<p class="post-empty">No USPS mail digest read yet. The scan looks for it every half hour from 7 AM in the "Nucleus Package Review" label in Gmail or the "Nucleus Package Track" folder in iCloud.</p>`;
   }
   const from = Array.isArray(m.from) ? m.from : [];
   // Senders Claude read off the envelope scans where USPS named none.
@@ -12135,7 +12139,7 @@ function _postMailHTML() {
   const earlier = days.filter(d => d.date < m.date).slice(0, 6)
     .map(d => `<li class="post-row post-row-quiet"><span class="post-row-main">${escapeHTML(_mailDayName(d.date))}</span><span class="post-row-sub">${escapeHTML(d.count ? _pieces(d.count) : "No mail")}</span></li>`).join("");
   return `
-    <div class="post-head"><span class="post-big">${m.count || 0}</span><span class="post-head-sub">${escapeHTML(m.count === 1 ? "piece of mail" : "pieces of mail")} · ${escapeHTML(_mailDayName(m.date))}</span></div>
+    <div class="post-head"><span class="post-big">${m.count || 0}</span><span class="post-head-sub">${escapeHTML(m.count === 1 ? "piece of mail" : "pieces of mail")} · ${escapeHTML(_mailDayName(m.date))}${m.deliveredAt ? ` · delivered ${escapeHTML(_mailTime(m.deliveredAt))}` : ""}</span></div>
     ${rows ? `<ul class="post-list">${rows}</ul>` : ""}
     ${unnamed ? `<p class="post-note">${unnamed === m.count ? "USPS names no senders for this mail." : `${unnamed} more without a sender name.`} Images are in the digest email.</p>` : ""}
     ${earlier ? `<span class="lg-eyebrow post-sub-eyebrow">Earlier</span><ul class="post-list">${earlier}</ul>` : ""}`;

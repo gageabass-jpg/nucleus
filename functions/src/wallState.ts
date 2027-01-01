@@ -17,6 +17,8 @@ import { onRequest } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { readHouseholdState } from "./householdState";
+import { buildShiftMap, expandCustomTemplateTypes } from "./shared/state";
+import { toWallCommute, type CommuteSource, type WallCommute } from "./shared/wallCommute";
 
 interface WallTokenDoc {
   householdId: string;
@@ -94,6 +96,10 @@ interface WallPayload {
   // Latest WV MetroNews headline for the wall's news card. Null on fetch
   // failure — the card hides itself.
   news: { title: string; image: string; source: string; time: string } | null;
+  // The commute results from yesterday on (checkCommutes writes them). The
+  // wall shows when to leave and arrive, then estimates the drive home.
+  // Yesterday's is kept for a night shift that ends this morning.
+  commutes: WallCommute[];
 }
 
 // ───────────────── WV MetroNews headline (refreshed hourly, Firestore-backed) ─────────────────
@@ -178,39 +184,6 @@ function addDays(iso: string, n: number): string {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
 
-interface AltWeekend {
-  enabled?: boolean;
-  refSat?: string;          // a Saturday self IS scheduled to work
-  sat?: string | null;
-  sun?: string | null;
-}
-
-// Resolve the self template shift for a date, honoring the alternating
-// weekend rule when enabled. Mirrors desktop/src/state.ts::selfShiftId
-// (sans override handling, which is done at the caller). Without this,
-// weekend shifts on alt-weekends never make it to the wall.
-function templateShiftFor(
-  dateIso: string,
-  template: Array<string | null> | undefined,
-  alt?: AltWeekend,
-): string | null {
-  if (!template || template.length !== 7) return null;
-  const [y, m, d] = dateIso.split("-").map(Number);
-  const dow = new Date(y!, m! - 1, d!).getDay();
-
-  if (alt?.enabled && alt.refSat && (dow === 0 || dow === 6)) {
-    const [ry, rm, rd] = alt.refSat.split("-").map(Number);
-    const refMs = Date.UTC(ry!, rm! - 1, rd!);
-    const dayMs = Date.UTC(y!, m! - 1, d!);
-    const weeksFromRef = Math.round((dayMs - refMs) / (7 * 86_400_000));
-    const onWorkingWeekend = weeksFromRef % 2 === 0;
-    if (dow === 6) return onWorkingWeekend ? (alt.sat ?? null) : null;
-    return onWorkingWeekend ? (alt.sun ?? null) : null;
-  }
-
-  return template[dow] ?? null;
-}
-
 // Detect whether a payday falls on a specific date, given an anchor and
 // frequency. Walk from anchor in `step` increments and check exact match.
 function isPaydayOn(anchor: string | undefined, freq: "weekly" | "biweekly" | undefined, target: string): boolean {
@@ -284,7 +257,8 @@ export const getWallState = onRequest(
       res.status(404).json({ error: "state not initialized" });
       return;
     }
-    const state = loaded as unknown as Record<string, unknown>;
+    const view = expandCustomTemplateTypes(loaded);
+    const state = view as unknown as Record<string, unknown>;
 
     // ── Build trimmed payload ─────────────────────────────────────────
     const today = todayIso();
@@ -302,66 +276,22 @@ export const getWallState = onRequest(
       crossesMidnight: s.crossesMidnight,
       sleepHours: s.sleepHours,
     }));
-    const stypeById = new Map(shiftTypes.map((s) => [s.id, s]));
+    const partner = state.partner as { name?: string } | undefined;
 
-    // Build shifts map for the 8-day window. Sources:
-    //   - state.template (self) — recurring weekly
-    //   - state.alt — alternating Sat/Sun pairs (skipped here; rare)
-    //   - state.overrides — per-date overrides (replace template)
-    //   - state.ot — per-date OT shifts (self, additional)
-    //   - state.partner.shifts — per-date partner shifts
-    // Coverage gets a separate field, not stuffed into shifts.
+    // The same builder the Mac calendar and the commute check use, so weekly
+    // templates, one-off days and cancelled shifts read the same everywhere.
+    //
+    // A shift is attributed to the calendar date it's scheduled on; an
+    // overnight one is not carried into the next day. Doing so made the wall
+    // read "both working today" on mornings when one person was home
+    // recovering. wall.html works out the "recovering until" state itself.
+    const typeName = new Map(shiftTypes.map((t) => [t.id, t.name]));
     const shifts: WallPayload["shifts"] = {};
-    const template = state.template as Array<string | null> | undefined;
-    const alt = state.alt as AltWeekend | undefined;
-    // Optional last day the recurring template applies (inclusive). Past
-    // this date the template/alt-weekend stop; overrides + OT still show.
-    const templateEndDate = state.templateEndDate as string | undefined;
-    const templateActiveOn = (date: string) => !templateEndDate || date <= templateEndDate;
-    const overrides = (state.overrides as Array<{ date: string; shiftTypeId: string | null; label: string }> | undefined) ?? [];
-    const ot       = (state.ot as Array<{ date: string; shiftTypeId: string; label: string }> | undefined) ?? [];
-    const partner  = state.partner as { name?: string; shifts?: Array<{ date: string; shiftTypeId: string; label: string }> } | undefined;
-
-    // Walk every day from windowStart through today + 13, building each
-    // day's shift list. The fatigue heatmap consumes the backwards slice
-    // and the dashboard's 2-week grid consumes the forward slice.
-    for (let i = -fatigueLookbackDays; i <= 13; i++) {
-      const date = addDays(today, i);
-      const day: WallPayload["shifts"][string] = [];
-
-      // Self template / override.
-      const override = overrides.find((o) => o.date === date);
-      if (override) {
-        if (override.shiftTypeId) {
-          day.push({ who: "G", shiftTypeId: override.shiftTypeId, label: override.label });
-        }
-        // override with null = off, skip
-      } else if (templateActiveOn(date)) {
-        const tplId = templateShiftFor(date, template, alt);
-        if (tplId) {
-          const st = stypeById.get(tplId);
-          if (st) day.push({ who: "G", shiftTypeId: tplId, label: st.name });
-        }
-      }
-      // Self OT.
-      for (const o of ot.filter((x) => x.date === date)) {
-        day.push({ who: "G", shiftTypeId: o.shiftTypeId, label: o.label });
-      }
-      // Partner.
-      for (const p of (partner?.shifts ?? []).filter((x) => x.date === date)) {
-        day.push({ who: "K", shiftTypeId: p.shiftTypeId, label: p.label });
-      }
-
-      // NOTE: no cross-midnight carry. A shift is attributed to the
-      // calendar date it's scheduled on — exactly like the Mac Manager's
-      // buildShiftMap (desktop/src/state.ts). We deliberately do NOT pull
-      // yesterday's still-running overnight shift into today: doing so made
-      // the wall read "both working today" (and fire the caregiver-gap
-      // alarm) on mornings when one person is actually home recovering from
-      // a night shift, disagreeing with the Manager. The "recovering
-      // until…" hero state (findRecoveryFor in wall.html) already conveys
-      // the post-shift overnight context without inflating today's roster.
-
+    for (const [date, list] of Object.entries(buildShiftMap(view, windowStart, windowEnd))) {
+      const day = list.flatMap((s) =>
+        (s.who === "G" || s.who === "K") && s.shiftTypeId
+          ? [{ who: s.who, shiftTypeId: s.shiftTypeId, label: typeName.get(s.shiftTypeId) ?? s.label }]
+          : []);
       if (day.length > 0) shifts[date] = day;
     }
 
@@ -506,6 +436,10 @@ export const getWallState = onRequest(
     }
     const news = await fetchTopNews();
 
+    const commuteSnap = await db.collection("households").doc(householdId)
+      .collection("commute").where("date", ">=", addDays(today, -1)).get();
+    const commutes = commuteSnap.docs.map((d) => toWallCommute(d.data() as CommuteSource));
+
     const payload: WallPayload = {
       generatedAt: Date.now(),
       household: { name: hhData.name ?? "Home", selfName, partnerName },
@@ -519,6 +453,7 @@ export const getWallState = onRequest(
       message,
       nextPayday,
       news,
+      commutes,
     };
 
     CACHE.set(token, { payload, expiresAt: Date.now() + CACHE_TTL_MS });

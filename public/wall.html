@@ -96,7 +96,7 @@
     .occ { font-size: 26px; font-weight: 600; color: var(--ink); background: var(--sunk); border-radius: 999px; padding: 5px 20px; }
     .head-r { text-align: right; flex: none; }
     .clock { font-size: 136px; display: flex; align-items: baseline; justify-content: flex-end; }
-    .head-r p { font-size: 38px; color: var(--muted); margin-top: 14px; }
+    .head-r p { font-size: 38px; line-height: 1; color: var(--muted); margin-top: 2px; }
 
     /* ── commute cards ── */
     .commutes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; min-height: 0; }
@@ -132,7 +132,8 @@
     .car .dot { fill: var(--p-fill); stroke: var(--surface); stroke-width: 4; }
     .car g { stroke: #fff; }
     .cm-where { display: flex; justify-content: space-between; gap: 20px; font-size: 26px; color: var(--muted); margin-top: 12px; white-space: nowrap; }
-    .cm-where span:first-child { overflow: hidden; text-overflow: ellipsis; }
+    .cm-where span { flex: none; }
+    .cm-where .place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .cm-where b { color: var(--ink); font-weight: 600; }
 
     .cm-strip { background: var(--strip); color: var(--strip-ink); padding: 20px 36px 18px; font-size: 28px; }
@@ -146,6 +147,9 @@
 
     /* the quiet state: nobody to send anywhere */
     .cm.rest .cm-body { grid-template-columns: 590px 1fr; padding-bottom: 32px; }
+    /* The note hangs below the words, so the words and the table share a middle line. */
+    .cm-off { position: relative; align-self: center; }
+    .cm-off .cm-sec { position: absolute; top: 100%; left: 0; margin-top: 18px; }
     .cm-next { align-self: center; }
     .cm-route .cm-next { align-self: stretch; margin: auto 0; }
     .cm-next h3 { font-family: var(--body); font-size: 28px; font-weight: 600; letter-spacing: 0; color: var(--muted); margin-bottom: 8px; }
@@ -199,7 +203,7 @@
     .count { padding: 22px 30px; height: 188px; flex: none; }
     .count-b { display: flex; align-items: baseline; gap: 18px; margin-top: 16px; white-space: nowrap; }
     .count-b .num { font-size: 84px; }
-    .count-b p { font-size: 27px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+    .count-b p { margin-left: auto; text-align: right; font-size: 27px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
     .count .in { animation: slide .5s var(--ease); }
     @keyframes slide { from { transform: translateX(28px); opacity: 0; } }
 
@@ -716,7 +720,9 @@
       const wrap = (cls, inner) => `<section class="card cm ${who.toLowerCase()} ${cls}" aria-label="${wdEsc(s.name)}">${inner}</section>`;
       const upcoming = (list, max = 3) => list.length ? `<div class="cm-next"><h3>Next shifts</h3><ul>${list.slice(0, max).map((x) =>
         `<li><span>${x.date === p.today ? "Today" : x.date === addDays(p.today, 1) ? "Tomorrow" : shortDate(parseIso(x.date))}</span><span>${range(x.t)}</span></li>`).join("")}</ul></div>` : "";
-      const where = (to, note) => `<div class="cm-where"><span>To <b>${wdEsc(to)}</b></span><span>${note}</span></div>`;
+      // The workplace name is the long part: it is cut short before it can leave the card.
+      const placeName = (c) => wdEsc((c.placeLabel || "").replace(/^WVU Medicine\s*[-–—]\s*/i, ""));
+      const where = (left, right) => `<div class="cm-where">${left}${right}</div>`;
 
       if (s.mode === "leave") {
         const tmw = s.c.date !== p.today ? " tomorrow" : "";
@@ -731,7 +737,7 @@
               <div><p class="cm-k">Leave${tmw} by</p><div class="num cm-main">${big(who + "main", c.leaveByMs)}</div></div>
               <div class="cm-sec"><span class="num">${big(who + "eta", s.eta)}</span><span>${open ? "arrival if you leave now" : `arrival if you leave at ${clock12(s.from).t}`}</span></div>
             </div>
-            <div class="cm-route">${c.route ? `<div class="cm-map">${routeSVG(c, {})}</div>` : upcoming(s.ahead, 2)}${where(c.placeLabel, `<b>${c.durationMin} min</b>${c.exit ? ` · Exit ${wdEsc(c.exit)}` : ""}`)}</div>
+            <div class="cm-route">${c.route ? `<div class="cm-map">${routeSVG(c, {})}</div>` : upcoming(s.ahead, 2)}${where(`<span class="place">To <b>${placeName(c)}</b></span>`, `<span><b>${c.durationMin} min</b>${c.exit ? ` · Exit ${wdEsc(c.exit)}` : ""}</span>`)}</div>
           </div>` + strip({
             what: past ? "Past the latest time" : open ? "Time to leave" : "Leave window",
             left: past ? "" : open ? `${span(c.leaveByMs - now)} left` : `opens in ${span(s.from - now)}`,
@@ -748,7 +754,7 @@
           : `<div><p class="cm-k">Off at</p><div class="num cm-main">${big(who + "main", shift.en)}</div></div>`;
         return wrap("", head(driving ? "Driving home" : `On shift ${range(shift.t)}`, c ? `<span class="cm-fresh"><i></i>Estimate</span>` : "") + `
           <div class="cm-body"><div class="cm-times">${main}</div>
-            ${c && c.route ? `<div class="cm-route"><div class="cm-map">${routeSVG(c, { back: true, progress: driving ? (now - shift.en) / leg : null })}</div>${where("home", `From <b>${wdEsc(c.placeLabel)}</b>`)}</div>` : upcoming(s.ahead, 2)}
+            ${c && c.route ? `<div class="cm-route"><div class="cm-map">${routeSVG(c, { back: true, progress: driving ? (now - shift.en) / leg : null })}</div>${where("<span>To <b>home</b></span>", `<span class="place">From <b>${placeName(c)}</b></span>`)}</div>` : upcoming(s.ahead, 2)}
           </div>` + (driving
             ? strip({ what: "On the way", left: `about ${span(s.eta - now)} left`, right: `Off at ${clockStr(shift.en)}`, from: "Work", to: "Home", pct: ((now - shift.en) / leg) * 100 })
             : strip({ what: "On shift", left: `${span(shift.en - now)} left`, right: wdEsc(shift.label), from: clockStr(shift.st), to: clockStr(shift.en), pct: ((now - shift.st) / (shift.en - shift.st)) * 100 })));
@@ -762,7 +768,7 @@
       const next = s.ahead[0];
       const days = next ? Math.round((parseIso(next.date) - parseIso(p.today)) / 86_400_000) : 0;
       return wrap("rest", head(s.recovering ? `Until ${clockStr(s.recovering)}` : "No commute") + `
-        <div class="cm-body"><div class="cm-times"><div class="num cm-main words">${title}</div>
+        <div class="cm-body"><div class="cm-off"><div class="num cm-main words">${title}</div>
         <div class="cm-sec">${next ? `<span>Next shift ${days === 1 ? "tomorrow" : `in ${days} days`}</span>` : "<span>No shifts in the next two weeks</span>"}</div></div>${upcoming(s.ahead)}</div>`);
     }
     function renderCommutes() {

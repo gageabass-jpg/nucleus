@@ -5,1151 +5,364 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Nucleus — Wall</title>
   <link rel="icon" href="icons/icon-192.png" />
-
-  <!-- Fira Code for hero greeting + clock. Inter for body. Space Grotesk
-       as a free substitute for Styrene (Commercial Type's paid font) on
-       the calendar-dashboard branding. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Sora:wght@600&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
+  <!-- Kitchen wall display. Three scenes: the dashboard (commute ETAs first),
+       a two-week calendar, and the photo slideshow. Each scene is a fixed
+       2560×1440 canvas scaled to the screen, so sizes below are canvas pixels:
+       24px is the smallest text that reads from across the kitchen.
+
+       Built from 21st.dev components, ported to plain HTML/JS with Nucleus
+       tokens (this page runs on a Raspberry Pi with no build step):
+         · route card         AI Order Status, Kokonut UI (MIT)
+                              21st.dev/@kokonutd/components/kokonut-ai-order-status
+         · leave-window bar   Flight Status Card
+                              21st.dev/@ravikatiyar162/components/flight-status-card
+         · weather            Weather Card, chatcn
+                              21st.dev/@aadixc0de/components/weather-card
+         · rolling digits     Animate Digits, unlumen
+                              21st.dev/@unlumen/components/animate-digits -->
   <style>
-    /* ─────────────────── design tokens (warm amber) ─────────────────── */
     :root {
-      --bg-base:      #1A1410;
-      --bg-deep:      #110D0A;
-      --card:         rgba(255, 220, 170, 0.05);
-      --card-strong:  rgba(255, 220, 170, 0.08);
-      --border:       rgba(255, 220, 170, 0.10);
-      --border-soft:  rgba(255, 220, 170, 0.06);
-      --text:         #FFF5E0;
-      --text-2:       rgba(255, 245, 224, 0.78);
-      --text-3:       rgba(255, 245, 224, 0.50);
-      --text-4:       rgba(255, 245, 224, 0.32);
-
-      /* person accents */
-      --g:            #7FA86A;
-      --g-soft:       rgba(127, 168, 106, 0.18);
-      --k:            #E8A93C;
-      --k-soft:       rgba(232, 169, 60, 0.18);
-      --both:         #D08B7E;
-      --both-soft:    rgba(208, 139, 126, 0.20);
-
-      /* status colors */
-      --confirmed:    #7FA86A;
-      --pending:      #9B89C9;
-      --gap:          #D87B3A;
-
-      /* occasion flair colors (subtle glow tints) */
-      --flair-payday:      #C9A86A;
-      --flair-birthday:    #D08B7E;
-      --flair-anniversary: #9B89C9;
-      --flair-holiday:     #7FA86A;
+      --page: #F7F6F3; --surface: #FFFFFF; --sunk: #EFEDE8; --line: #E2E0DA;
+      --ink: #14201E; --muted: #5A6663;
+      --g: #0F6E64; --g-fill: #0F6E64; --g-tint: #D8E7E4;
+      --k: #8A4B38; --k-fill: #8A4B38; --k-tint: #EFDFDB;
+      --d: #5A6663;
+      --strip: #14201E; --strip-ink: #F7F6F3; --strip-muted: #A9B3B0; --strip-track: #34423F;
+      --strip-g: #56B7A9; --strip-k: #D78F77;
+      --wx-sun: #A8690F; --wx-rain: #2F62B5; --wx-cold: #1F7F86; --wx-night: #6A55A8; --wx-hot: #C0562F;
+      --body: "Source Sans 3", system-ui, sans-serif;
+      --display: "Sora", "Helvetica Neue", Arial, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --ease: cubic-bezier(.23, 1, .32, 1);
+    }
+    /* 8 PM to 6 AM: the same page on Ink. */
+    body.wall-night {
+      --page: #0E1715; --surface: #15201E; --sunk: #1D2A27; --line: #2A3733;
+      --ink: #F1F0EC; --muted: #A9B3B0;
+      --g: #56B7A9; --g-tint: #1B3A36;
+      --k: #D78F77; --k-tint: #40291F;
+      --d: #A9B3B0;
+      --strip: #1D2A27; --strip-ink: #F1F0EC; --strip-track: #3A4945;
+      --wx-sun: #E3B04B; --wx-rain: #82AEEF; --wx-cold: #6CC5CB; --wx-night: #B7A4EC; --wx-hot: #E58A63;
     }
 
-    /* ─────────────────── reset ─────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; overflow: hidden; }
     body {
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif;
-      color: var(--text);
-      background: var(--bg-base);
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-      letter-spacing: -0.01em;
-      user-select: none;
-      cursor: none;
-      cursor: none;
-      transition: background 4s ease;
+      font-family: var(--body); color: var(--ink); background: var(--page);
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+      user-select: none; cursor: none;
     }
+    h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.02em; }
+    svg { display: block; }
 
-    /* ─────────────────── time-of-day gradient ───────────────────
-       Each "tod-*" class applies a different radial gradient whose
-       warm point migrates across the screen across the day, mimicking
-       the sun's apparent position. Transitions slowly to avoid jarring
-       shifts at boundary minutes. */
-    body.tod-dawn      { background: radial-gradient(ellipse at 25% 5%,  #2E1C1A 0%, var(--bg-base) 55%, var(--bg-deep) 100%); }
-    body.tod-morning   { background: radial-gradient(ellipse at 40% 0%,  #2A1F18 0%, var(--bg-base) 55%, var(--bg-deep) 100%); }
-    body.tod-midday    { background: radial-gradient(ellipse at 50% -5%, #241A14 0%, var(--bg-base) 55%, var(--bg-deep) 100%); }
-    body.tod-afternoon { background: radial-gradient(ellipse at 65% 0%,  #281815 0%, var(--bg-base) 55%, var(--bg-deep) 100%); }
-    body.tod-evening   { background: radial-gradient(ellipse at 80% 10%, #2B1419 0%, var(--bg-base) 55%, var(--bg-deep) 100%); }
-    body.tod-night     { background: radial-gradient(ellipse at 50% 95%, #1A1322 0%, var(--bg-deep) 60%, #0A0709 100%); }
-
-    /* ─────────────────── scene system ─────────────────── */
+    /* ── scenes ── */
     .scene {
-      position: fixed; inset: 0;
+      position: fixed; inset: 0; background: var(--page);
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
       transition: opacity 1.4s ease;
     }
     .scene.hidden { opacity: 0; pointer-events: none; }
-
-    /* ─────────────────── dashboard layout ─────────────────── */
-    /* Rows: topbar · hero · today-shifts · coverage-callout · cards · bottom.
-       The coverage callout (row 4) collapses to 0 when it's display:none, so
-       an empty row 4 costs nothing. .cards and .bottom are pinned to explicit
-       rows so the flexible 1fr always lands on .cards — otherwise showing the
-       callout shoves everything down a track and squashes the card grid. */
-    .root {
-      display: grid;
-      grid-template-rows: auto auto auto auto 1fr 60px;
-      grid-template-columns: 1fr;
-      width: 100vw; height: 100vh;
-      padding: 22px 36px 18px;
-      gap: 14px;
-    }
-    .root .cards  { grid-row: 5; }
-    .root .bottom { grid-row: 6; }
-
-    /* top bar */
-    .topbar {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      padding: 0 4px;
-    }
-    .topbar .clock {
-      font-size: 42px; font-weight: 600;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      font-family: "Fira Code", ui-monospace, monospace;
-      line-height: 1.0;
-    }
-    .topbar .date {
-      font-size: 18px; color: var(--text-3);
-      letter-spacing: 0.04em; margin-top: 4px;
-      text-align: right;
-    }
-
-    /* Shared "nucleus / Dynamic Dashboard" branding block —
-       used on both the Static Showcase top bar and the calendar scene
-       header. Single source of styling so it stays in sync. */
-    .brand-block .brand-title {
-      /* Nucleus wordmark: Sora 600, lowercase, never re-set in another face */
-      font-family: "Sora", "Helvetica Neue", Arial, sans-serif;
-      font-size: 26px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      line-height: 1.0;
-      color: var(--text);
-    }
-    .brand-block .brand-subtitle {
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--text-3);
-      margin-top: 4px;
-    }
-
-    /* HERO greeting + line */
-    .hero {
-      padding: 8px 10px 0;
-      display: flex; flex-direction: column;
-      gap: 14px;
-    }
-    .greeting {
-      font-family: "Fira Code", ui-monospace, monospace;
-      font-size: 84px; font-weight: 700;
-      letter-spacing: -0.04em;
-      line-height: 1.0;
-      color: var(--text);
-    }
-    .hero-line {
-      font-family: "Fira Code", ui-monospace, monospace;
-      font-size: 28px; font-weight: 500;
-      letter-spacing: -0.02em;
-      line-height: 1.35;
-      color: var(--text-2);
-      max-width: 1300px;
-    }
-    .hero-line .accent-g    { color: var(--g);    font-weight: 600; }
-    .hero-line .accent-k    { color: var(--k);    font-weight: 600; }
-    .hero-line .accent-both { color: var(--both); font-weight: 600; }
-    .hero-line .flair {
-      display: inline-block;
-      padding: 1px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-    }
-    .hero-line .flair-payday      { background: rgba(201,168,106,0.18); color: var(--flair-payday); }
-    .hero-line .flair-birthday    { background: rgba(208,139,126,0.18); color: var(--flair-birthday); }
-    .hero-line .flair-anniversary { background: rgba(155,137,201,0.18); color: var(--flair-anniversary); }
-    .hero-line .flair-holiday     { background: rgba(127,168,106,0.18); color: var(--flair-holiday); }
-
-    /* today shift cards (compact, side by side) */
-    .today-shifts {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      padding: 0 4px;
-    }
-    .shift-card {
-      display: flex; align-items: center; gap: 16px;
-      padding: 18px 22px;
-      border-radius: 18px;
-      background: var(--card);
-      border: 1px solid var(--border);
-    }
-    .shift-card.has-shift { background: var(--card-strong); }
-    .shift-card .badge {
-      width: 56px; height: 56px;
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 24px; font-weight: 800;
-      color: var(--bg-base);
-      font-family: "Fira Code", ui-monospace, monospace;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-    .shift-card .badge.off { background: rgba(255,220,170,0.10); color: var(--text-3); }
-    /* Avatar photo inside the badge — fills the circle, ringed in the
-       person's accent color so it still reads as "G" or "K" at a glance. */
-    .shift-card .badge.avatar {
-      padding: 0;
-      box-shadow: 0 0 0 2px var(--accent, var(--text)) inset;
-      background: var(--bg-elev, #1C1C1E);
-    }
-    .shift-card .badge.avatar.off { box-shadow: 0 0 0 1px rgba(255,220,170,0.18) inset; }
-    .shift-card .badge.avatar img {
-      width: 100%; height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .shift-card .badge.avatar.dim img { opacity: 0.55; filter: grayscale(0.4); }
-    .shift-card .who {
-      font-size: 22px; font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .shift-card .meta {
-      font-size: 14px; color: var(--text-3);
-      margin-top: 2px;
-    }
-    .shift-card .time {
-      margin-left: auto;
-      font-family: "Fira Code", ui-monospace, monospace;
-      font-size: 22px; font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .shift-card.kind-g .time { color: var(--g); }
-    .shift-card.kind-k .time { color: var(--k); }
-
-    /* coverage callout (only when relevant) */
-    .coverage {
-      display: none;
-      padding: 12px 18px;
-      border-radius: 13px;
-      align-items: center;
-      gap: 12px;
-      font-size: 15px;
-      margin: 0 4px;
-    }
-    .coverage.show { display: flex; }
-    .coverage.confirmed { background: rgba(127,168,106,0.13); color: var(--confirmed); border: 1px solid rgba(127,168,106,0.32); }
-    .coverage.pending   { background: rgba(155,137,201,0.13); color: var(--pending);   border: 1px solid rgba(155,137,201,0.32); }
-    .coverage.gap       { background: rgba(216,123,58,0.15);  color: var(--gap);       border: 1px solid rgba(216,123,58,0.42); }
-    .coverage .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-    .coverage strong { font-weight: 700; }
-
-    /* bottom card grid: week strip on the left, 2×2 cluster of small
-       cards (weather · quote · caregiver · fatigue) on the right. */
-    .cards {
-      display: grid;
-      grid-template-columns: 1.4fr 1.6fr;
-      gap: 14px;
-      min-height: 0;
-    }
-    .cards-cluster {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: 1fr 1fr;
-      gap: 12px;
-      min-height: 0;
-      min-width: 0;
-    }
-    .cards-cluster .card {
-      padding: 12px 14px;
-      gap: 6px;
-      min-height: 0;
-      min-width: 0;
-      overflow: hidden;
-    }
-    /* Scale down content inside the smaller cluster cards so it actually
-       fits — the originals were sized for a full 1/3-width column. */
-    .cards-cluster .weather-current .temp { font-size: 80px; }
-    .cards-cluster .weather-current .temp small { font-size: 36px; }
-    .cards-cluster .weather-current .desc { font-size: 17px; }
-    .cards-cluster .weather-meta .icon { font-size: 56px; }
-    .cards-cluster .weather-meta .hilo { font-size: 17px; }
-    .cards-cluster .weather-meta .tomo { font-size: 14px; }
-    .cards-cluster .weather-body { gap: 10px; }
-    .cards-cluster .fatigue-status { font-size: 38px; line-height: 1.0; font-weight: 600; }
-    .cards-cluster .fatigue-legend { font-size: 9px; }
-    .cards-cluster .quote-text { font-size: 24px; line-height: 1.32; }
-    .cards-cluster .quote-attr { font-size: 14px; }
-    /* Board text steps down again inside the smaller cluster tile. */
-    .cards-cluster .board-text.len-s { font-size: 24px; }
-    .cards-cluster .board-text.len-m { font-size: 19px; }
-    .cards-cluster .board-text.len-l { font-size: 15px; }
-    .cards-cluster .board-meta { font-size: 11px; }
-    .cards-cluster .board-avatar { width: 32px; height: 32px; }
-    .cards-cluster .board-initial { font-size: 15px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      min-height: 0;
-    }
-    .card .label {
-      font-size: 11px; font-weight: 700;
-      letter-spacing: 0.22em; text-transform: uppercase;
-      color: var(--text-3);
-    }
-
-    /* week strip */
-    .week-grid {
-      flex: 1;
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
-      min-height: 0;
-    }
-    .week-cell {
-      display: flex; flex-direction: column;
-      padding: 9px 7px;
-      border-radius: 11px;
-      background: var(--card-strong);
-      border: 1px solid var(--border-soft);
-      min-height: 0;
-      gap: 4px;
-      overflow: hidden;
-    }
-    .week-cell.kind-g    { background: var(--g-soft);    border-color: rgba(127,168,106,0.35); }
-    .week-cell.kind-k    { background: var(--k-soft);    border-color: rgba(232,169,60,0.35);  }
-    .week-cell.kind-both { background: var(--both-soft); border-color: rgba(208,139,126,0.45); }
-    .week-cell .dow { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-    .week-cell .dom { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-family: "Fira Code", ui-monospace, monospace; }
-    .week-cell .tags { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
-    .week-cell .tag {
-      font-size: 10.5px; font-weight: 600;
-      padding: 1px 5px; border-radius: 4px;
-      background: rgba(255,220,170,0.10);
-      align-self: flex-start;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      overflow: hidden; text-overflow: ellipsis; max-width: 100%;
-    }
-
-    /* weather */
-    .weather-body {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: end;
-      gap: 18px;
-      flex: 1;
-      min-height: 0;
-    }
-    .weather-current { display: flex; flex-direction: column; gap: 4px; }
-    .weather-current .temp {
-      font-family: "Fira Code", ui-monospace, monospace;
-      font-size: 64px; font-weight: 700;
-      letter-spacing: -0.04em;
-      line-height: 0.95;
-    }
-    .weather-current .temp small { font-size: 32px; font-weight: 500; color: var(--text-3); margin-left: 2px; }
-    .weather-current .desc { font-size: 15px; color: var(--text-2); font-weight: 500; }
-    .weather-meta {
-      display: flex; flex-direction: column;
-      gap: 6px; text-align: right;
-    }
-    .weather-meta .icon { font-size: 44px; line-height: 1; }
-    .weather-meta .hilo { font-size: 13px; color: var(--text-3); font-family: "Fira Code", ui-monospace, monospace; }
-    .weather-meta .tomo { font-size: 12px; color: var(--text-4); }
-
-    /* quote-of-the-day card */
-    .card.quote { background: var(--card); }
-    .card.quote .label { text-align: center; }
-    .card.quote .quote-body {
-      flex: 1;
-      display: flex; flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      gap: 10px;
-      min-height: 0;
-    }
-    .card.quote .quote-text {
-      font-size: 24px; font-weight: 500;
-      line-height: 1.32;
-      color: var(--text);
-      letter-spacing: -0.01em;
-      font-style: italic;
-    }
-    .card.quote .quote-attr {
-      font-size: 14px; font-weight: 600;
-      color: var(--text-3);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    /* now-playing view — replaces the quote when music is playing.
-       Fully centered: album art on top, song + artist below. */
-    .np-body {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 10px;
-      min-height: 0;
-      min-width: 0;
-    }
-    .np-art {
-      width: 52%;
-      max-width: 144px;
-      aspect-ratio: 1 / 1;
-      border-radius: 11px;
-      object-fit: cover;
-      flex-shrink: 0;
-      background: rgba(255,255,255,0.06);
-      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-    }
-    .np-meta { min-width: 0; width: 100%; }
-    .np-title {
-      font-size: 25px; font-weight: 700;
-      letter-spacing: -0.01em;
-      color: var(--text);
-      line-height: 1.2;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .np-artist {
-      font-size: 17px; color: var(--text-2);
-      margin-top: 4px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
-    /* message board card — replaces the old caregiver-on-duty card.
-       Any household member posts from the iOS app; the wall shows the most
-       recent unexpired note. Tinted when a message is up so it reads as
-       "something new" from across the room. */
-    .card.board { background: var(--card); }
-    .card.board.has-message {
-      background: rgba(155,137,201,0.12);
-      border-color: rgba(155,137,201,0.34);
-    }
-    /* Label + poster avatar share a row so the avatar sits in the card's top
-       right corner while still reserving its own space — absolutely
-       positioning it would let a long note run underneath. */
-    .card.board .board-head {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; flex-shrink: 0;
-    }
-    .card.board .board-head .label { margin: 0; }
-    .card.board .board-avatar {
-      width: 40px; height: 40px; border-radius: 50%;
-      overflow: hidden; flex-shrink: 0;
-      background: var(--bg-elev, #1C1C1E);
-      box-shadow: 0 0 0 2px var(--accent, #9B89C9) inset;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .card.board .board-avatar img {
-      width: 100%; height: 100%; object-fit: cover; display: block;
-    }
-    /* Fallback for a poster with no photo asset (e.g. Daisy). */
-    .card.board .board-initial {
-      font-size: 18px; font-weight: 700;
-      letter-spacing: -0.01em;
-      color: var(--accent, #9B89C9);
-    }
-    .card.board .board-body {
-      flex: 1;
-      display: flex; flex-direction: column;
-      justify-content: center;
-      gap: 8px;
-      min-height: 0;
-      overflow: hidden;
-    }
-    .card.board .board-text {
-      font-weight: 600;
-      line-height: 1.28;
-      letter-spacing: -0.015em;
-      color: var(--text);
-      /* Clamp rather than scroll — the wall has no input device, so an
-         overlong note must degrade gracefully instead of being cut mid-glyph. */
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 4;
-      overflow: hidden;
-      word-break: break-word;
-    }
-    /* Size by length so short notes read big from across the room and long
-       ones still fit the tile. Classes are assigned in renderBoard(). */
-    .card.board .board-text.len-s { font-size: 30px; -webkit-line-clamp: 3; }
-    .card.board .board-text.len-m { font-size: 23px; }
-    .card.board .board-text.len-l { font-size: 18px; -webkit-line-clamp: 5; }
-    .card.board .board-meta {
-      font-size: 13px;
-      color: var(--text-3);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      flex-shrink: 0;
-    }
-    .card.board .board-meta .board-who {
-      font-weight: 700;
-      color: var(--pending, #9B89C9);
-    }
-    .card.board .board-empty {
-      font-size: 14px; color: var(--text-3);
-      font-style: italic;
-    }
-
-    /* fatigue heatmap — solid near-black card surface so the heat
-       colors pop hard, and every cell has a visible neutral fill so
-       the 6×7 grid structure is always legible. */
-    .card.fatigue {
-      background: #0B0907;
-      border-color: rgba(255, 220, 170, 0.12);
-    }
-    /* 2 weeks × 7 days = 14 cells, edge-to-edge with no gaps. Aspect
-       ratio 7:2 forces each cell to be a perfect square, regardless
-       of how much vertical room the card has. The whole grid reads
-       as a single rounded rectangle (clipped by overflow:hidden). */
-    .fatigue-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      grid-template-rows: repeat(2, 1fr);
-      gap: 0;
-      width: 100%;
-      aspect-ratio: 7 / 2;
-      border-radius: 10px;
-      /* overflow visible so today's glow can spill past the grid edge */
-      flex-shrink: 0;
-    }
-    .fatigue-cell {
-      background: #2A201A;
-      min-height: 0;
-      position: relative;
-    }
-    .fatigue-cell:first-child       { border-top-left-radius: 10px; }
-    .fatigue-cell:nth-child(7)      { border-top-right-radius: 10px; }
-    .fatigue-cell:nth-child(8)      { border-bottom-left-radius: 10px; }
-    .fatigue-cell:nth-child(14)     { border-bottom-right-radius: 10px; }
-    .fatigue-cell.today {
-      box-shadow:
-        0 0 14px 3px rgba(255,245,224,0.55),
-        0 0 22px 6px rgba(255,245,224,0.18);
-      z-index: 1;
-    }
-
-    /* Dynamic status line above the grid. Fira Code, contextual color
-       based on today's fatigue score: sage when rested, warm orange
-       when in deficit. Sized to read at a glance from across a room. */
-    .fatigue-status {
-      font-family: "Fira Code", ui-monospace, monospace;
-      font-size: 30px;
-      font-weight: 500;
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-      padding: 6px 0 4px;
-    }
-    .fatigue-status.rested { color: var(--g); }
-    .fatigue-status.tired  { color: var(--gap); }
-    .fatigue-legend {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 11px; color: var(--text-3);
-      margin-top: 4px;
-    }
-    .fatigue-legend .bar {
-      flex: 1; height: 5px; border-radius: 3px;
-      background: linear-gradient(90deg, #88BB6E 0%, #F0B544 50%, #DA6E50 100%);
-    }
-
-    /* events strip at the very bottom */
-    .bottom {
-      display: flex; align-items: center; gap: 14px;
-      padding: 0 6px;
-      color: var(--text-3);
-      font-size: 13px;
-      letter-spacing: 0.04em;
-    }
-    .bottom .events {
-      display: flex; gap: 14px; align-items: center;
-      flex: 1; overflow: hidden;
-    }
-    .event-chip {
-      display: inline-flex; gap: 8px; align-items: center;
-      font-size: 14px;
-      color: var(--text-2);
-      white-space: nowrap;
-    }
-    .event-chip .when { color: var(--text-4); font-family: "Fira Code", ui-monospace, monospace; }
-    .event-chip::before {
-      content: "";
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--text-4);
-    }
-    .bottom .stamp {
-      font-size: 11px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--text-4);
-      font-family: "Fira Code", ui-monospace, monospace;
-    }
-
-    /* ─────────────────── calendar scene ─────────────────── */
-    /* The "Dynamic Dashboard" — a full 2-week calendar that the wall
-       rotates to occasionally. 7 columns × 2 rows of large day cells,
-       each showing the day's shifts (with start–end times) and any
-       events. Past days are dimmed; today gets a sage outline. */
-    .styrene {
-      font-family: "Space Grotesk", "Styrene A", "Styrene B", "Inter", -apple-system, sans-serif;
-    }
-    /* Two-week outlook recolored to the Morning Press palette: cream page,
-       white cells, warm borders, dark ink, sage/rust shift pills. Scoped
-       overrides of the global (dark) theme vars cascade to every .cal-*
-       element and the reused .brand-block header + clock. */
-    .scene-calendar {
-      --bg-deep: #e9e5dd;
-      --card:    #fffdf6;
-      --border:  #e3dbc6;
-      --text:    #2a2620;
-      --text-3:  #8d8371;
-      --text-4:  #b3a892;
-      --g: #5a7030; --g-soft: #eef2e2;
-      --k: #c05f33; --k-soft: #f3e5d4;
-      background: var(--bg-deep);
-    }
-    /* Night Signal variant — switches with the clock (body.wall-night) so the
-       outlook matches the dark dashboard after 8pm. */
-    body.wall-night .scene-calendar {
-      --bg-deep: #0e1420;
-      --card:    #151d2e;
-      --border:  #24314c;
-      --text:    #e8ecf5;
-      --text-3:  #6b7793;
-      --text-4:  #4a5674;
-      --g: #5fd4c0; --g-soft: #123b34;
-      --k: #f0a35e; --k-soft: #3a2a18;
-    }
-    .cal-root {
-      padding: 30px 44px 32px;
-      height: 100vh;
-      display: grid;
-      grid-template-rows: auto 1fr;
-      gap: 22px;
-    }
-    .cal-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-    }
-    /* (calendar scene now reuses .brand-block for its header — keeps
-       both scenes' branding visually identical.) */
-    .cal-clock-block { text-align: right; }
-    .cal-clock-block .clock {
-      font-family: "Fira Code", ui-monospace, monospace;
-      font-size: 28px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--text);
-    }
-    .cal-clock-block .date {
-      font-size: 13px;
-      color: var(--text-3);
-      letter-spacing: 0.04em;
-      margin-top: 2px;
-    }
-
-    .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      grid-template-rows: repeat(2, 1fr);
-      gap: 8px;
-      min-height: 0;
-    }
-    .cal-day {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 14px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      min-height: 0;
-      overflow: hidden;
-      transition: opacity 0.4s ease;
-    }
-    .cal-day.past    { opacity: 0.55; }
-    .cal-day.today   {
-      background: var(--g-soft);
-      border-color: var(--g);
-    }
-    .cal-day .cal-day-head {
-      display: flex; align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .cal-day .dow {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--text-3);
-    }
-    .cal-day.today .dow { color: var(--g); }
-    .cal-day .dom {
-      font-size: 38px;
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      line-height: 0.9;
-      color: var(--text);
-    }
-    .cal-day .shifts {
-      display: flex; flex-direction: column;
-      gap: 4px;
-    }
-    .cal-day .shift-pill {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 9px;
-      border-radius: 7px;
-      letter-spacing: -0.01em;
-      font-family: "Fira Code", ui-monospace, monospace;
-      white-space: nowrap;
-      overflow: hidden; text-overflow: ellipsis;
-    }
-    .cal-day .shift-pill.g { background: var(--g-soft); color: var(--g); }
-    .cal-day .shift-pill.k { background: var(--k-soft); color: var(--k); }
-
-    .cal-day .events {
-      display: flex; flex-direction: column;
-      gap: 3px;
-      margin-top: auto;
-    }
-    .cal-day .event-line {
-      font-size: 11.5px;
-      color: var(--text-3);
-      white-space: nowrap;
-      overflow: hidden; text-overflow: ellipsis;
-      letter-spacing: -0.01em;
-    }
-    .cal-day .event-line .e-time {
-      font-family: "Fira Code", ui-monospace, monospace;
-      color: var(--text-4);
-      margin-right: 4px;
-    }
-
-    /* ─────────────────── photo scene ─────────────────── */
-    .scene-photos {
-      background: #000;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .photo {
-      position: absolute; inset: 0;
-      width: 100%; height: 100%;
-      object-fit: contain;
-      opacity: 0;
-      transition: opacity 1.6s ease;
-      z-index: 2;
-    }
-    .photo.active { opacity: 1; }
-    /* Ambient blurred backdrop — uses the same image as the foreground
-       photo, scaled up + heavily blurred so the empty space around a
-       contained image is filled with the photo's own color palette
-       instead of black bars. */
-    .photo-bg {
-      position: absolute; inset: 0;
-      background-size: cover;
-      background-position: center;
-      filter: blur(60px) saturate(1.3) brightness(0.55);
-      transform: scale(1.25);
-      opacity: 0;
-      transition: opacity 1.6s ease;
-      z-index: 1;
-    }
-    .photo-bg.active { opacity: 1; }
-    .photo-overlay {
-      position: absolute; bottom: 36px; right: 40px;
-      padding: 12px 18px; border-radius: 14px;
-      background: rgba(0,0,0,0.45);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      text-align: right;
-      z-index: 3;
-    }
-    .photo-overlay .clock {
-      font-size: 40px; font-weight: 700; letter-spacing: -0.02em;
-      font-family: "Fira Code", ui-monospace, monospace;
-      line-height: 1.0;
-    }
-    .photo-overlay .date  { font-size: 18px; color: var(--text-3); margin-top: 4px; }
-
-    /* error overlay */
-    /* Small, unobtrusive top pill — the last good dashboard stays fully
-       visible behind it while the poll retries. */
-    .error-pane {
-      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      display: none; align-items: center; gap: 10px;
-      background: rgba(28,14,8,0.9); color: #FF9B70;
-      font-size: 13px; letter-spacing: 0.02em; padding: 9px 18px; border-radius: 999px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45); z-index: 99999; white-space: nowrap;
-    }
-    .error-pane > div:last-child { font-size: 12px; opacity: 0.75; }
-    body.error .error-pane { display: flex; }
-    /* Non-dashboard scenes still get the full-screen error treatment. */
-    body.error .scene-photos, body.error .scene-calendar { opacity: 0.15; filter: blur(2px); }
-
-    /* late-night auto-dim */
-    body.dim .scene { opacity: 0.55; transition: opacity 1.2s ease; }
+    body.dim .scene { opacity: .55; }
     body.dim .scene.hidden { opacity: 0; }
+    .canvas { width: 2560px; height: 1440px; flex-shrink: 0; zoom: var(--fit, 1); overflow: hidden; }
+
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 28px; min-width: 0; min-height: 0; overflow: hidden; }
+    .card-h { font-family: var(--body); font-size: 28px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+    .num { font-family: var(--display); font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+    .num small { font-size: .42em; letter-spacing: -.01em; margin-left: .18em; color: var(--muted); font-weight: 500; }
+    /* rolling digits */
+    .roll { display: inline-flex; }
+    .roll > i { position: relative; display: inline-block; font-style: normal; }
+    .roll > i > b { font-weight: inherit; display: inline-block; }
+    .roll > i > b.out { position: absolute; left: 0; top: 0; }
+
+    /* ── dashboard ── */
+    .dash { padding: 44px 56px 28px; display: grid; grid-template-rows: 190px 540px 1fr 44px; gap: 24px; }
+
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 60px; }
+    .head-l { display: flex; flex-direction: column; justify-content: space-between; height: 100%; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand svg { width: 38px; height: 38px; color: var(--g); }
+    .brand span { font-family: var(--display); font-weight: 600; letter-spacing: -.02em; font-size: 34px; }
+    .head h1 { font-size: 76px; line-height: 1; }
+    .hero { display: flex; align-items: center; gap: 14px; font-size: 34px; color: var(--muted); white-space: nowrap; }
+    .hero b { font-weight: 600; }
+    .hero .g { color: var(--g); } .hero .k { color: var(--k); } .hero .d { color: var(--ink); }
+    .occ { font-size: 26px; font-weight: 600; color: var(--ink); background: var(--sunk); border-radius: 999px; padding: 5px 20px; }
+    .head-r { text-align: right; flex: none; }
+    .clock { font-size: 136px; display: flex; align-items: baseline; justify-content: flex-end; }
+    .head-r p { font-size: 38px; color: var(--muted); margin-top: 14px; }
+
+    /* ── commute cards ── */
+    .commutes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; min-height: 0; }
+    .cm { display: flex; flex-direction: column; --p: var(--g); --p-fill: var(--g-fill); --p-tint: var(--g-tint); --p-strip: var(--strip-g); }
+    .cm.k { --p: var(--k); --p-fill: var(--k-fill); --p-tint: var(--k-tint); --p-strip: var(--strip-k); }
+    .cm-head { display: flex; align-items: center; gap: 20px; padding: 24px 36px 0; }
+    .cm-av { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--p); margin-left: 7px; }
+    .cm-head h2 { font-size: 42px; margin-left: 6px; }
+    .cm-state { font-size: 28px; color: var(--muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cm-fresh { display: flex; align-items: center; gap: 12px; font-size: 26px; color: var(--muted); white-space: nowrap; }
+    .cm-fresh i { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); opacity: .6; }
+    .cm-fresh.live i { background: var(--p); opacity: 1; animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--p) 18%, transparent); } }
+    .cm-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 590px 1fr; gap: 24px; padding: 14px 36px 20px; }
+    .cm-times { display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+    .cm-k { font-size: 28px; color: var(--muted); margin-bottom: 8px; white-space: nowrap; }
+    .cm-main { font-size: 124px; }
+    .cm-main.words { font-size: 78px; letter-spacing: -.03em; }
+    .cm-sec { display: flex; align-items: baseline; gap: 16px; font-size: 30px; color: var(--muted); white-space: nowrap; }
+    .cm-sec .num { font-size: 52px; color: var(--p); }
+    .cm-route { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .cm-map { flex: 1; min-height: 0; border-radius: 20px; background-color: var(--sunk);
+      background-image: radial-gradient(color-mix(in srgb, var(--ink) 13%, transparent) 1.6px, transparent 1.8px); background-size: 22px 22px; }
+    .cm-map svg { width: 100%; height: 100%; }
+    .cm-alt, .cm-line, .cm-done { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .cm-alt { stroke: var(--muted); stroke-width: 4; opacity: .32; }
+    .cm-line { stroke: var(--p); stroke-width: 7; }
+    .cm-line.rest { stroke-dasharray: 3 14; opacity: .7; }
+    .cm-done { stroke: var(--p); stroke-width: 7; }
+    .pin circle { fill: var(--surface); stroke: var(--line); stroke-width: 3; }
+    .pin g, .car g { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .car .halo { fill: color-mix(in srgb, var(--p) 20%, transparent); }
+    .car .dot { fill: var(--p-fill); stroke: var(--surface); stroke-width: 4; }
+    .car g { stroke: #fff; }
+    .cm-where { display: flex; justify-content: space-between; gap: 20px; font-size: 26px; color: var(--muted); margin-top: 12px; white-space: nowrap; }
+    .cm-where span:first-child { overflow: hidden; text-overflow: ellipsis; }
+    .cm-where b { color: var(--ink); font-weight: 600; }
+
+    .cm-strip { background: var(--strip); color: var(--strip-ink); padding: 20px 36px 18px; font-size: 28px; }
+    .cm-strip .row { display: flex; justify-content: space-between; gap: 24px; white-space: nowrap; }
+    .cm-strip strong { font-weight: 600; }
+    .cm-strip em { font-style: normal; font-weight: 600; color: var(--p-strip); margin-left: 14px; }
+    .cm-strip .ends { font-size: 24px; color: var(--strip-muted); }
+    .bar { position: relative; height: 10px; border-radius: 5px; background: var(--strip-track); margin: 15px 0 11px; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--p-strip); transition: width 1s ease-in-out; }
+    .bar u { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--strip-ink); border: 5px solid var(--strip); transition: left 1s ease-in-out; }
+
+    /* the quiet state: nobody to send anywhere */
+    .cm.rest .cm-body { grid-template-columns: 590px 1fr; padding-bottom: 32px; }
+    .cm-next { align-self: center; }
+    .cm-route .cm-next { align-self: stretch; margin: auto 0; }
+    .cm-next h3 { font-family: var(--body); font-size: 28px; font-weight: 600; letter-spacing: 0; color: var(--muted); margin-bottom: 8px; }
+    .cm-next li { list-style: none; display: flex; justify-content: space-between; font-size: 34px; padding: 17px 0; border-top: 1px solid var(--line); }
+    .cm-next li span:last-child { color: var(--p); font-weight: 600; }
+
+    /* ── lower row ── */
+    .lower { display: grid; grid-template-columns: 760px 640px 520px 1fr; gap: 24px; min-height: 0; }
+    .col { display: flex; flex-direction: column; gap: 24px; min-height: 0; }
+    .week { padding: 24px 30px 14px; display: flex; flex-direction: column; }
+    .week ol { flex: 1; display: flex; flex-direction: column; margin-top: 8px; }
+    .week li { list-style: none; flex: 1; display: flex; align-items: center; gap: 20px; border-top: 1px solid var(--line); min-height: 0; }
+    .week li:first-child { border-top: 0; }
+    .wk-d { width: 142px; flex: none; font-size: 30px; font-weight: 600; white-space: nowrap; }
+    .wk-d span { color: var(--muted); font-weight: 400; margin-left: 8px; }
+    .week li.now .wk-d { color: var(--g); }
+    .wk-wvu { width: 34px; height: 34px; object-fit: contain; flex: none; margin: 0 -8px 0 -14px; }
+    .wk-s { flex: 1; display: flex; justify-content: flex-end; gap: 8px; font-size: 27px; color: var(--muted); white-space: nowrap; }
+    .chip { font-size: 27px; font-weight: 600; letter-spacing: -.01em; padding: 8px 14px; border-radius: 12px; white-space: nowrap; }
+    .chip.G { background: var(--g-tint); color: var(--g); }
+    .chip.K { background: var(--k-tint); color: var(--k); }
+
+    .wx { display: flex; flex-direction: column; }
+    .wx-now { display: flex; justify-content: space-between; padding: 18px 30px 12px; }
+    .wx-now .num { font-size: 92px; margin: 4px 0 4px; }
+    .wx-now p { font-size: 27px; color: var(--muted); white-space: nowrap; }
+    .wx-now p b { color: var(--ink); font-weight: 600; }
+    .wx-side { text-align: right; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+    .wx svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .wx-side > svg { width: 84px; height: 84px; stroke-width: 1.25; }
+    .wx-hours { display: flex; border-top: 1px solid var(--line); padding: 9px 18px 8px; }
+    .wx-hours li { list-style: none; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 24px; line-height: 1.2; color: var(--muted); }
+    .wx-hours svg { width: 34px; height: 34px; }
+    .wx-hours b { color: var(--ink); font-weight: 600; font-size: 27px; }
+    .wx-days { flex: 1; border-top: 1px solid var(--line); padding: 4px 30px 6px; display: flex; flex-direction: column; min-height: 0; }
+    .wx-days li { list-style: none; flex: 1; display: grid; grid-template-columns: 84px 36px 66px 54px 1fr 54px; align-items: center; gap: 12px; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .wx-days svg { width: 32px; height: 32px; }
+    .wx-days .pp { color: var(--wx-rain); font-size: 24px; text-align: right; }
+    .wx-days .lo { color: var(--muted); text-align: right; }
+    .wx-days .hi { font-weight: 600; }
+    .wx-rng { position: relative; height: 8px; border-radius: 4px; background: var(--sunk); }
+    .wx-rng i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background-image: linear-gradient(90deg, var(--wx-rain), var(--wx-cold) 35%, var(--wx-sun) 70%, var(--wx-hot)); }
+    .wx-rng u { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--ink); border: 4px solid var(--surface); }
+
+    .board { flex: 1; padding: 24px 30px; display: flex; flex-direction: column; }
+    .board-t { flex: 1; min-height: 0; display: flex; align-items: center; }
+    .board-t p { font-family: var(--display); font-weight: 500; letter-spacing: -.015em; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+    .board-t p.none { font-family: var(--body); font-weight: 400; color: var(--muted); font-size: 32px; letter-spacing: 0; }
+    .board-by { display: flex; align-items: center; gap: 14px; font-size: 26px; color: var(--muted); }
+    .board-by img, .board-by i { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--sunk); font-style: normal; display: grid; place-items: center; }
+    .count { padding: 22px 30px; height: 188px; flex: none; }
+    .count-b { display: flex; align-items: baseline; gap: 18px; margin-top: 16px; white-space: nowrap; }
+    .count-b .num { font-size: 84px; }
+    .count-b p { font-size: 27px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+    .count .in { animation: slide .5s var(--ease); }
+    @keyframes slide { from { transform: translateX(28px); opacity: 0; } }
+
+    .news { display: flex; flex-direction: column; height: 100%; }
+    .news-img { flex: 1; min-height: 0; background: var(--sunk) center 30% / cover; }
+    .news-b { padding: 22px 28px 24px; }
+    .news-b h3 { font-size: 31px; font-weight: 500; line-height: 1.28; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .news-b p { font-size: 24px; color: var(--muted); margin-top: 14px; }
+    .fat { height: 100%; padding: 24px 30px 30px; flex-direction: column; display: none; }
+    .fat h3 { font-size: 46px; margin: auto 0 12px; line-height: 1.15; }
+    .fat p { font-size: 27px; color: var(--muted); line-height: 1.35; }
+    .fat-bars { display: flex; gap: 10px; margin-top: auto; }
+    .fat-bars i { height: 12px; flex: 1; border-radius: 6px; background: var(--sunk); }
+    .fat-bars i.on { background: var(--g); } .fat-bars.tired i.on { background: var(--k); }
+    body.wall-night .news { display: none; }
+    body.wall-night .fat { display: flex; }
+
+    .foot { display: flex; align-items: center; gap: 44px; font-size: 27px; color: var(--muted); white-space: nowrap; }
+    .foot b { color: var(--ink); font-weight: 600; }
+    .foot-ev { flex: 1; min-width: 0; display: flex; gap: 44px; overflow: hidden; }
+    .foot-ev i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 12px; background: var(--d); }
+    .foot-ev i.G { background: var(--g); } .foot-ev i.K { background: var(--k); }
+    .wvu { display: none; align-items: center; gap: 12px; }
+    .wvu img { width: 38px; height: 38px; object-fit: contain; }
+
+    /* ── two-week calendar ── */
+    .cal { padding: 44px 56px 48px; display: grid; grid-template-rows: auto 1fr; gap: 30px; }
+    .cal-h { display: flex; justify-content: space-between; align-items: flex-end; }
+    .cal-h h1 { font-size: 72px; line-height: 1; }
+    .cal-h .clock { font-size: 72px; }
+    .cal-h p { font-size: 32px; color: var(--muted); margin-top: 12px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: auto 1fr 1fr; gap: 14px; min-height: 0; }
+    .cal-dow { font-size: 28px; font-weight: 600; color: var(--muted); padding-left: 10px; }
+    .cal-day { border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .cal-day.past { opacity: .5; }
+    .cal-day.today { border: 4px solid var(--g); padding: 17px; }
+    .cal-top { display: flex; justify-content: space-between; align-items: center; height: 54px; }
+    .cal-top .num { font-size: 50px; }
+    .cal-top img { width: 46px; height: 46px; object-fit: contain; }
+    .cal-top span { font-size: 26px; font-weight: 600; color: var(--g); }
+    .cal-day .chip { font-size: 28px; padding: 12px 16px; display: flex; justify-content: space-between; }
+    .cal-off { font-size: 27px; color: var(--muted); }
+    .cal-ev { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+    .cal-ev p { font-size: 26px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .cal-ev p span { color: var(--muted); }
+
+    /* ── photos ── */
+    .scene-photos { background: #000; }
+    .photo, .photo-bg { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+    .photo { width: 100%; height: 100%; object-fit: contain; z-index: 2; }
+    .photo-bg { background: center / cover; filter: blur(60px) saturate(1.3) brightness(.55); transform: scale(1.25); z-index: 1; }
+    .photo.active, .photo-bg.active { opacity: 1; }
+    .ph-over { position: absolute; right: 0; bottom: 0; z-index: 3; zoom: var(--fit, 1); margin: 0 52px 48px 0;
+      background: rgba(14, 23, 21, .84); color: #F1F0EC; border-radius: 28px; padding: 28px 36px; min-width: 460px; }
+    .ph-over .clock { font-size: 84px; justify-content: flex-start; }
+    .ph-over .num small { color: #A9B3B0; }
+    .ph-over > p { font-size: 30px; color: #A9B3B0; margin-top: 10px; }
+    .ph-eta li { list-style: none; display: flex; align-items: center; gap: 16px; font-size: 32px; margin-top: 18px; padding-top: 18px; border-top: 1px solid #34423F; }
+    .ph-eta img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+    .ph-eta b { font-weight: 600; margin-left: auto; padding-left: 28px; }
+
+    /* ── connection trouble: a small pill, the last good page stays up ── */
+    .error-pane { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: none; gap: 14px;
+      background: var(--strip); color: var(--strip-k); font-size: 17px; padding: 10px 22px; border-radius: 999px; z-index: 99999; white-space: nowrap; }
+    .error-pane span { color: var(--strip-muted); }
+    body.error .error-pane { display: flex; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
-<body class="tod-morning">
-  <!-- DASHBOARD SCENE -->
-  <style>
-    /* ============ New warm "editorial" dashboard (day + night via vars) ============ */
-    .scene-dashboard {
-      --wd-page: #e9e5dd; --wd-bg: #f4efe4; --wd-ink: #2a2620; --wd-ink2: #5d564a;
-      --wd-muted: #8d8371; --wd-card: #fffdf6; --wd-cardline: #e3dbc6; --wd-line: #ddd5c2;
-      --wd-g: #5a7030; --wd-g-bg: #eef2e2; --wd-g-chipink: #f4efe4; --wd-g-pillink: #4b5d28;
-      --wd-k: #c05f33; --wd-k-bg: #f3e5d4; --wd-k-chipink: #fff8ec;
-      --wd-gold: #c9a84c; --wd-period-col: #c05f33;
-      --wd-row: #f7f2e5; --wd-dark: #2a2620; --wd-dark-ink: #f4efe4;
-      --wd-body: "IBM Plex Sans", "Inter", system-ui, sans-serif;
-      --wd-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-      --wd-mono: "IBM Plex Mono", ui-monospace, monospace;
-      --wd-clockfont: "IBM Plex Mono", ui-monospace, monospace; --wd-clockweight: 600;
-      --wd-greetweight: 400; --wd-greetls: -1px;
-      --wd-logo-bg: #2a2620; --wd-logo-ink: #e8c46b;
-    }
-    body.wall-night .scene-dashboard {
-      --wd-page: #05070d; --wd-bg: #0e1420; --wd-ink: #e8ecf5; --wd-ink2: #a7b0c6;
-      --wd-muted: #6b7793; --wd-card: #151d2e; --wd-cardline: #24314c; --wd-line: #24314c;
-      --wd-g: #5fd4c0; --wd-g-bg: #123b34; --wd-g-chipink: #0e1420; --wd-g-pillink: #5fd4c0;
-      --wd-k: #f0a35e; --wd-k-bg: #3a2a18; --wd-k-chipink: #0e1420;
-      --wd-gold: #e8c46b; --wd-period-col: #5fd4c0;
-      --wd-row: #101828; --wd-dark: #1c2740; --wd-dark-ink: #e8ecf5;
-      /* Night: the design uses Space Grotesk everywhere (no serif), with
-         Space Mono for the clock + all mono labels/pills. */
-      --wd-body: "Space Grotesk", system-ui, sans-serif;
-      --wd-serif: "Space Grotesk", system-ui, sans-serif;
-      --wd-mono: "Space Mono", ui-monospace, monospace;
-      --wd-clockfont: "Space Mono", ui-monospace, monospace; --wd-clockweight: 700;
-      --wd-greetweight: 700; --wd-greetls: -2px;
-      --wd-logo-bg: #5fd4c0; --wd-logo-ink: #0e1420;
-    }
-    .scene-dashboard { background: var(--wd-page); display: flex; align-items: center; justify-content: center; overflow: hidden; }
-    /* Fixed 2560x1440 design canvas (27" monitor), scaled uniformly by JS
-       (--wd-zoom) to fill whatever resolution the wall runs at — so every
-       element keeps the design's proportions instead of shrinking. */
-    .wd-root {
-      width: 2560px; height: 1440px; flex-shrink: 0; box-sizing: border-box;
-      padding: 48px 56px 36px;
-      zoom: var(--wd-zoom, 1);
-      background: var(--wd-bg); color: var(--wd-ink);
-      font-family: var(--wd-body, "Inter", system-ui, sans-serif);
-      display: flex; flex-direction: column;
-      overflow: hidden;
-    }
-    .wd-head { display: flex; justify-content: space-between; align-items: flex-start; }
-    .wd-brand { display: flex; gap: 14px; align-items: center; }
-    .wd-logo { width: 94px; height: 94px; border-radius: 22px; background: var(--wd-logo-bg); color: var(--wd-logo-ink); display: flex; align-items: center; justify-content: center; font-size: 58px; line-height: 1; box-shadow: 0 2px 6px rgba(42,38,32,.25); }
-    .wd-brand-title { font-family: "Sora", "Helvetica Neue", Arial, sans-serif; font-weight: 600; letter-spacing: -0.02em; font-size: 44px; line-height: 1; }
-    body.wall-night .wd-brand-title { font-size: 40px; }
-    .wd-brand-sub { font-family: var(--wd-mono); font-size: 12px; letter-spacing: 3px; color: var(--wd-muted); margin-top: 6px; }
-    .wd-clockwrap { display: flex; flex-direction: column; align-items: flex-end; }
-    .wd-clock { display: flex; align-items: center; gap: 6px; perspective: 400px; }
-    .wd-tile { position: relative; width: 66px; height: 86px; background: var(--wd-dark); color: var(--wd-dark-ink); border-radius: 11px; display: flex; align-items: center; justify-content: center; font-family: var(--wd-clockfont); font-size: 60px; font-weight: var(--wd-clockweight); box-shadow: 0 2px 6px rgba(42,38,32,.25); }
-    .wd-tile::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(0,0,0,.45); }
-    body.wall-night .wd-tile { border: 1px solid #24314c; color: #5fd4c0; font-size: 56px; }
-    body.wall-night .wd-tile::after { background: rgba(0,0,0,.5); }
-    .wd-colon { font-family: var(--wd-clockfont); font-size: 48px; font-weight: var(--wd-clockweight); color: var(--wd-muted); padding: 0 3px; }
-    .wd-ampm { font-family: var(--wd-clockfont); font-size: 34px; font-weight: var(--wd-clockweight); color: var(--wd-muted); align-self: flex-end; padding-bottom: 8px; margin-left: 5px; }
-    .wd-date { font-size: 46px; color: var(--wd-muted); margin-top: 10px; }
-    .wd-tile.flip { animation: wdFlip .55s ease; }
-    @keyframes wdFlip { 0% { transform: rotateX(-85deg); opacity: .35; } 55% { transform: rotateX(12deg); } 100% { transform: rotateX(0deg); opacity: 1; } }
-    .wd-greeting { font-family: var(--wd-serif); font-weight: var(--wd-greetweight, 400); font-size: 108px; line-height: 1; margin: 36px 0 0; letter-spacing: var(--wd-greetls, -1px); }
-    body.wall-night .wd-greeting { font-size: 102px; }
-    .wd-period { color: var(--wd-period-col); }
-    .wd-heroline { font-size: 32px; color: var(--wd-ink2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
-    .wd-heroline strong { font-weight: 700; }
-    .wd-pill { border: 1.5px solid var(--wd-g); color: var(--wd-g-pillink); font-family: var(--wd-mono); font-size: 12px; font-weight: 600; letter-spacing: 1.5px; padding: 4px 12px; border-radius: 999px; }
-    body.wall-night .wd-pill { background: var(--wd-g-bg); }
-    .wd-people { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px; }
-    .wd-person { background: var(--wd-card); border: 1px solid var(--wd-cardline); border-radius: 16px; padding: 22px 26px; display: flex; align-items: center; gap: 16px; }
-    .wd-avatar { width: 72px; height: 72px; border-radius: 50%; color: #f4efe4; display: flex; align-items: center; justify-content: center; font-family: var(--wd-serif); font-size: 30px; flex-shrink: 0; overflow: hidden; }
-    .wd-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .wd-person-mid { flex: 1; min-width: 0; }
-    .wd-person-top { display: flex; align-items: center; gap: 10px; }
-    .wd-person-name { font-weight: 700; font-size: 26px; }
-    .wd-status { font-family: var(--wd-mono); font-size: 14px; font-weight: 600; letter-spacing: 1.5px; padding: 4px 12px; border-radius: 999px; }
-    .wd-person-sub { color: var(--wd-muted); font-size: 18px; margin-top: 5px; }
-    .wd-person-time { font-family: var(--wd-mono); font-weight: 600; font-size: 26px; white-space: nowrap; }
-    .wd-grid { flex: 1; display: grid; grid-template-columns: 900px 1fr 1fr; gap: 24px; margin-top: 24px; min-height: 0; }
-    .wd-col { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
-    .wd-card { background: var(--wd-card); border: 1px solid var(--wd-cardline); border-radius: 16px; padding: 22px; min-height: 0; overflow: hidden; }
-    .wd-label { font-family: var(--wd-mono); font-size: 15px; letter-spacing: 3px; color: var(--wd-muted); }
-    .wd-week { display: flex; flex-direction: column; min-height: 0; }
-    .wd-weeklist { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; flex: 1; min-height: 0; }
-    .wd-day { display: flex; align-items: center; gap: 14px; background: var(--wd-row); border-radius: 10px; padding: 9px 14px; flex: 1; min-height: 0; overflow: hidden; }
-    .wd-day.today { background: var(--wd-g-bg); border: 1.5px solid var(--wd-g); }
-    body.wall-night .wd-day.today { background: #12262c; }
-    .wd-day.game { border: 1.5px solid var(--wd-gold); }
-    .wd-day-num { font-family: var(--wd-serif); font-size: 34px; width: 48px; text-align: center; color: var(--wd-ink2); }
-    body.wall-night .wd-day-num { font-size: 30px; font-weight: 700; }
-    .wd-day.today .wd-day-num { color: var(--wd-ink); }
-    .wd-day-dow { font-family: var(--wd-mono); font-size: 15px; letter-spacing: 1px; color: var(--wd-muted); width: 78px; display: inline-flex; align-items: center; gap: 6px; }
-    .wd-day.today .wd-day-dow { color: var(--wd-g); font-weight: 600; }
-    .wd-day-dow img { width: 20px; height: 20px; object-fit: contain; }
-    .wd-day-pills { flex: 1; display: flex; gap: 6px; justify-content: flex-end; }
-    .wd-chip { font-family: var(--wd-mono); font-size: 17px; padding: 5px 14px; border-radius: 7px; white-space: nowrap; }
-    .wd-chip.g { background: var(--wd-g); color: var(--wd-g-chipink); }
-    .wd-chip.k { background: var(--wd-k); color: var(--wd-k-chipink); }
-    .wd-weather, .wd-board { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    .wd-wx-top { flex: 1; display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
-    .wd-wx-temp { font-family: var(--wd-serif); font-size: 110px; line-height: 1; }
-    body.wall-night .wd-wx-temp { font-size: 104px; font-weight: 700; }
-    .wd-wx-desc { color: var(--wd-muted); font-size: 26px; margin-top: 10px; }
-    .wd-wx-icon { font-size: 76px; color: #e0a23c; }
-    body.wall-night .wd-wx-icon { color: var(--wd-gold); }
-    .wd-wx-meta { display: flex; gap: 0; margin-top: 16px; border-top: 1px solid var(--wd-line); padding-top: 12px; }
-    .wd-wx-meta > div { flex: 1; }
-    .wd-wx-k { font-family: var(--wd-mono); font-size: 14px; letter-spacing: 1.5px; color: var(--wd-muted); }
-    .wd-wx-v { font-size: 20px; font-weight: 600; margin-top: 5px; }
-    .wd-board-body { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 14px; }
-    .wd-board-msg { font-family: var(--wd-serif); font-size: 45px; line-height: 1.15; flex: 1; display: flex; align-items: center; }
-    body.wall-night .wd-board-msg { font-size: 38px; font-weight: 600; }
-    .wd-board-by { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 12px; color: var(--wd-muted); font-size: 23px; flex-shrink: 0; }
-    .wd-board-av { width: 38px; height: 38px; border-radius: 50%; background: var(--wd-k); color: var(--wd-k-chipink); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 600; overflow: hidden; flex-shrink: 0; }
-    body.wall-night .wd-board-av { background: var(--wd-k-bg); border: 1px solid var(--wd-k); color: var(--wd-k); }
-    .wd-board-av img { width: 100%; height: 100%; object-fit: cover; }
-    .wd-board-empty { color: var(--wd-muted); font-size: 24px; margin: auto 0; }
-    /* Right-column cards swap by theme: day = countdown + news, night = catthew + fatigue */
-    .wd-night-only { display: none; }
-    body.wall-night .wd-day-only { display: none; }
-    body.wall-night .wd-night-only { display: flex; }
-    .wd-countdown { background: var(--wd-card); color: var(--wd-ink); border: 1px solid var(--wd-cardline); flex: 0 0 44%; min-height: 0; display: flex; flex-direction: column; padding: 22px 24px; }
-    .wd-cd-head { display: flex; justify-content: space-between; align-items: center; }
-    .wd-cd-label { font-family: var(--wd-serif); font-size: 40px; line-height: 1.1; }
-    .wd-cd-dots { display: flex; gap: 5px; }
-    .wd-cd-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wd-line); }
-    .wd-cd-dot.on { background: var(--wd-gold); }
-    .wd-cd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 4px 0; }
-    .wd-cd-num { font-family: var(--wd-serif); font-size: 78px; line-height: 1; }
-    .wd-cd-num small { font-size: 30px; color: var(--wd-muted); }
-    .wd-cd-sub { font-size: 24px; color: var(--wd-gold); margin-top: 10px; }
-    body.wall-night .wd-cd-sub { color: var(--wd-gold); }
-    .wd-cd-slide.anim { animation: wdSlideIn .5s ease; }
-    @keyframes wdSlideIn { 0% { transform: translateX(28px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
-    .wd-news { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 0; }
-    .wd-news-img { height: 210px; background-size: cover; background-position: center 30%; background-color: var(--wd-row); flex-shrink: 0; }
-    .wd-news-body { padding: 16px 22px 20px; display: flex; flex-direction: column; flex: 1; }
-    .wd-news-title { font-family: var(--wd-serif); font-size: 38px; line-height: 1.25; }
-    .wd-news-meta { margin-top: auto; padding-top: 12px; font-family: var(--wd-mono); font-size: 21px; letter-spacing: 1px; color: var(--wd-muted); }
-    /* CATTHEW (night only) */
-    .wd-cat { flex: 1 1 0; min-height: 0; flex-direction: column; background: linear-gradient(160deg,#16283a,#11202f); border: 1px solid #24425c; padding: 22px 24px; }
-    .wd-cat-head { display: flex; justify-content: space-between; align-items: center; }
-    .wd-cat-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; margin-top: 12px; }
-    .wd-cat-row-top { display: flex; justify-content: space-between; font-size: 19px; margin-bottom: 8px; }
-    .wd-cat-row-top .lbl { color: var(--wd-ink2); }
-    .wd-cat-row-top .val { font-family: var(--wd-mono); }
-    .wd-cat-bar { height: 9px; background: #24314c; border-radius: 5px; overflow: hidden; }
-    .wd-cat-bar span { display: block; height: 100%; border-radius: 3px; }
-    .wd-cat-foot { font-family: var(--wd-mono); font-size: 15px; letter-spacing: 1px; color: var(--wd-muted); margin-top: 14px; }
-    /* FATIGUE INDEX (night only) */
-    .wd-fatigue { flex: 1 1 0; min-height: 0; flex-direction: column; }
-    .wd-fat-status { font-family: var(--wd-mono); font-size: 30px; font-weight: 700; margin-top: 12px; }
-    .wd-fat-bars { display: flex; gap: 6px; margin-top: 16px; }
-    .wd-fat-bars span { height: 8px; flex: 1; background: #24314c; border-radius: 3px; }
-    .wd-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--wd-line); font-size: 20px; color: var(--wd-muted); gap: 20px; }
-    .wd-events { display: flex; gap: 28px; flex: 1; min-width: 0; overflow: hidden; }
-    .wd-events span { white-space: nowrap; }
-    .wd-events strong { color: var(--wd-ink); }
-    .wd-wvu { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-    .wd-wvu img { width: 36px; height: 36px; object-fit: contain; }
-    .wd-wvu strong { color: var(--wd-ink); }
-    .wd-wvu .rec { font-weight: 400; color: var(--wd-muted); }
-    .wd-wvu .vs { font-family: var(--wd-mono); font-size: 16px; color: var(--wd-muted); }
-    .wd-wvu .when { font-family: var(--wd-mono); font-size: 16px; letter-spacing: 1px; color: var(--wd-muted); }
-    .wd-stamp { font-family: var(--wd-mono); font-size: 15px; letter-spacing: 2px; white-space: nowrap; }
-  </style>
-  <div class="scene scene-dashboard" id="sceneDashboard">
-    <div class="wd-root">
-      <div class="wd-head">
-        <div class="wd-brand">
-          <div class="wd-logo" id="wdLogo">☀</div>
-          <div>
-            <div class="wd-brand-title">nucleus</div>
-            <div class="wd-brand-sub">DYNAMIC DASHBOARD</div>
+<body>
+  <!-- DASHBOARD -->
+  <div class="scene" id="sceneDashboard">
+    <div class="canvas dash">
+      <header class="head">
+        <div class="head-l">
+          <div class="brand">
+            <svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M40 25 L40 75 L40 90 L10 90 L10 60 L75 60 L90 60 L90 90 L60 90 L60 25 L60 10 L90 10 L90 40 L25 40 L10 40 L10 10 L40 10 Z" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>nucleus</span>
           </div>
+          <h1 id="greeting">Good morning</h1>
+          <div class="hero" id="hero"></div>
         </div>
-        <div class="wd-clockwrap">
-          <div class="wd-clock" id="wdClock">
-            <span class="wd-tile">–</span><span class="wd-tile">–</span>
-            <span class="wd-colon">:</span>
-            <span class="wd-tile">–</span><span class="wd-tile">–</span>
-            <span class="wd-ampm" id="wdAmpm">AM</span>
-          </div>
-          <div class="wd-date" id="wdDate">—</div>
+        <div class="head-r">
+          <div class="num clock"><span data-clock></span><small data-ampm></small></div>
+          <p data-date></p>
+        </div>
+      </header>
+
+      <div class="commutes" id="commutes"></div>
+
+      <div class="lower">
+        <section class="card week"><h2 class="card-h">Next 5 days</h2><ol id="week"></ol></section>
+        <section class="card wx" id="wx"></section>
+        <div class="col">
+          <section class="card board" id="board"></section>
+          <section class="card count" id="count"></section>
+        </div>
+        <div>
+          <section class="card news"><div class="news-img" id="newsImg"></div><div class="news-b"><h3 id="newsTitle"></h3><p id="newsMeta"></p></div></section>
+          <section class="card fat" id="fat"></section>
         </div>
       </div>
 
-      <div>
-        <h1 class="wd-greeting" id="wdGreeting">Good Morning<span class="wd-period">.</span></h1>
-        <div class="wd-heroline" id="wdHeroLine" style="margin-top:10px">—</div>
-      </div>
-
-      <div class="wd-people" id="wdPeople"></div>
-
-      <div class="wd-grid">
-        <div class="wd-card wd-week">
-          <div class="wd-label">NEXT 5 DAYS</div>
-          <div class="wd-weeklist" id="wdWeek"></div>
-        </div>
-        <div class="wd-col">
-          <div class="wd-card wd-weather">
-            <div class="wd-label">WEATHER · CHARLESTON</div>
-            <div class="wd-wx-top">
-              <div>
-                <div class="wd-wx-temp" id="wdWxTemp">—°</div>
-                <div class="wd-wx-desc" id="wdWxDesc">—</div>
-              </div>
-              <div class="wd-wx-icon" id="wdWxIcon">☀</div>
-            </div>
-            <div class="wd-wx-meta">
-              <div><div class="wd-wx-k">HI / LO</div><div class="wd-wx-v" id="wdWxHilo">—</div></div>
-              <div><div class="wd-wx-k">WIND</div><div class="wd-wx-v" id="wdWxWind">—</div></div>
-              <div><div class="wd-wx-k">HUMIDITY</div><div class="wd-wx-v" id="wdWxHum">—</div></div>
-              <div><div class="wd-wx-k" id="wdWxSunK">SUNRISE</div><div class="wd-wx-v" id="wdWxSun">—</div></div>
-            </div>
-          </div>
-          <div class="wd-card wd-board">
-            <div class="wd-label">MESSAGE BOARD</div>
-            <div class="wd-board-body" id="wdBoard"><div class="wd-board-empty">No messages right now.</div></div>
-          </div>
-        </div>
-        <div class="wd-col">
-          <!-- DAY: countdown + WV news -->
-          <div class="wd-card wd-countdown wd-day-only">
-            <div class="wd-cd-head">
-              <div class="wd-cd-label" id="wdCdLabel">Next Payday</div>
-              <div class="wd-cd-dots" id="wdCdDots"></div>
-            </div>
-            <div class="wd-cd-body" id="wdCdBody"></div>
-          </div>
-          <div class="wd-card wd-news wd-day-only" id="wdNewsCard">
-            <div class="wd-news-img" id="wdNewsImg"></div>
-            <div class="wd-news-body">
-              <div class="wd-news-title" id="wdNewsTitle">—</div>
-              <div class="wd-news-meta" id="wdNewsMeta">—</div>
-            </div>
-          </div>
-          <!-- NIGHT: Catthew + Fatigue Index -->
-          <div class="wd-card wd-cat wd-night-only">
-            <div class="wd-cat-head">
-              <div class="wd-label">CATTHEW</div>
-              <span style="font-size:26px">🐈</span>
-            </div>
-            <div class="wd-cat-body">
-              <div>
-                <div class="wd-cat-row-top"><span class="lbl">Food</span><span class="val" id="wdCatFoodV">—</span></div>
-                <div class="wd-cat-bar"><span id="wdCatFoodBar" style="width:0"></span></div>
-              </div>
-              <div>
-                <div class="wd-cat-row-top"><span class="lbl">Water</span><span class="val" id="wdCatWaterV">—</span></div>
-                <div class="wd-cat-bar"><span id="wdCatWaterBar" style="width:0"></span></div>
-              </div>
-            </div>
-            <div class="wd-cat-foot" id="wdCatFoot">—</div>
-          </div>
-          <div class="wd-card wd-fatigue wd-night-only">
-            <div class="wd-label">FATIGUE INDEX</div>
-            <div class="wd-fat-status" id="wdFatStatus">—</div>
-            <div class="wd-fat-bars" id="wdFatBars"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="wd-foot">
-        <div class="wd-events" id="wdEvents"></div>
-        <div class="wd-wvu" id="wdWvu" style="display:none"></div>
-        <div class="wd-stamp" id="wdStamp">—</div>
-      </div>
+      <footer class="foot">
+        <div class="foot-ev" id="events"></div>
+        <div class="wvu" id="wvu"></div>
+        <div id="stamp"></div>
+      </footer>
     </div>
   </div>
 
-  <!-- PHOTO SCENE -->
+  <!-- PHOTOS -->
   <div class="scene scene-photos hidden" id="scenePhotos">
     <div class="photo-bg" id="photoBgA"></div>
     <div class="photo-bg" id="photoBgB"></div>
     <img class="photo" id="photoA" alt="" />
     <img class="photo" id="photoB" alt="" />
-    <div class="photo-overlay">
-      <div class="clock" id="photoClock">—:—</div>
-      <div class="date"  id="photoDate">—</div>
+    <div class="ph-over">
+      <div class="num clock"><span data-clock></span><small data-ampm></small></div>
+      <p data-date></p>
+      <ul class="ph-eta" id="photoEta"></ul>
     </div>
   </div>
 
-  <!-- CALENDAR DASHBOARD SCENE — full 2-week grid -->
-  <div class="scene scene-calendar hidden" id="sceneCalendar">
-    <div class="cal-root">
-      <div class="cal-header">
-        <div class="brand-block">
-          <div class="brand-title styrene">nucleus</div>
-          <div class="brand-subtitle styrene">Dynamic Dashboard</div>
-        </div>
-        <div class="cal-clock-block">
-          <div class="clock" id="calClock">—:—</div>
-          <div class="date"  id="calDate">—</div>
-        </div>
-      </div>
+  <!-- TWO-WEEK CALENDAR -->
+  <div class="scene hidden" id="sceneCalendar">
+    <div class="canvas cal">
+      <header class="cal-h">
+        <div><h1 id="calTitle"></h1><p>Two weeks</p></div>
+        <div class="head-r"><div class="num clock"><span data-clock></span><small data-ampm></small></div><p data-date></p></div>
+      </header>
       <div class="cal-grid" id="calGrid"></div>
     </div>
   </div>
 
-  <div class="error-pane">
-    <div id="errorMsg">Connecting…</div>
-    <div style="font-size:14px; color:rgba(255,245,224,0.5); letter-spacing:0.08em">Retrying every 30s</div>
-  </div>
+  <div class="error-pane"><div id="errorMsg"></div><span>Retrying every 30 s</span></div>
 
   <!-- AUDIO NOOK — drops from top-center on F9; knob-driven YouTube Music.
        Reads getNowPlaying; sends play_pause/next/prev/shuffle/mute/open_playlist
        via sendPiCommand → the Pi's playerctl watcher. Demo mock with no token.
        Ported from the "Audio Nook" Claude Design handoff (high-fidelity). -->
   <style>
-    /* Audio Nook — themed. Day = Morning Press (light), night = Night Signal
-       (dark), switched by body.wall-night like the rest of the wall. Per-profile
-       accent (Gage / Kaylene) is set by the .nook-gage / .nook-kaylene class. */
+    /* Audio Nook: the page's own tokens, with a per-person accent
+       (.nook-gage / .nook-kaylene). */
     .nook {
-      /* DAY (Morning Press) */
-      --nk-surface: #fffdf6; --nk-border: #e3dbc6; --nk-border-hover: #cfc4a8;
-      --nk-ink: #2a2620; --nk-ink2: #5d564a; --nk-muted: #8d8371; --nk-faint: #a99e86;
-      --nk-hint: #c2b79f; --nk-icon: #9a8f78;
-      --nk-fill: rgba(0,0,0,.04); --nk-fill2: rgba(0,0,0,.06); --nk-fill-hover: rgba(0,0,0,.09);
-      --nk-divider: rgba(0,0,0,.08); --nk-track: rgba(0,0,0,.10); --nk-onaccent: #f4efe4;
-      --nk-stripe1: #e9e1d0; --nk-stripe2: #f1ebde;
-      --nk-shadow: 0 14px 40px rgba(42,38,32,.20); --nk-shadow-lg: 0 30px 80px rgba(42,38,32,.28);
-      --nk-gage: #5a7030; --nk-gage-soft: #eef2e2; --nk-gage-line: #5a7030; --nk-gage-glow: rgba(90,112,48,.30);
-      --nk-kay: #c05f33; --nk-kay-soft: #f3e5d4; --nk-kay-line: #c05f33; --nk-kay-glow: rgba(192,95,51,.30);
+      --nk-surface: var(--surface); --nk-border: var(--line); --nk-border-hover: var(--muted);
+      --nk-ink: var(--ink); --nk-ink2: var(--ink); --nk-muted: var(--muted); --nk-faint: var(--muted);
+      --nk-hint: var(--muted); --nk-icon: var(--muted);
+      --nk-fill: var(--sunk); --nk-fill2: var(--sunk); --nk-fill-hover: var(--line);
+      --nk-divider: var(--line); --nk-track: var(--sunk); --nk-onaccent: #FFFFFF;
+      --nk-stripe1: var(--sunk); --nk-stripe2: var(--line);
+      --nk-shadow: 0 14px 40px rgba(20,32,30,.18); --nk-shadow-lg: 0 30px 80px rgba(20,32,30,.26);
+      --nk-gage: var(--g); --nk-gage-soft: var(--g-tint); --nk-gage-line: var(--g); --nk-gage-glow: color-mix(in srgb, var(--g) 30%, transparent);
+      --nk-kay: var(--k); --nk-kay-soft: var(--k-tint); --nk-kay-line: var(--k); --nk-kay-glow: color-mix(in srgb, var(--k) 30%, transparent);
       --acc: var(--nk-gage); --acc-glow: var(--nk-gage-glow);
-      position: fixed; top: 0; left: 50%; transform: translate(-50%, -145%);
+      position: fixed; top: 0; left: 50%; transform: translate(-50%, -220%);
       transition: transform .3s ease; z-index: 100000;
-      font-family: "Inter", system-ui, sans-serif; color: var(--nk-ink); }
-    body.wall-night .nook {
-      /* NIGHT (Night Signal) */
-      --nk-surface: #131928; --nk-border: rgba(255,255,255,.09); --nk-border-hover: rgba(255,255,255,.18);
-      --nk-ink: #E8ECF5; --nk-ink2: #B8C0D4; --nk-muted: #8A93A8; --nk-faint: #5B6478;
-      --nk-hint: #3F475A; --nk-icon: #6B748A;
-      --nk-fill: rgba(255,255,255,.04); --nk-fill2: rgba(255,255,255,.06); --nk-fill-hover: rgba(255,255,255,.10);
-      --nk-divider: rgba(255,255,255,.07); --nk-track: rgba(255,255,255,.08); --nk-onaccent: #0C101A;
-      --nk-stripe1: #1B2235; --nk-stripe2: #161C2C;
-      --nk-shadow: 0 14px 40px rgba(0,0,0,.5); --nk-shadow-lg: 0 30px 80px rgba(0,0,0,.6);
-      --nk-gage: #5FD4B6; --nk-gage-soft: #123b34; --nk-gage-line: rgba(95,212,182,.5); --nk-gage-glow: rgba(95,212,182,.35);
-      --nk-kay: #F4A15D; --nk-kay-soft: #3a2a18; --nk-kay-line: rgba(244,161,93,.5); --nk-kay-glow: rgba(244,161,93,.35); }
+      font-family: "Source Sans 3", system-ui, sans-serif; color: var(--nk-ink); }
+    /* Night swaps the page's tokens; only the glyphs on a light accent need their own. */
+    body.wall-night .nook { --nk-onaccent: #0E1715; --nk-shadow: 0 14px 40px rgba(0,0,0,.5); --nk-shadow-lg: 0 30px 80px rgba(0,0,0,.6); }
     .nook.nook-gage { --acc: var(--nk-gage); --acc-glow: var(--nk-gage-glow); }
     .nook.nook-kaylene { --acc: var(--nk-kay); --acc-glow: var(--nk-kay-glow); }
     .nook.open { transform: translate(-50%, 0); }
@@ -1168,7 +381,7 @@
       background: repeating-linear-gradient(135deg,var(--nk-stripe1) 0 7px,var(--nk-stripe2) 7px 14px) center/cover;
       border: 1px solid var(--nk-border); box-shadow: 0 8px 20px rgba(0,0,0,.25);
       display: flex; align-items: center; justify-content: center; text-align: center; }
-    .nook-art-ph { font-family: "Fira Code", monospace; font-size: 9px; letter-spacing: .12em; color: var(--nk-faint); line-height: 1.5; }
+    .nook-art-ph { font-family: "IBM Plex Mono", monospace; font-size: 9px; letter-spacing: .12em; color: var(--nk-faint); line-height: 1.5; }
     .nook-art.has .nook-art-ph, .nook-np-art.has .nook-np-art-ph { display: none; }
     .nook-avatar { position: absolute; right: -8px; bottom: -8px; width: 32px; height: 32px;
       border-radius: 50%; overflow: hidden; border: 3px solid var(--nk-surface); }
@@ -1181,7 +394,7 @@
     .nook.playing .nook-eq > i:nth-child(4){ animation: eq 1.31s ease-in-out .3s infinite; }
     @keyframes eq { 0%,100%{ transform: scaleY(.35);} 50%{ transform: scaleY(1);} }
     .nook-text { flex: 1; min-width: 0; line-height: 1.2; }
-    .nook-title { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 28px;
+    .nook-title { font-family: "Sora", sans-serif; font-weight: 600; font-size: 28px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nook-sub { font-size: 19px; color: var(--nk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nook-sub b { color: var(--acc); font-weight: 400; }
@@ -1202,8 +415,8 @@
     .nook-prof { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px;
       cursor: pointer; background: transparent; border: 1px solid transparent; transition: all .2s; }
     .nook-prof img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
-    .nook-prof .nm { font-family: "Space Grotesk"; font-weight: 600; font-size: 16px; line-height: 1.15; }
-    .nook-prof .lb { font-family: "Fira Code"; font-size: 10px; letter-spacing: .18em; }
+    .nook-prof .nm { font-family: "Sora"; font-weight: 600; font-size: 16px; line-height: 1.15; }
+    .nook-prof .lb { font-family: "IBM Plex Mono"; font-size: 10px; letter-spacing: .18em; }
     .nook-prof.gage .lb { color: var(--nk-gage); }
     .nook-prof.kay .lb { color: var(--nk-kay); }
     .nook-prof.gage.on, .nook-prof.gage:hover { background: var(--nk-gage-soft); border-color: var(--nk-gage-line); }
@@ -1213,42 +426,42 @@
       background: repeating-linear-gradient(135deg,var(--nk-stripe1) 0 8px,var(--nk-stripe2) 8px 16px) center/cover;
       border: 1px solid var(--nk-border); box-shadow: 0 12px 30px rgba(0,0,0,.25);
       display: flex; align-items: center; justify-content: center; text-align: center; }
-    .nook-np-art-ph { font-family: "Fira Code"; font-size: 10px; letter-spacing: .12em; color: var(--nk-faint); line-height: 1.5; }
+    .nook-np-art-ph { font-family: "IBM Plex Mono"; font-size: 10px; letter-spacing: .12em; color: var(--nk-faint); line-height: 1.5; }
     .nook-np-meta { flex: 1; min-width: 0; }
-    .nook-np-status { font-family: "Fira Code"; font-size: 10px; letter-spacing: .28em; color: var(--nk-faint);
+    .nook-np-status { font-family: "IBM Plex Mono"; font-size: 10px; letter-spacing: .28em; color: var(--nk-faint);
       display: flex; align-items: center; gap: 8px; }
     .nook-np-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--nk-faint); flex: none; }
     .nook-link { margin-left: auto; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--nk-faint); color: var(--nk-faint); font-size: 9px; }
-    .nook-np-title { font-family: "Space Grotesk"; font-weight: 600; font-size: 24px; letter-spacing: -.01em;
+    .nook-np-title { font-family: "Sora"; font-weight: 600; font-size: 24px; letter-spacing: -.01em;
       margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nook-np-sub { font-size: 15px; color: var(--nk-muted); margin-top: 2px; }
     .nook-np-prog { display: flex; align-items: center; gap: 10px; margin-top: 14px;
-      font-family: "Fira Code"; font-size: 11px; color: var(--nk-faint); }
+      font-family: "IBM Plex Mono"; font-size: 11px; color: var(--nk-faint); }
     .nook-np-prog .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--nk-track); overflow: hidden; }
     .nook-np-prog .bar > i { display: block; height: 100%; width: 0; background: var(--acc); transition: width 1s linear; }
     .nook-tp-lg { display: flex; align-items: center; justify-content: center; gap: 18px; }
     .nook-tp-lg .ic { width: 44px; height: 44px; border-radius: 50%; color: var(--nk-icon); }
     .nook-tp-lg .ic:hover { background: var(--nk-fill); }
     .nook-tp-lg .ic.on { color: var(--acc); }
-    .nook-tp-lg .ic.mut { color: #D87B3A; }
+    .nook-tp-lg .ic.mut { color: var(--k); }
     .nook-tp-lg .md { width: 52px; height: 52px; border-radius: 50%; background: var(--nk-fill2); color: var(--nk-ink); }
     .nook-tp-lg .md:hover { background: var(--nk-fill-hover); }
     .nook-tp-lg .pl { width: 68px; height: 68px; box-shadow: 0 10px 30px var(--acc-glow); }
     .nook-queue { border-top: 1px solid var(--nk-divider); padding-top: 16px; }
-    .nook-queue-h { font-family: "Fira Code"; font-size: 10px; letter-spacing: .28em; color: var(--nk-faint); margin-bottom: 10px; }
+    .nook-queue-h { font-family: "IBM Plex Mono"; font-size: 10px; letter-spacing: .28em; color: var(--nk-faint); margin-bottom: 10px; }
     .nook-q-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
     .nook-q-row:hover { background: var(--nk-fill2); }
-    .nook-q-row .n { font-family: "Fira Code"; font-size: 12px; color: var(--nk-faint); width: 14px; }
+    .nook-q-row .n { font-family: "IBM Plex Mono"; font-size: 12px; color: var(--nk-faint); width: 14px; }
     .nook-q-row .qa { width: 32px; height: 32px; border-radius: 6px; flex: none;
       background: repeating-linear-gradient(135deg,var(--nk-stripe1) 0 5px,var(--nk-stripe2) 5px 10px); }
     .nook-q-row .qm { flex: 1; min-width: 0; line-height: 1.2; }
     .nook-q-row .qt { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nook-q-row .qar { font-size: 12px; color: var(--nk-muted); }
-    .nook-q-row .ql { font-family: "Fira Code"; font-size: 11px; color: var(--nk-faint); }
-    .nook-hints { display: flex; justify-content: center; gap: 18px; font-family: "Fira Code";
+    .nook-q-row .ql { font-family: "IBM Plex Mono"; font-size: 11px; color: var(--nk-faint); }
+    .nook-hints { display: flex; justify-content: center; gap: 18px; font-family: "IBM Plex Mono";
       font-size: 10px; letter-spacing: .14em; color: var(--nk-hint); }
     .nook-hints b { color: var(--nk-icon); font-weight: 400; }
-    body.nook-open .scene { opacity: .35; transition: opacity .3s; }
+    body.nook-open .scene:not(.hidden) { opacity: .35; transition: opacity .3s; }
     /* Knob selection ring — the highlighted control the press will activate. */
     .nook-focus { box-shadow: 0 0 0 3px var(--nk-surface), 0 0 0 6px var(--acc) !important; position: relative; z-index: 1; transition: box-shadow .12s ease; }
     .nook-pulse { transform: scale(.9); }
@@ -1304,497 +517,416 @@
     // ─────────────────── config ───────────────────
     const params  = new URLSearchParams(window.location.search);
     const token   = params.get("t");
-    const apiBase = params.get("api") ||
-      "https://us-central1-schedule-buddy-dd2cf.cloudfunctions.net";
-    const isDemo  = params.get("demo") === "1";
-    const _MONS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    const _DOWS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-    const _DOWU = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
-    const _DAYL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-    let _wdSlides = [], _wdSlideIdx = 0, _wdSlideTimer = null;
-    let _wvuGameDays = new Set();   // ISO dates (Eastern) with a WVU game, for the week-list icon
-    let _lastWx = null;             // cached weather so the sun stat can re-apply on day/night flip
-    let _lastNews = null;           // last good news headline so a transient null doesn't blank the cell
-    // Scale the fixed 2560x1440 dashboard canvas to fill the actual screen.
-    function wdFitScale() {
-      const r = document.querySelector(".wd-root");
-      if (!r) return;
-      r.style.setProperty("--wd-zoom", Math.min(window.innerWidth / 2560, window.innerHeight / 1440));
-    }
-    window.addEventListener("resize", wdFitScale);
-    window.addEventListener("load", wdFitScale);
-    wdFitScale();
+    const apiBase = params.get("api") || "https://us-central1-schedule-buddy-dd2cf.cloudfunctions.net";
+    // ?demo=1 leaving soon + on shift · ?demo=2 tomorrow + driving home · ?demo=3 both off
+    const demo    = params.get("demo");
+    const isDemo  = !!demo;
+    const refreshMs            = 30_000;
+    const weatherMs            = 15 * 60 * 1000;
+    const photoSceneEveryMs    = 5 * 60 * 1000;
+    const photoSceneLenMs      = 60 * 1000;
+    const photoSwapMs          = 8 * 1000;
+    const calendarSceneEveryMs = 8 * 60 * 1000;
+    const calendarSceneLenMs   = 60 * 1000;
+    const WX_LAT = 38.34, WX_LON = -81.59;     // Charleston, WV (25306)
+    const MIN = 60_000;
+    const WALK_MIN = 10;                       // parking and walking, same as checkCommutes
+    const LIVE_FRESH_MS = 25 * MIN;            // checkCommutes runs every 10 minutes
 
-    // WVU football — next game with team logos, from ESPN (CORS-open).
-    async function wdLoadWvu() {
-      const host = $("wdWvu"); if (!host) return;
-      try {
-        const j = await (await fetch("https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/277/schedule", { cache: "no-store" })).json();
-        const events = (j.events || []).filter(e => e.competitions && e.competitions[0]);
-        // All WVU game dates (Eastern) → drives the game-day icon in the week list.
-        _wvuGameDays = new Set(events.map(e => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(e.date)); } catch (_) { return ""; } }).filter(Boolean));
-        if (typeof lastPayload !== "undefined" && lastPayload) render(lastPayload);
-        if (!events.length) { host.style.display = "none"; return; }
-        const nowMs = Date.now();
-        let ev = events.find(e => new Date(e.date).getTime() >= nowMs - 5 * 3600000) || events[events.length - 1];
-        const comp = ev.competitions[0];
-        const wvu = comp.competitors.find(c => c.team.id === "277") || comp.competitors[0];
-        const opp = comp.competitors.find(c => c !== wvu) || comp.competitors[1];
-        const logo = (c) => (c.team.logos && c.team.logos[0] && c.team.logos[0].href) || c.team.logo || "";
-        const rec = (c) => (c.records && c.records[0] && c.records[0].summary) || "0-0";
-        const recH = (c) => ` <span class="rec">(${wdEsc(rec(c))})</span>`;
-        const state = comp.status && comp.status.type && comp.status.type.state;
-        const d = new Date(ev.date);
-        let status;
-        if (state === "post") status = `Final ${wvu.score != null ? (wvu.score.value ?? wvu.score) : ""}–${opp.score != null ? (opp.score.value ?? opp.score) : ""}`;
-        else if (state === "in") status = (comp.status.type.shortDetail || "Live");
-        else {
-          // e.g. "SAT 9/5 · 12:00 PM · TNT"
-          let tm = d.getHours(); const ap = tm >= 12 ? "PM" : "AM"; tm = tm % 12 || 12;
-          const timeStr = comp.status?.type?.detail?.includes("TBD") ? "TBD" : `${tm}:${String(d.getMinutes()).padStart(2,"0")} ${ap}`;
-          const tv = (comp.broadcasts && comp.broadcasts[0] && (comp.broadcasts[0].names || comp.broadcasts[0].media)?.[0])
-            || (comp.geoBroadcasts && comp.geoBroadcasts[0] && comp.geoBroadcasts[0].media?.shortName) || "";
-          status = `${_DOWU[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()} · ${timeStr}${tv ? " · " + tv : ""}`;
-        }
-        host.innerHTML =
-          `<img src="${wdEsc(logo(wvu))}" alt="WVU"><strong>WVU${recH(wvu)}</strong>` +
-          `<span class="vs">${wvu.homeAway === "home" ? "vs" : "@"}</span>` +
-          `<img src="${wdEsc(logo(opp))}" alt=""><strong>${wdEsc(opp.team.shortDisplayName || opp.team.displayName)}${recH(opp)}</strong>` +
-          `<span class="when">${wdEsc(status)}</span>`;
-        host.style.display = "flex";
-      } catch (e) { host.style.display = "none"; }
-    }
-    setTimeout(wdLoadWvu, 0);
-    setInterval(wdLoadWvu, 15 * 60 * 1000);
-    const refreshMs    = 30_000;
-    const weatherMs    = 15 * 60 * 1000;
-    const photoSceneEveryMs    = 5 * 60 * 1000;     // photos: every 5 min
-    const photoSceneLenMs      = 60 * 1000;         // photos: 60s on screen
-    const photoSwapMs          = 8 * 1000;          // photos: per-image fade
-    const calendarSceneEveryMs = 8 * 60 * 1000;     // calendar: every 8 min
-    const calendarSceneLenMs   = 60 * 1000;         // calendar: 60s on screen
-
-    // Charleston, WV (ZIP 25306).
-    const WX_LAT = 38.34;
-    const WX_LON = -81.59;
+    const DOW = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const AVATARS = { G: "assets/gage.jpg", K: "assets/kaylene.jpeg", daisy: "assets/daisy.jpeg" };
 
     const $ = (id) => document.getElementById(id);
+    const wdEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+    /** Set innerHTML only when it changed, so images and animations are left alone. */
+    function setHTML(el, html) { if (el._html === html) return false; el._html = html; el.innerHTML = html; return true; }
 
-    // ─────────────────── time-of-day theming ───────────────────
-    function todClass(d) {
-      const h = d.getHours();
-      if (h >= 5  && h < 8)  return "tod-dawn";
-      if (h >= 8  && h < 11) return "tod-morning";
-      if (h >= 11 && h < 15) return "tod-midday";
-      if (h >= 15 && h < 18) return "tod-afternoon";
-      if (h >= 18 && h < 22) return "tod-evening";
-      return "tod-night";
-    }
-    function applyToD() {
-      const cls = todClass(new Date());
-      ["tod-dawn","tod-morning","tod-midday","tod-afternoon","tod-evening","tod-night"]
-        .forEach((c) => document.body.classList.toggle(c, c === cls));
-    }
-    setInterval(applyToD, 5 * 60 * 1000);
-    applyToD();
+    // Each scene is a 2560×1440 canvas scaled to fill whatever the wall runs at.
+    function fit() { document.documentElement.style.setProperty("--fit", Math.min(innerWidth / 2560, innerHeight / 1440)); }
+    addEventListener("resize", fit);
+    fit();
 
-    // ─────────────────── clock + auto-dim ───────────────────
-    function fmtClock(d) {
-      const hh = d.getHours();
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      const ap = hh >= 12 ? "PM" : "AM";
-      const h12 = ((hh + 11) % 12) + 1;
-      return `${h12}:${mm} ${ap}`;
+    // ─────────────────── dates and times ───────────────────
+    const pad = (n) => String(n).padStart(2, "0");
+    const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const parseIso = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+    const addDays = (iso, n) => { const d = parseIso(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+    const parseHM = (s) => { const [h, m] = s.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+    const at = (iso, hhmm) => { const d = parseIso(iso); d.setMinutes(parseHM(hhmm)); return d.getTime(); };
+    const shortDate = (d) => `${DOW[d.getDay()].slice(0, 3)}, ${MON[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+    /** ms → { t: "6:24", ap: "AM" } */
+    const clock12 = (ms) => { const d = new Date(ms), h = d.getHours(); return { t: `${h % 12 || 12}:${pad(d.getMinutes())}`, ap: h < 12 ? "AM" : "PM" }; };
+    const clockStr = (ms) => { const c = clock12(ms); return `${c.t} ${c.ap}`; };
+    /** "07:30" → "7:30a", the same short form as the phone. */
+    const compact = (hhmm) => { const m = parseHM(hhmm), h = Math.floor(m / 60); return `${h % 12 || 12}${m % 60 ? ":" + pad(m % 60) : ""}${h < 12 ? "a" : "p"}`; };
+    const range = (t) => `${compact(t.start)}–${compact(t.end)}`;
+    /** "3 h 20 min", "12 min" */
+    const span = (ms) => { const m = Math.max(0, Math.ceil(ms / MIN)), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`; };
+    const near5 = (ms) => Math.round(ms / (5 * MIN)) * 5 * MIN;
+
+    // ─────────────────── rolling digits (21st.dev Animate Digits) ───────────────────
+    // Only the digits that changed move: the old one slides out, the new one in.
+    const _rolled = new Map();
+    function roll(el, key, text) {
+      const was = _rolled.get(key);
+      if (was === text && el._rolled) return;
+      _rolled.set(key, text);
+      el._rolled = true;
+      el.className = "roll";
+      el.setAttribute("aria-label", text);
+      el.innerHTML = [...text].map((c) => `<i><b>${wdEsc(c)}</b></i>`).join("");
+      if (!was || was === text || was.length !== text.length || reduceMotion()) return;
+      const up = text > was ? 1 : -1, opt = { duration: 520, easing: "cubic-bezier(.23,1,.32,1)" };
+      [...text].forEach((c, i) => {
+        if (c === was[i]) return;
+        const cell = el.children[i], old = document.createElement("b");
+        old.className = "out"; old.textContent = was[i]; cell.append(old);
+        cell.firstChild.animate([{ transform: `translateY(${up * 45}%) scale(.8)`, opacity: 0 }, { transform: "none", opacity: 1 }], opt);
+        old.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${-up * 45}%) scale(.8)`, opacity: 0 }], opt).onfinish = () => old.remove();
+      });
     }
-    function fmtDate(d) {
-      const dow = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()];
-      const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
-      return `${dow}, ${mon} ${d.getDate()}`;
-    }
+
+    // ─────────────────── clock, day/night, dim ───────────────────
     function tickClock() {
-      const d = new Date();
-      const c = fmtClock(d), dt = fmtDate(d);
-      $("clock").textContent = c;
-      $("date").textContent  = dt;
-      $("photoClock").textContent = c;
-      $("photoDate").textContent  = dt;
-      $("calClock").textContent   = c;
-      $("calDate").textContent    = dt;
-      const hh = d.getHours();
-      document.body.classList.toggle("dim", hh >= 22 || hh < 6);
+      const d = new Date(), c = clock12(d.getTime()), h = d.getHours();
+      document.querySelectorAll("[data-clock]").forEach((e, i) => roll(e, "clock" + i, c.t));
+      document.querySelectorAll("[data-ampm]").forEach((e) => { e.textContent = c.ap; });
+      document.querySelectorAll("[data-date]").forEach((e) => { e.textContent = `${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`; });
+      $("greeting").textContent = h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : h >= 17 && h < 21 ? "Good evening" : "Good night";
+      document.body.classList.toggle("wall-night", h < 6 || h >= 20);
+      // Late at night the wall dims, but not while someone is getting ready to leave.
+      document.body.classList.toggle("dim", (h >= 22 || h < 6) && !leavingSoon());
     }
-    setInterval(tickClock, 30_000);
-    tickClock();
 
     // ─────────────────── errors ───────────────────
     function showError(msg) { $("errorMsg").textContent = msg; document.body.classList.add("error"); }
     function clearError()   { document.body.classList.remove("error"); }
-    if (!token && !isDemo) {
-      showError("Missing ?t= token. Open this URL with a valid wall token, or append ?demo=1 to preview.");
+    if (!token && !isDemo) showError("Missing ?t= token. Open this page with a wall token, or add ?demo=1 to preview.");
+
+    // ─────────────────── who is where ───────────────────
+    // One answer per person, used by every scene:
+    //   leave  a shift is coming and its commute is worked out
+    //   soon   a shift starts today, with no commute set up
+    //   work   on shift now: when they'll be home
+    //   home   the shift is over and the drive home isn't
+    //   rest   nothing to get to
+    // The drive home is an estimate: the shift's end, ten minutes to get out
+    // and park, and the usual drive. Google is only asked about the way in.
+    function personNow(who, p, now) {
+      const types = new Map(p.shiftTypes.map((t) => [t.id, t]));
+      const all = [];
+      for (let i = -2; i <= 13; i++) {
+        const date = addDays(p.today, i);
+        for (const s of p.shifts[date] || []) {
+          const t = types.get(s.shiftTypeId);
+          if (s.who !== who || !t) continue;
+          const over = t.crossesMidnight || parseHM(t.end) <= parseHM(t.start);
+          all.push({ date, t, label: s.label, st: at(date, t.start), en: at(over ? addDays(date, 1) : date, t.end) });
+        }
+      }
+      all.sort((a, b) => a.st - b.st);
+      const cur = all.find((x) => now >= x.st && now < x.en);
+      const last = all.filter((x) => x.en <= now).pop();
+      const ahead = all.filter((x) => x.st > now);
+      const mine = (p.commutes || []).filter((c) => c.who === who).sort((a, b) => b.shiftStartMs - a.shiftStartMs);
+      const routeFor = (x) => mine.find((c) => c.date === x.date) || mine[0];
+      const out = { who, name: who === "G" ? p.household.selfName : p.household.partnerName, ahead };
+
+      const homeAt = (x, c) => x.en + (c.usualMin + WALK_MIN) * MIN;
+      if (cur) {
+        const c = routeFor(cur);
+        return { ...out, mode: "work", shift: cur, c, eta: c ? homeAt(cur, c) : null };
+      }
+      if (last) {
+        const c = routeFor(last);
+        if (c && now < homeAt(last, c)) return { ...out, mode: "home", shift: last, c, eta: homeAt(last, c) };
+      }
+      // Asleep after a night shift: eight hours unless the shift type says otherwise.
+      const sleep = last ? (last.t.sleepHours ?? (last.t.crossesMidnight ? 8 : 0)) : 0;
+      if (last && last.t.crossesMidnight && sleep && now < last.en + sleep * 60 * MIN) out.recovering = last.en + sleep * 60 * MIN;
+
+      const next = ahead[0];
+      const c = next && mine.find((x) => x.date === next.date && x.shiftStartMs > now);
+      if (c) {
+        const back = (hhmm) => c.shiftStartMs - ((parseHM(c.shiftStart) - parseHM(hhmm) + 1440) % 1440) * MIN;
+        const from = c.windowFrom ? Math.min(back(c.windowFrom), c.leaveByMs) : c.leaveByMs - 15 * MIN;
+        return { ...out, mode: "leave", shift: next, c, from, eta: Math.max(now, from) + c.durationMin * MIN };
+      }
+      if (next && next.date === p.today) return { ...out, mode: "soon", shift: next };
+      return { ...out, mode: "rest", doneToday: !!last && isoOf(new Date(last.en)) === p.today && !last.t.crossesMidnight };
+    }
+    const everyone = () => (lastPayload ? ["G", "K"].map((w) => personNow(w, lastPayload, Date.now())) : []);
+    /** Someone is within half an hour of their leave window, or in it. */
+    function leavingSoon() {
+      const now = Date.now();
+      return everyone().some((s) => s.mode === "leave" && now > s.from - 30 * MIN && now < s.c.leaveByMs);
     }
 
-    // ─────────────────── helpers ───────────────────
-    const DOW_3 = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-
-    function parseIso(iso) {
-      const [y, m, d] = iso.split("-").map(Number);
-      return new Date(y, m - 1, d);
-    }
-    function addDays(iso, n) {
-      const [y, m, d] = iso.split("-").map(Number);
-      const dt = new Date(y, m - 1, d);
-      dt.setDate(dt.getDate() + n);
-      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-    }
-    function todayIso() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    }
-    function parseHM(s) {
-      const [h, m] = s.split(":").map(Number);
-      return (h || 0) * 60 + (m || 0);
-    }
-    // "07:00" → "7am",  "19:30" → "7:30pm",  "00:00" → "12am",  "12:00" → "12pm"
-    function fmtTimeStr(hm) {
-      const [h, m] = hm.split(":").map(Number);
-      const ap = h >= 12 ? "pm" : "am";
-      const h12 = ((h + 11) % 12) + 1;
-      const mStr = (m && m > 0) ? `:${String(m).padStart(2, "0")}` : "";
-      return `${h12}${mStr}${ap}`;
-    }
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
-    }
-
-    const KIND_OF = (day) => {
-      if (!day || day.length === 0) return "off";
-      const hasG = day.some((s) => s.who === "G");
-      const hasK = day.some((s) => s.who === "K");
-      if (hasG && hasK) return "both";
-      if (hasG) return "g";
-      return "k";
+    // ─────────────────── route drawing (21st.dev AI Order Status) ───────────────────
+    const ICON = {
+      home: '<path d="m-9 -1 9-8 9 8v9a2 2 0 0 1-2 2H-7a2 2 0 0 1-2-2z"/><path d="M-3 10V3h6v7"/>',
+      work: '<path d="M-8 10V-7a2 2 0 0 1 2-2H6a2 2 0 0 1 2 2v17"/><path d="M0 -5v6M-3 -2h6M-3 10V5h6v5"/>',
+      car:  '<path d="M-9 5V0l2.5-6.5h13L9 0v5zM-9 0H9M-6 5v2.5M6 5v2.5M-5.5 2.5h1M4.5 2.5h1"/>',
     };
-
-    // ─────────────────── greeting + hero line ───────────────────
-    function greetingForTime(d) {
-      const h = d.getHours();
-      if (h >= 5  && h < 12) return "Good Morning.";
-      if (h >= 12 && h < 17) return "Good Afternoon.";
-      if (h >= 17 && h < 21) return "Good Evening.";
-      return "Late Night.";
+    const MW = 520, MH = 214;
+    function routeSVG(c, { back = false, progress = null }) {
+      const r = c.route;
+      if (!r || !r.lines || !r.lines.length) return "";
+      const px = 62, py = 44, iw = MW - 2 * px, ih = MH - 2 * py;
+      const w = Math.min(iw, ih * r.aspect), h = Math.min(ih, iw / r.aspect);
+      const ox = (MW - w) / 2, oy = (MH - h) / 2;
+      const lines = r.lines.map((l) => { const o = []; for (let i = 0; i < l.length; i += 2) o.push([ox + (l[i] / 1000) * w, oy + (l[i + 1] / 1000) * h]); return o; });
+      const d = (pts) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+      const main = back ? lines[0].slice().reverse() : lines[0];
+      const a = main[0], b = main[main.length - 1];
+      const pin = ([x, y], icon) => `<g class="pin" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="25"/><g>${ICON[icon]}</g></g>`;
+      // Where the car is along the line: 0 until it sets off.
+      const seg = []; let total = 0;
+      for (let i = 1; i < main.length; i++) { const s = Math.hypot(main[i][0] - main[i - 1][0], main[i][1] - main[i - 1][1]); seg.push(s); total += s; }
+      let left = total * (progress || 0), i = 0;
+      while (i < seg.length - 1 && left > seg[i]) left -= seg[i++];
+      const f = seg[i] ? Math.min(1, left / seg[i]) : 0;
+      const car = [main[i][0] + (main[i + 1][0] - main[i][0]) * f, main[i][1] + (main[i + 1][1] - main[i][1]) * f];
+      const moving = progress !== null;
+      return `<svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Route, ${c.durationMin} minutes">
+        ${lines.slice(1).map((l) => `<path class="cm-alt" d="${d(l)}"/>`).join("")}
+        <path class="cm-line${moving ? " rest" : ""}" d="${d(main)}"/>
+        ${moving ? `<path class="cm-done" d="${d([...main.slice(0, i + 1), car])}"/>` : ""}
+        ${pin(a, back ? "work" : "home")}${pin(b, back ? "home" : "work")}
+        ${moving ? `<g class="car" transform="translate(${car[0].toFixed(1)} ${car[1].toFixed(1)})"><circle class="halo" r="37"/><circle class="dot" r="25"/><g>${ICON.car}</g></g>` : ""}
+      </svg>`;
     }
 
-    // Pool of friendly closers. One is chosen pseudo-randomly per day —
-    // stable within a day so the line doesn't jitter every 30s refresh.
-    const FREE_DAY_CLOSERS = [
-      "Make it a good one.",
-      "Soak it in.",
-      "Coffee's on.",
-      "Enjoy the quiet.",
-      "No alarms today.",
-      "Easy does it.",
-    ];
-    const WORK_DAY_CLOSERS = [
-      "Steady wins.",
-      "Take care out there.",
-      "Don't forget water.",
-      "One shift at a time.",
-    ];
-
-    // Parks & Rec quotes — one selected per day, stable across refreshes.
-    const QUOTES = [
-      { text: "Treat yo' self.", attr: "Tom Haverford" },
-      { text: "What I hear when I'm being yelled at is people caring loudly at me.", attr: "Leslie Knope" },
-      { text: "Crying: acceptable at funerals and the Grand Canyon.", attr: "Ron Swanson" },
-      { text: "There's only one thing I hate more than lying: skim milk. Which is water that's lying about being milk.", attr: "Ron Swanson" },
-      { text: "Ovaries before brovaries. Uteruses before duderuses.", attr: "Leslie Knope" },
-      { text: "We need to remember what's important: friends, waffles, and work. Or waffles, friends, work. Doesn't matter, but work is third.", attr: "Leslie Knope" },
-      { text: "I'm a simple man. I like pretty, dark-haired women and breakfast food.", attr: "Ron Swanson" },
-      { text: "Give a man a fish and feed him for a day. Don't teach a man to fish — feed yourself. He's a grown man. Fishing's not that hard.", attr: "Ron Swanson" },
-      { text: "Capitalism: God's way of determining who is smart and who is poor.", attr: "Ron Swanson" },
-      { text: "When people get too chummy with me, I like to call them by the wrong name to let them know I don't really care about them.", attr: "Ron Swanson" },
-      { text: "I love Lord of the Rings. So good.", attr: "Andy Dwyer" },
-      { text: "Bert Macklin, FBI.", attr: "Andy Dwyer" },
-      { text: "Mouse Rat. The greatest band in the world.", attr: "Andy Dwyer" },
-      { text: "I am Leslie Knope and I love this town.", attr: "Leslie Knope" },
-      { text: "Ann, you beautiful tropical fish.", attr: "Leslie Knope" },
-      { text: "Ann, you poetic and noble land-mermaid.", attr: "Leslie Knope" },
-      { text: "Ann, you opalescent tree shark.", attr: "Leslie Knope" },
-      { text: "Sometimes you gotta work a little, so you can ball a lot.", attr: "Tom Haverford" },
-      { text: "I do what I want.", attr: "Tom Haverford" },
-      { text: "Boom, smell ya later.", attr: "Tom Haverford" },
-      { text: "Time is money. Money is power. Power is pizza. Pizza is knowledge.", attr: "April Ludgate" },
-      { text: "I worked very hard to be perfect, so I am perfect.", attr: "April Ludgate" },
-      { text: "Everything hurts and I'm dying.", attr: "Leslie Knope" },
-      { text: "I'm not interested in caring about people.", attr: "Ron Swanson" },
-      { text: "I'd wish you good luck, but I believe luck is a concept invented by the weak to explain their failures.", attr: "Ron Swanson" },
-      { text: "History began on July 4, 1776. Anything before that was a mistake.", attr: "Ron Swanson" },
-      { text: "I once worked with a guy for three years and never learned his name. Best friend I ever had.", attr: "Ron Swanson" },
-      { text: "Honor: if you need it defined, you don't have it.", attr: "Ron Swanson" },
-      { text: "Hello. Welcome to the boring department of dull.", attr: "April Ludgate" },
-      { text: "Leslie's a giant. A massive, ass-kicking giant.", attr: "Ben Wyatt" },
-      { text: "Compromise: it's the foundation of any healthy government.", attr: "Leslie Knope" },
-      { text: "JJ's Diner. The greatest restaurant on planet Earth.", attr: "Leslie Knope" },
-      { text: "There's no surprise more magical than the surprise of being loved.", attr: "Leslie Knope" },
-      { text: "I'm allergic to all medicine. And dolphins.", attr: "Andy Dwyer" },
-      { text: "There are no shortcuts in life — except a shortcut you can take.", attr: "Ron Swanson" },
-      { text: "Engage your foe, retreat into the wilderness, and live off the land.", attr: "Ron Swanson" },
-      { text: "Why would anybody ever eat anything besides breakfast food?", attr: "Leslie Knope" },
-      { text: "Just remember — every time you look up at the moon, I, too, will be looking at a moon. Not the same moon. That's impossible.", attr: "Andy Dwyer" },
-      { text: "I love games where you can lie.", attr: "Tom Haverford" },
-      { text: "I'm gonna tell you something that's going to blow your mind.", attr: "Andy Dwyer" },
-      { text: "Sorry I'm late. I don't want to be here.", attr: "April Ludgate" },
-      { text: "When life gives you lemons — make lemon bars.", attr: "Leslie Knope" },
-      { text: "Clear alcohols are for rich women on diets.", attr: "Ron Swanson" },
-      { text: "I'd work all night if it meant nothing got accomplished.", attr: "Ron Swanson" },
-      { text: "Champion is my middle name. Actually, my middle name is Wendy.", attr: "Leslie Knope" },
-      { text: "I'm allergic to everything.", attr: "Andy Dwyer" },
-      { text: "Whoever invented the bathtub is a jerk. The shower is much more efficient.", attr: "Ron Swanson" },
-      { text: "Drama is just unnecessary distraction from what's actually fun about life.", attr: "Leslie Knope" },
-      { text: "Don't ever tell anybody anything. If you do, you start missing everybody.", attr: "Ron Swanson, via Salinger" },
-      { text: "Never half-ass two things. Whole-ass one thing.", attr: "Ron Swanson" },
-    ];
-
-    function renderQuote(p) {
-      const q = pickStable(QUOTES, p.today + ":quote");
-      $("quoteText").textContent = `“${q.text}”`;
-      $("quoteAttr").textContent = `— ${q.attr}`;
+    // ─────────────────── commute cards ───────────────────
+    const big = (key, ms) => { const c = clock12(ms); return `<span data-roll="${key}">${c.t}</span><small>${c.ap}</small>`; };
+    /** The bar from the Flight Status Card: what's happening, how long is left, both ends named. */
+    function strip({ what, left, right, from, to, pct }) {
+      const w = Math.max(0, Math.min(100, pct)).toFixed(1);
+      return `<div class="cm-strip">
+        <div class="row"><span><strong>${what}</strong>${left ? `<em>${left}</em>` : ""}</span><span>${right}</span></div>
+        <div class="bar" style="--w:${w}%"><i style="width:${w}%"></i><u style="left:${w}%"></u></div>
+        <div class="row ends"><span>${from}</span><span>${to}</span></div>
+      </div>`;
     }
+    function commuteCard(s, p, now) {
+      const { who, c, shift } = s;
+      const head = (state, fresh = "") => `<div class="cm-head"><img class="cm-av" src="${AVATARS[who]}" alt=""><h2>${wdEsc(s.name)}</h2><span class="cm-state">${state}</span>${fresh}</div>`;
+      const wrap = (cls, inner) => `<section class="card cm ${who.toLowerCase()} ${cls}" aria-label="${wdEsc(s.name)}">${inner}</section>`;
+      const upcoming = (list, max = 3) => list.length ? `<div class="cm-next"><h3>Next shifts</h3><ul>${list.slice(0, max).map((x) =>
+        `<li><span>${x.date === p.today ? "Today" : x.date === addDays(p.today, 1) ? "Tomorrow" : shortDate(parseIso(x.date))}</span><span>${range(x.t)}</span></li>`).join("")}</ul></div>` : "";
+      const where = (to, note) => `<div class="cm-where"><span>To <b>${wdEsc(to)}</b></span><span>${note}</span></div>`;
 
-    // Photo assets for the two adults. Hoisted to module scope so both the
-    // today-shift cards and the message board resolve avatars the same way.
-    const AVATARS = { G: "assets/gage.jpg", K: "assets/kaylene.jpeg" };
-
-    // Supporting caregivers aren't in the G/K shift model, so they're matched
-    // by first name. Keys are lowercased first names. Anyone not listed still
-    // falls back to an initial.
-    const CAREGIVER_AVATARS = { daisy: "assets/daisy.jpeg" };
-
-    // First name, lowercased — the matching unit for avatars.
-    function firstName(s) {
-      return (s || "").trim().toLowerCase().split(/\s+/)[0] || "";
-    }
-
-    // Resolve a poster's avatar. The payload carries senderName, which is the
-    // poster's DISPLAY name (e.g. "Gage Bass"), while household.selfName /
-    // partnerName are first names ("Gage"). So match on the first-name token
-    // rather than the whole string — an exact === misses "Gage Bass" vs
-    // "Gage" and drops everyone to an initial. Anyone without a photo asset
-    // (a future member) still falls back to an initial.
-    function boardAvatarHtml(senderName, p) {
-      const n = (senderName || "").trim();
-      if (!n) return "";
-      const sender  = firstName(n);
-      const self    = firstName(p.household?.selfName);
-      const partner = firstName(p.household?.partnerName);
-      let src = null, accent = "#9B89C9";
-      if (sender && sender === self)         { src = AVATARS.G; accent = "var(--g)"; }
-      else if (sender && sender === partner) { src = AVATARS.K; accent = "var(--k)"; }
-      else if (CAREGIVER_AVATARS[sender])    { src = CAREGIVER_AVATARS[sender]; }
-      const inner = src
-        ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(n)}" />`
-        : `<span class="board-initial">${escapeHtml(n[0].toUpperCase())}</span>`;
-      return `<div class="board-avatar" style="--accent:${accent}" title="${escapeHtml(n)}">${inner}</div>`;
-    }
-
-    // Message board — shows the most recent unexpired note posted from the
-    // iOS app. getWallState already picks the winner and drops expired ones,
-    // so this only has to render whatever it handed us (or the empty state).
-    function renderBoard(p) {
-      const card = $("boardCard");
-      const body = $("boardBody");
-      const avatar = $("boardAvatar");
-      if (!card || !body) return;
-      const m = p.message;
-      if (!m || !m.text) {
-        card.classList.remove("has-message");
-        if (avatar) avatar.innerHTML = "";
-        body.innerHTML = `<div class="board-empty">No messages right now.</div>`;
-        return;
+      if (s.mode === "leave") {
+        const tmw = s.c.date !== p.today ? " tomorrow" : "";
+        const live = c.live && now - c.checkedAt < LIVE_FRESH_MS;
+        const open = now >= s.from, past = now > c.leaveByMs;
+        const delay = c.heavy && c.earlierMin ? `Heavy traffic, ${c.earlierMin} min longer`
+          : live ? "Normal traffic" : "Usual traffic";
+        const state = s.recovering ? `Resting until ${clockStr(s.recovering)}` : `Works ${range(shift.t)}${tmw}`;
+        return wrap("", head(state, `<span class="cm-fresh${live ? " live" : ""}"><i></i>${live ? "Live traffic" : "Expected traffic"}</span>`) + `
+          <div class="cm-body">
+            <div class="cm-times">
+              <div><p class="cm-k">Leave${tmw} by</p><div class="num cm-main">${big(who + "main", c.leaveByMs)}</div></div>
+              <div class="cm-sec"><span class="num">${big(who + "eta", s.eta)}</span><span>${open ? "arrival if you leave now" : `arrival if you leave at ${clock12(s.from).t}`}</span></div>
+            </div>
+            <div class="cm-route">${c.route ? `<div class="cm-map">${routeSVG(c, {})}</div>` : upcoming(s.ahead, 2)}${where(c.placeLabel, `<b>${c.durationMin} min</b>${c.exit ? ` · Exit ${wdEsc(c.exit)}` : ""}`)}</div>
+          </div>` + strip({
+            what: past ? "Past the latest time" : open ? "Time to leave" : "Leave window",
+            left: past ? "" : open ? `${span(c.leaveByMs - now)} left` : `opens in ${span(s.from - now)}`,
+            right: delay,
+            from: `Earliest ${clockStr(s.from)}`, to: `Latest ${clockStr(c.leaveByMs)}`,
+            pct: ((now - s.from) / Math.max(1, c.leaveByMs - s.from)) * 100,
+          }));
       }
-      if (avatar) avatar.innerHTML = boardAvatarHtml(m.senderName, p);
-      card.classList.add("has-message");
-      // Bucket by length so the type size suits the note.
-      const n = m.text.length;
-      const size = n <= 40 ? "len-s" : (n <= 110 ? "len-m" : "len-l");
-      const who = (m.senderName || "").trim();
-      const meta = [who ? `<span class="board-who">${escapeHtml(who)}</span>` : "", relTime(m.createdAt)]
-        .filter(Boolean).join(" · ");
-      body.innerHTML = `
-        <div class="board-text ${size}">${escapeHtml(m.text)}</div>
-        <div class="board-meta">${meta}</div>
-      `;
-      fitBoardText(body);
+      if (s.mode === "work" || s.mode === "home") {
+        const driving = s.mode === "home", leg = (c ? c.usualMin + WALK_MIN : 0) * MIN;
+        const main = c
+          ? `<div><p class="cm-k">Home about</p><div class="num cm-main">${big(who + "main", near5(s.eta))}</div></div>
+             <div class="cm-sec"><span class="num">${c.usualMin} min</span><span>usual drive home</span></div>`
+          : `<div><p class="cm-k">Off at</p><div class="num cm-main">${big(who + "main", shift.en)}</div></div>`;
+        return wrap("", head(driving ? "Driving home" : `On shift ${range(shift.t)}`, c ? `<span class="cm-fresh"><i></i>Estimate</span>` : "") + `
+          <div class="cm-body"><div class="cm-times">${main}</div>
+            ${c && c.route ? `<div class="cm-route"><div class="cm-map">${routeSVG(c, { back: true, progress: driving ? (now - shift.en) / leg : null })}</div>${where("home", `From <b>${wdEsc(c.placeLabel)}</b>`)}</div>` : upcoming(s.ahead, 2)}
+          </div>` + (driving
+            ? strip({ what: "On the way", left: `about ${span(s.eta - now)} left`, right: `Off at ${clockStr(shift.en)}`, from: "Work", to: "Home", pct: ((now - shift.en) / leg) * 100 })
+            : strip({ what: "On shift", left: `${span(shift.en - now)} left`, right: wdEsc(shift.label), from: clockStr(shift.st), to: clockStr(shift.en), pct: ((now - shift.st) / (shift.en - shift.st)) * 100 })));
+      }
+      if (s.mode === "soon") {
+        return wrap("rest", head(s.recovering ? `Resting until ${clockStr(s.recovering)}` : `Works ${range(shift.t)}`) + `
+          <div class="cm-body"><div class="cm-times"><div><p class="cm-k">Shift starts</p><div class="num cm-main">${big(who + "main", shift.st)}</div></div>
+          <div class="cm-sec"><span class="num">${span(shift.st - now)}</span><span>from now</span></div></div>${upcoming(s.ahead.slice(1))}</div>`);
+      }
+      const title = s.recovering ? "Resting" : s.doneToday ? "Done for today" : "Off today";
+      const next = s.ahead[0];
+      const days = next ? Math.round((parseIso(next.date) - parseIso(p.today)) / 86_400_000) : 0;
+      return wrap("rest", head(s.recovering ? `Until ${clockStr(s.recovering)}` : "No commute") + `
+        <div class="cm-body"><div class="cm-times"><div class="num cm-main words">${title}</div>
+        <div class="cm-sec">${next ? `<span>Next shift ${days === 1 ? "tomorrow" : `in ${days} days`}</span>` : "<span>No shifts in the next two weeks</span>"}</div></div>${upcoming(s.ahead)}</div>`);
+    }
+    function renderCommutes() {
+      const p = lastPayload; if (!p) return;
+      const now = Date.now(), list = everyone();
+      const host = $("commutes");
+      if (setHTML(host, list.map((s) => commuteCard(s, p, now)).join(""))) {
+        host.querySelectorAll("[data-roll]").forEach((e) => roll(e, e.dataset.roll, e.textContent));
+      }
+      // Photos keep the time that matters on screen.
+      setHTML($("photoEta"), list.map((s) => {
+        const t = s.mode === "leave" ? ["leaves by", clockStr(s.c.leaveByMs)]
+          : s.eta ? ["home about", clockStr(near5(s.eta))]
+          : s.mode === "work" ? ["off at", clockStr(s.shift.en)] : null;
+        return t ? `<li><img src="${AVATARS[s.who]}" alt=""><span>${wdEsc(s.name)} ${t[0]}</span><b>${t[1]}</b></li>` : "";
+      }).join(""));
     }
 
-    // The board tile is small and the note is arbitrary length, so a fixed
-    // -webkit-line-clamp can't know the pixel budget: the text box gets
-    // flex-shrunk below its content and the last visible line is sliced in
-    // half horizontally. Measure what's actually available and clamp to a
-    // whole number of lines so it always cuts cleanly at a line boundary.
-    function fitBoardText(body) {
-      const text = body.querySelector(".board-text");
-      const meta = body.querySelector(".board-meta");
-      if (!text) return;
-      // Clear any previous fit first — measuring against last run's pinned
-      // maxHeight would compound and shrink the box a little every render.
-      text.style.webkitLineClamp = "";
-      text.style.maxHeight = "";
-      // The wall rotates scenes, so render() frequently runs while the
-      // dashboard is display:none and every measurement reads 0. Bail and
-      // leave the CSS clamp as the fallback; the ResizeObserver below
-      // re-fits the moment the card actually has a size.
-      if (body.clientHeight === 0) return;
-      const lineH = parseFloat(getComputedStyle(text).lineHeight);
-      if (!lineH) return;
-      const gap = parseFloat(getComputedStyle(body).rowGap) || 0;
-      const avail = body.clientHeight - (meta ? meta.offsetHeight + gap : 0);
-      const lines = Math.max(1, Math.floor(avail / lineH));
-      text.style.webkitLineClamp = String(lines);
-      // Pin the box to exactly that many lines so flex can't shrink it
-      // further and re-introduce the sliced line.
-      text.style.maxHeight = (lines * lineH) + "px";
+    // ─────────────────── weather (Open-Meteo; 21st.dev Weather Card) ───────────────────
+    const WX_DESC = {
+      0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Foggy", 48: "Foggy",
+      51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+      61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
+      71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
+      80: "Showers", 81: "Showers", 82: "Heavy showers", 85: "Snow showers", 86: "Heavy snow",
+      95: "Thunderstorms", 96: "Thunderstorms", 99: "Severe storms",
+    };
+    const WX_ART = {
+      sun: ["sun", "M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M19 12h2.25M16.95 16.95l1.59 1.59M12 19v2.25M7.05 16.95l-1.59 1.59M5 12H2.75M7.05 7.05 5.46 5.46M12 5V2.75M16.95 7.05l1.59-1.59"],
+      moon: ["night", "M11.47 3.27a8.75 8.75 0 1 0 9.26 9.26 6.75 6.75 0 0 1-9.26-9.26"],
+      part: ["sun", "M10.25 20.5a3.75 3.75 0 0 1-.22-7.49 4.75 4.75 0 0 1 9.47.57 3.5 3.5 0 0 1-.75 6.92zM6.31 11.23a3.5 3.5 0 0 1 4.37-5.47M4.43 12.57l-1.06 1.06M2.75 8.5h-1.5M4.43 4.43 3.37 3.37M8.5 2.75v-1.5M12.57 4.43l1.06-1.06"],
+      cloud: ["", "M7 19a4.5 4.5 0 0 1-.23-8.99 5.75 5.75 0 0 1 11.48.56A4.25 4.25 0 0 1 17.5 19z"],
+      rain: ["rain", "M7.75 13.68a3.83 3.83 0 0 1-.2-7.65 4.89 4.89 0 0 1 9.76.48 3.61 3.61 0 0 1-.63 7.17zM8.25 17l-1 3.75M12.25 17l-1 3.75M16.25 17l-1 3.75"],
+      storm: ["night", "m8.31 13.25-.56.01a3.83 3.83 0 0 1-.2-7.65 4.89 4.89 0 0 1 9.77.38 3.61 3.61 0 0 1-.64 7.16l-1.43.02M13.88 10.41l-2.92 3.89a.83.83 0 0 0 .78 1.31l1.52-.22a.83.83 0 0 1 .78 1.31l-2.91 3.89"],
+      snow: ["cold", "M12 2.5v19M3.77 7.25l16.46 9.5M3.77 16.75l16.46-9.5M9.3 3.68l2.21 1.9a.75.75 0 0 0 .98 0l2.21-1.9M14.7 20.32l-2.21-1.9a.75.75 0 0 0-.98 0l-2.21 1.9"],
+    };
+    function wxIcon(code, day = true) {
+      const k = code <= 1 ? (day ? "sun" : "moon") : code === 2 ? (day ? "part" : "moon") : code <= 48 ? "cloud"
+        : code >= 95 ? "storm" : (code >= 71 && code <= 77) || code === 85 || code === 86 ? "snow" : "rain";
+      const [tint, d] = WX_ART[k];
+      return `<svg viewBox="0 0 24 24" aria-hidden="true" style="color:var(${tint ? "--wx-" + tint : "--muted"})"><path d="${d}"/></svg>`;
     }
-
-    // Re-fit whenever the board card gains or changes size — covers the
-    // scene rotation revealing the dashboard and any window resize.
-    if (typeof ResizeObserver === "function") {
-      const boardBodyEl = $("boardBody");
-      if (boardBodyEl) {
-        new ResizeObserver(() => {
-          if (boardBodyEl.clientHeight > 0) fitBoardText(boardBodyEl);
-        }).observe(boardBodyEl);
+    function renderWeather(w) {
+      const lo = Math.min(...w.days.map((d) => d.lo)), hi = Math.max(...w.days.map((d) => d.hi)), sp = hi - lo || 1;
+      const pct = (t) => ((t - lo) / sp) * 100;
+      setHTML($("wx"), `
+        <div class="wx-now">
+          <div><h2 class="card-h">Charleston</h2><div class="num">${w.now}°</div><p><b>${WX_DESC[w.code] ?? "—"}</b> · Feels like ${w.feels}°</p></div>
+          <div class="wx-side">${wxIcon(w.code, w.isDay)}<p>${w.sun}</p><p>Wind ${w.wind} mph</p></div>
+        </div>
+        <ol class="wx-hours">${w.hours.map((h) => `<li>${h.t}${wxIcon(h.code, h.day)}<b>${h.temp}°</b></li>`).join("")}</ol>
+        <ol class="wx-days">${w.days.map((d, i) => {
+          const l = pct(d.lo), wd = Math.max(4, pct(d.hi) - l);
+          return `<li><span>${i ? d.day : "Today"}</span>${wxIcon(d.code)}<span class="pp">${d.rain >= 30 ? d.rain + "%" : ""}</span><span class="lo">${d.lo}°</span>
+            <span class="wx-rng"><i style="left:${l}%;width:${wd}%;background-size:${10000 / wd}% 100%;background-position:${wd >= 100 ? 0 : (l / (100 - wd)) * 100}% 0"></i>${i ? "" : `<u style="left:${pct(Math.max(d.lo, Math.min(d.hi, w.now)))}%"></u>`}</span>
+            <span class="hi">${d.hi}°</span></li>`;
+        }).join("")}</ol>`);
+    }
+    async function refreshWeather() {
+      try {
+        const j = isDemo ? demoWeather() : await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${WX_LAT}&longitude=${WX_LON}` +
+          `&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m` +
+          `&hourly=temperature_2m,weather_code,is_day&forecast_hours=13` +
+          `&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset` +
+          `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=4`)).json();
+        const r = Math.round, c = j.current, d = j.daily, h = j.hourly, now = Date.now();
+        const rise = new Date(d.sunrise[0]).getTime(), set = new Date(d.sunset[0]).getTime();
+        renderWeather({
+          now: r(c.temperature_2m), feels: r(c.apparent_temperature), code: c.weather_code, isDay: !!c.is_day, wind: r(c.wind_speed_10m),
+          sun: now < rise ? `Sunrise ${clockStr(rise)}` : now < set ? `Sunset ${clockStr(set)}` : `Sunrise ${clockStr(new Date(d.sunrise[1]).getTime())}`,
+          hours: [0, 2, 4, 6, 8, 10].filter((i) => h.time[i]).map((i) => ({ t: i ? clock12(new Date(h.time[i]).getTime()).t.replace(":00", "") + (new Date(h.time[i]).getHours() < 12 ? "a" : "p") : "Now", temp: r(h.temperature_2m[i]), code: h.weather_code[i], day: !!h.is_day[i] })),
+          days: d.time.map((iso, i) => ({ day: DOW[parseIso(iso).getDay()].slice(0, 3), lo: r(d.temperature_2m_min[i]), hi: r(d.temperature_2m_max[i]), code: d.weather_code[i], rain: d.precipitation_probability_max[i] || 0 })),
+        });
+      } catch (err) {
+        // Keep the last good forecast; say so only when there has never been one.
+        if (!$("wx")._html) setHTML($("wx"), `<div class="wx-now"><div><h2 class="card-h">Charleston</h2><p style="margin-top:24px">Weather unavailable</p></div></div>`);
       }
     }
 
-    // Coarse "how long ago" for the board byline. The wall re-renders on
-    // every poll, so this stays roughly current without its own timer.
+    // ─────────────────── the rest of the dashboard ───────────────────
+    let lastPayload = null, _lastNews = null, _wvuDays = new Set(), _slides = [], _slide = 0;
+
+    function renderHero(p, now) {
+      const nm = { G: p.household.selfName, K: p.household.partnerName };
+      const types = new Map(p.shiftTypes.map((t) => [t.id, t]));
+      const phrase = (who) => {
+        const t = (p.shifts[p.today] || []).filter((s) => s.who === who).map((s) => types.get(s.shiftTypeId)).filter(Boolean)[0];
+        const b = `<b class="${who.toLowerCase()}">${wdEsc(nm[who])}</b>`;
+        return t ? `<span>${b} ${now >= at(p.today, t.end) && !t.crossesMidnight ? "worked" : "works"} ${range(t)}.</span>` : `<span>${b} is off.</span>`;
+      };
+      const care = (p.coverage || []).find((c) => c.date === p.today && (c.status === "confirmed" || c.status === "pending"));
+      const careLine = !care ? "" : care.status === "confirmed"
+        ? `<span><b class="d">Daisy</b> has the kids ${compact(care.arriveBy || care.startTime)}–${compact(care.endTime)}.</span>`
+        : `<span>Waiting on <b class="d">Daisy</b> for ${compact(care.startTime)}–${compact(care.endTime)}.</span>`;
+      const occ = (p.occasions || []).filter((o) => o.date === p.today).map((o) => `<span class="occ">${wdEsc(o.label)}</span>`).join("");
+      setHTML($("hero"), phrase("G") + phrase("K") + careLine + occ);
+    }
+
+    /** Gage first, whatever order the schedule lists them in. */
+    const byWho = (list) => (list || []).slice().sort((a, b) => a.who.localeCompare(b.who));
+    function renderWeek(p) {
+      const nm = { G: p.household.selfName, K: p.household.partnerName };
+      const types = new Map(p.shiftTypes.map((t) => [t.id, t]));
+      let rows = "";
+      for (let i = 0; i < 5; i++) {
+        const iso = addDays(p.today, i), d = parseIso(iso);
+        const chips = byWho(p.shifts[iso]).map((s) => { const t = types.get(s.shiftTypeId); return t ? `<span class="chip ${s.who}">${wdEsc(nm[s.who])} ${range(t)}</span>` : ""; }).join("");
+        rows += `<li class="${i ? "" : "now"}"><span class="wk-d">${i ? DOW[d.getDay()].slice(0, 3) : "Today"}<span>${d.getDate()}</span></span>${_wvuDays.has(iso) ? `<img class="wk-wvu" src="assets/wvu.png" alt="WVU game">` : ""}<span class="wk-s">${chips || "No shifts"}</span></li>`;
+      }
+      setHTML($("week"), rows);
+    }
+
     function relTime(ms) {
-      if (!ms) return "";
-      const mins = Math.floor((Date.now() - ms) / 60000);
-      if (mins < 1) return "just now";
-      if (mins < 60) return `${mins}m ago`;
-      const hrs = Math.floor(mins / 60);
-      if (hrs < 24) return `${hrs}h ago`;
-      const days = Math.floor(hrs / 24);
-      return days === 1 ? "yesterday" : `${days}d ago`;
+      const m = Math.floor((Date.now() - ms) / MIN);
+      if (!ms || m < 1) return "just now";
+      if (m < 60) return `${m} min ago`;
+      const h = Math.floor(m / 60);
+      return h < 24 ? `${h} h ago` : h < 48 ? "yesterday" : `${Math.floor(h / 24)} days ago`;
+    }
+    function renderBoard(p) {
+      const m = p.message;
+      if (!m || !m.text) { setHTML($("board"), `<h2 class="card-h">Message board</h2><div class="board-t"><p class="none">No messages right now.</p></div>`); return; }
+      // The sender is a display name ("Gage Bass"); the household keeps first names.
+      const first = (s) => (s || "").trim().toLowerCase().split(/\s+/)[0];
+      const f = first(m.senderName);
+      const src = f && f === first(p.household.selfName) ? AVATARS.G : f && f === first(p.household.partnerName) ? AVATARS.K : AVATARS[f === "daisy" ? f : ""];
+      const n = m.text.length, [size, lines] = n <= 45 ? [44, 3] : n <= 110 ? [34, 4] : [28, 5];
+      setHTML($("board"), `<h2 class="card-h">Message board</h2>
+        <div class="board-t"><p style="font-size:${size}px;-webkit-line-clamp:${lines}">${wdEsc(m.text)}</p></div>
+        <div class="board-by">${src ? `<img src="${src}" alt="">` : `<i>${wdEsc((m.senderName || "·")[0].toUpperCase())}</i>`}${wdEsc((m.senderName || "").split(" ")[0])} · ${relTime(m.createdAt)}</div>`);
     }
 
-    // Recovery: after a shift with sleepHours > 0 ends, the person is
-    // resting for that many hours. Returns { stype, untilHHMM } if so.
-    function findRecoveryFor(who, p) {
-      const stypeById = new Map(p.shiftTypes.map((s) => [s.id, s]));
-      const now = new Date();
-      const [ty, tm, td] = p.today.split("-").map(Number);
-      const yIso = (() => {
-        const d = new Date(ty, tm - 1, td - 1);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      })();
-      let best = null;
-      for (const date of [p.today, yIso]) {
-        const list = p.shifts[date] ?? [];
-        for (const s of list) {
-          if (s.who !== who) continue;
-          const stype = stypeById.get(s.shiftTypeId);
-          if (!stype) continue;
-          // Default: 8 hours of recovery for any shift that crosses
-          // midnight (night-shift sleep window). User can override per
-          // shift type by setting sleepHours in the Mac app.
-          const sleepHours = stype.sleepHours ?? (stype.crossesMidnight ? 8 : 0);
-          if (sleepHours <= 0) continue;
-          const [eh, em] = stype.end.split(":").map(Number);
-          const [yy, mm, dd] = date.split("-").map(Number);
-          const endDt = new Date(yy, mm - 1, dd, eh, em);
-          if (stype.crossesMidnight) endDt.setDate(endDt.getDate() + 1);
-          const recoveryEnd = new Date(endDt.getTime() + sleepHours * 3600 * 1000);
-          if (now >= endDt && now < recoveryEnd) {
-            if (!best || endDt > best.endDt) {
-              best = { stype, endDt, recoveryEnd };
-            }
-          }
-        }
+    function buildSlides(p) {
+      const today = parseIso(p.today), out = [];
+      const until = (iso) => Math.round((parseIso(iso) - today) / 86_400_000);
+      const add = (label, iso, note) => { const n = until(iso); out.push({ label, n: n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `${n}<small>days</small>`, sub: note || shortDate(parseIso(iso)) }); };
+      if (p.nextPayday && p.nextPayday.date) add("Next payday", p.nextPayday.date);
+      // Only inside the posted schedule: past its last shift, an empty day means "not posted", not "off".
+      const lastPosted = Object.keys(p.shifts).sort().pop() || "";
+      for (let i = 1; i <= 13; i++) {
+        const iso = addDays(p.today, i);
+        if (iso > lastPosted) break;
+        if (!(p.shifts[iso] || []).length) { add("Next day off together", iso); break; }
       }
-      if (!best) return null;
-      const rh = String(best.recoveryEnd.getHours()).padStart(2, "0");
-      const rm = String(best.recoveryEnd.getMinutes()).padStart(2, "0");
-      return { stype: best.stype, untilHHMM: `${rh}:${rm}` };
+      const byDate = (a, b) => a.date.localeCompare(b.date);
+      const trip = (p.occasions || []).filter((o) => o.type === "trip" && o.date >= p.today).sort(byDate)[0]
+        || (p.events || []).filter((e) => e.date >= p.today && /\b(trip|vacation|getaway|weekend away|holiday)\b/i.test(e.title || "")).sort(byDate)[0];
+      if (trip) add("Upcoming trip", trip.date, wdEsc(trip.label || trip.title));
+      _slides = out;
     }
-    function pickStable(arr, seed) {
-      let h = 0;
-      for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-      return arr[Math.abs(h) % arr.length];
-    }
-
-    function buildHeroLine(p) {
-      const today = p.today;
-      const todayShifts = p.shifts[today] ?? [];
-      const kind = KIND_OF(todayShifts);
-      const self = p.household.selfName;
-      const partner = p.household.partnerName;
-      const cov = (p.coverage ?? []).filter((c) => c.date === today);
-
-      const G = (n) => `<span class="accent-g">${escapeHtml(n)}</span>`;
-      const K = (n) => `<span class="accent-k">${escapeHtml(n)}</span>`;
-      const B = (s) => `<span class="accent-both">${escapeHtml(s)}</span>`;
-
-      // Recovery overlay — if a person isn't working today but JUST finished
-      // a night shift, swap "off" for "in recovery" so the wall doesn't
-      // imply they're free.
-      const gRec = findRecoveryFor("G", p);
-      const kRec = findRecoveryFor("K", p);
-      const restStr = (who, name, rec) =>
-        rec ? `${who(name)} is recovering until ${escapeHtml(rec.untilHHMM)}`
-            : `${name}'s off`;
-
-      // Status sentence
-      let status;
-      if (kind === "off") {
-        if (gRec && kRec) {
-          status = `${G(self)} and ${K(partner)} both recovering this morning.`;
-        } else if (gRec) {
-          status = `${restStr(G, self, gRec)}. ${partner}'s off.`;
-        } else if (kRec) {
-          status = `${restStr(K, partner, kRec)}. ${self}'s off.`;
-        } else {
-          status = `${B("Both off today")}.`;
-        }
-      } else if (kind === "g") {
-        const s = todayShifts.find((x) => x.who === "G");
-        const stype = p.shiftTypes.find((t) => t.id === s.shiftTypeId);
-        const timeStr = stype ? `${fmtTimeStr(stype.start)} to ${fmtTimeStr(stype.end)}` : "";
-        status = `${G(self)} is working <span class="accent-g">${escapeHtml(timeStr)}</span>. ${restStr(K, partner, kRec)}.`;
-      } else if (kind === "k") {
-        const s = todayShifts.find((x) => x.who === "K");
-        const stype = p.shiftTypes.find((t) => t.id === s.shiftTypeId);
-        const timeStr = stype ? `${fmtTimeStr(stype.start)} to ${fmtTimeStr(stype.end)}` : "";
-        status = `${K(partner)} is working <span class="accent-k">${escapeHtml(timeStr)}</span>. ${restStr(G, self, gRec)}.`;
-      } else {
-        // both
-        if (cov.length > 0 && cov[0].status === "confirmed") {
-          status = `${B("You're both working")} — caregiver confirmed.`;
-        } else if (cov.length > 0 && cov[0].status === "pending") {
-          status = `${B("You're both working")} — caregiver request pending.`;
-        } else {
-          status = `${B("You're both working today")} — no caregiver lined up yet.`;
-        }
-      }
-
-      // Occasion flair (today only)
-      const todays = (p.occasions ?? []).filter((o) => o.date === today);
-      const flairParts = todays.map((o) =>
-        `<span class="flair flair-${escapeHtml(o.type)}">${escapeHtml(o.label)}</span>`
-      );
-      const flair = flairParts.length > 0 ? ` ${flairParts.join(" ")}` : "";
-
-      // Friendly closer (stable per day + kind)
-      const closer = (kind === "off")
-        ? pickStable(FREE_DAY_CLOSERS, today + ":off")
-        : pickStable(WORK_DAY_CLOSERS, today + ":work");
-
-      return `${status}${flair} <span style="color:var(--text-3)">${escapeHtml(closer)}</span>`;
+    function showSlide(animate) {
+      const s = _slides.length ? _slides[_slide % _slides.length] : { label: "Countdown", n: "—", sub: "Nothing coming up" };
+      setHTML($("count"), `<div class="${animate && _slides.length > 1 ? "in" : ""}"><h2 class="card-h">${s.label}</h2><div class="count-b"><span class="num"${/^[TY]/.test(s.n) ? ' style="font-size:60px"' : ""}>${s.n}</span><p>${s.sub}</p></div></div>`);
     }
 
-    // ─────────────────── fatigue scoring (ported from Mac Inspector) ───────────────────
+    function renderNews(p) {
+      // Keep the last good headline when the feed blips.
+      if (p.news && p.news.title) _lastNews = p.news;
+      const n = _lastNews;
+      $("newsImg").style.backgroundImage = n && n.image ? `url("${String(n.image).replace(/["\\]/g, "")}")` : "";
+      $("newsTitle").textContent = n ? n.title : "No headline right now";
+      $("newsMeta").textContent = n ? [n.source || "News", n.time].filter(Boolean).join(" · ") : "WV MetroNews";
+    }
+
     function fatigueForDay(date, shifts, shiftTypes) {
       const dayShifts = shifts[date] ?? [];
       if (dayShifts.length === 0) return 0;
@@ -1837,323 +969,69 @@
       }
       return worst;
     }
-    // Color stops for fatigue cells. Punchier than the rest of the
-    // theme so they read clearly against the near-black fatigue card.
-    // Sage (rested) → amber (mid) → tomato (deficit).
-    function fatigueColor(score, hasShift) {
-      // Empty / off-day: return null so the CSS default fill shows
-      // through. We *don't* override — the CSS rule sets the neutral
-      // grid color.
-      if (!hasShift) return "";
-      if (score <= 0.5) {
-        const u = score / 0.5;
-        // (136,187,110) → (240,181,68)
-        const r = Math.round(136 + (240 - 136) * u);
-        const g = Math.round(187 + (181 - 187) * u);
-        const b = Math.round(110 + (68  - 110) * u);
-        return `rgb(${r}, ${g}, ${b})`;
-      }
-      const u = (score - 0.5) / 0.5;
-      // (240,181,68) → (218,110,80)
-      const r = Math.round(240 + (218 - 240) * u);
-      const g = Math.round(181 + (110 - 181) * u);
-      const b = Math.round(68  + (80  - 68)  * u);
-      return `rgb(${r}, ${g}, ${b})`;
+    function renderFatigue(p) {
+      const score = fatigueForDay(p.today, p.shifts, p.shiftTypes), rested = score <= .15;
+      const on = Math.max(1, Math.min(5, Math.round(score * 5)));
+      setHTML($("fat"), `<h2 class="card-h">Fatigue index</h2><h3>${rested ? "Well rested" : "Get some rest"}</h3><p>${rested ? "Enough time between shifts." : "A short gap between shifts."}</p>
+        <div class="fat-bars${rested ? "" : " tired"}">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= on ? "on" : ""}"></i>`).join("")}</div>`);
     }
 
-    // ─────────────────── weather (Open-Meteo, no key) ───────────────────
-    const WX_DESC = {
-      0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
-      45: "Foggy", 48: "Foggy",
-      51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
-      61: "Light rain", 63: "Rain", 65: "Heavy rain",
-      71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
-      80: "Showers", 81: "Showers", 82: "Heavy showers",
-      85: "Snow showers", 86: "Heavy snow",
-      95: "Thunderstorms", 96: "Thunderstorms", 99: "Severe storms",
-    };
-    const WX_ICON = (code, isDay) => {
-      if (code === 0)                return isDay ? "☀️" : "🌙";
-      if (code === 1 || code === 2)  return isDay ? "🌤️" : "🌙";
-      if (code === 3)                return "☁️";
-      if (code >= 45 && code <= 48)  return "🌫️";
-      if (code >= 51 && code <= 55)  return "🌦️";
-      if (code >= 61 && code <= 65)  return "🌧️";
-      if (code >= 71 && code <= 77)  return "❄️";
-      if (code >= 80 && code <= 82)  return "🌧️";
-      if (code >= 85 && code <= 86)  return "🌨️";
-      if (code >= 95)                return "⛈️";
-      return "·";
-    };
-    async function refreshWeather() {
-      try {
-        if (isDemo) {
-          renderWeather({ tempNow: 58, code: 2, isDay: 1, todayHi: 64, todayLo: 41, tomoHi: 60, tomoLo: 39 });
-          return;
-        }
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${WX_LAT}&longitude=${WX_LON}` +
-                    `&current=temperature_2m,weather_code,is_day` +
-                    `&daily=temperature_2m_max,temperature_2m_min,weather_code` +
-                    `&temperature_unit=fahrenheit&timezone=auto&forecast_days=2`;
-        const r = await fetch(url);
-        const j = await r.json();
-        renderWeather({
-          tempNow:  Math.round(j.current?.temperature_2m),
-          code:     j.current?.weather_code,
-          isDay:    j.current?.is_day,
-          todayHi:  Math.round(j.daily?.temperature_2m_max?.[0]),
-          todayLo:  Math.round(j.daily?.temperature_2m_min?.[0]),
-          tomoHi:   Math.round(j.daily?.temperature_2m_max?.[1]),
-          tomoLo:   Math.round(j.daily?.temperature_2m_min?.[1]),
-        });
-      } catch (err) {
-        $("wxDesc").textContent = "Weather unavailable";
-      }
+    function renderEvents(p) {
+      const list = (p.events || []).filter((e) => e.date >= p.today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+      setHTML($("events"), list.length ? list.map((e) => `<span><i class="${e.who === "G" || e.who === "K" ? e.who : ""}"></i><b>${wdEsc(e.title)}</b> ${e.date === p.today ? "today" : shortDate(parseIso(e.date))}${e.startTime ? `, ${compact(e.startTime)}` : ""}</span>`).join("") : "<span>No upcoming events</span>");
     }
-    function renderWeather(w) {
-      $("wxTemp").innerHTML = `${w.tempNow}<small>°</small>`;
-      $("wxDesc").textContent = WX_DESC[w.code] ?? "—";
-      $("wxIcon").textContent = WX_ICON(w.code, w.isDay);
-      $("wxHilo").textContent = `H ${w.todayHi}°  L ${w.todayLo}°`;
-      $("wxTomo").textContent = `Tomorrow ${w.tomoHi}° / ${w.tomoLo}°`;
-    }
-    refreshWeather();
-    setInterval(refreshWeather, weatherMs);
 
-    // ─────────────────── render the dashboard ───────────────────
     function render(p) {
-      lastPayload = p;            // stash for the calendar scene
-      // Greeting + hero line.
-      $("greeting").textContent = greetingForTime(new Date());
-      $("heroLine").innerHTML = buildHeroLine(p);
-
-      // Quote-of-day card + the message board that replaced the caregiver card.
-      renderQuote(p);
+      lastPayload = p;
+      renderHero(p, Date.now());
+      renderCommutes();
+      renderWeek(p);
       renderBoard(p);
-
-      // Today shifts — two side-by-side cards (one per person).
-      // Four possible states per person, evaluated in order:
-      //   1. Currently working      → show shift name + start-end time
-      //   2. Recovering + working later today
-      //                             → "Recovering until 1600, on at 1900"
-      //   3. Recovering only        → "Recovering until 1600"
-      //   4. Future shift today     → show shift (start-end)
-      //   5. Off                    → "Off today"
-      const todayShifts = p.shifts[p.today] ?? [];
-      const stypeById = new Map(p.shiftTypes.map((s) => [s.id, s]));
-      const grid = $("todayShifts");
-      grid.innerHTML = "";
-
-      // Render military 4-digit time from "HH:MM"
-      const mil = (hhmm) => (hhmm || "").replace(":", "");
-      // Compute datetime for a shift on a given date
-      const [tY, tM, tD] = p.today.split("-").map(Number);
-      const shiftStartEnd = (stype) => {
-        const [sh, sm] = stype.start.split(":").map(Number);
-        const [eh, em] = stype.end.split(":").map(Number);
-        const start = new Date(tY, tM - 1, tD, sh, sm);
-        const end   = new Date(tY, tM - 1, tD, eh, em);
-        if (stype.crossesMidnight) end.setDate(end.getDate() + 1);
-        return { start, end };
-      };
-      const now = new Date();
-
-      for (const who of ["G", "K"]) {
-        const name = who === "G" ? p.household.selfName : p.household.partnerName;
-        const accent = who === "G" ? "var(--g)" : "var(--k)";
-        const avatarSrc = AVATARS[who];
-
-        // Resolve all of this person's today shifts with datetimes.
-        const myShifts = todayShifts
-          .filter((s) => s.who === who)
-          .map((s) => {
-            const stype = stypeById.get(s.shiftTypeId);
-            if (!stype) return null;
-            const { start, end } = shiftStartEnd(stype);
-            return { s, stype, start, end };
-          })
-          .filter(Boolean);
-        const current  = myShifts.find((x) => now >= x.start && now < x.end);
-        const upcoming = myShifts.find((x) => now < x.start);
-        const rec      = findRecoveryFor(who, p);
-
-        const card = document.createElement("div");
-
-        // Helper renderers
-        const renderWorking = (entry) => {
-          const { stype, s } = entry;
-          const startEnd = `${stype.start} – ${stype.end}${stype.crossesMidnight ? " +1d" : ""}`;
-          card.className = `shift-card has-shift kind-${who.toLowerCase()}`;
-          card.innerHTML = `
-            <div class="badge avatar" style="--accent:${accent}">
-              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(name)}" />
-            </div>
-            <div>
-              <div class="who">${escapeHtml(name)}</div>
-              <div class="meta">${escapeHtml(s.label)}</div>
-            </div>
-            <div class="time">${escapeHtml(startEnd)}</div>
-          `;
-        };
-        const renderRecoveryThenOn = (rec, up) => {
-          const startEnd = `${up.stype.start} – ${up.stype.end}${up.stype.crossesMidnight ? " +1d" : ""}`;
-          card.className = `shift-card has-shift kind-${who.toLowerCase()}`;
-          card.innerHTML = `
-            <div class="badge avatar dim" style="--accent:${accent}">
-              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(name)}" />
-            </div>
-            <div>
-              <div class="who">${escapeHtml(name)}</div>
-              <div class="meta">Recovering until ${escapeHtml(mil(rec.untilHHMM))}, on at ${escapeHtml(mil(up.stype.start))}</div>
-            </div>
-            <div class="time" style="opacity:0.7">${escapeHtml(startEnd)}</div>
-          `;
-        };
-        const renderRecovery = (rec) => {
-          card.className = `shift-card has-shift kind-${who.toLowerCase()}`;
-          card.innerHTML = `
-            <div class="badge avatar dim" style="--accent:${accent}">
-              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(name)}" />
-            </div>
-            <div>
-              <div class="who">${escapeHtml(name)}</div>
-              <div class="meta">Recovering until ${escapeHtml(mil(rec.untilHHMM))}</div>
-            </div>
-          `;
-        };
-        const renderOff = () => {
-          card.className = "shift-card";
-          card.innerHTML = `
-            <div class="badge avatar off dim">
-              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(name)}" />
-            </div>
-            <div>
-              <div class="who" style="color:var(--text-3)">${escapeHtml(name)}</div>
-              <div class="meta">Off today</div>
-            </div>
-          `;
-        };
-
-        if (current)              renderWorking(current);
-        else if (rec && upcoming) renderRecoveryThenOn(rec, upcoming);
-        else if (rec)             renderRecovery(rec);
-        else if (upcoming)        renderWorking(upcoming);
-        else                      renderOff();
-
-        grid.appendChild(card);
-      }
-
-      // Coverage callout — only show when meaningfully relevant.
-      const cov = (p.coverage ?? []).filter((c) => c.date === p.today);
-      const cEl = $("coverage");
-      const cText = $("coverageText");
-      const kind = KIND_OF(todayShifts);
-      cEl.classList.remove("show", "confirmed", "pending", "gap");
-      if (kind === "both" && cov.length === 0) {
-        cEl.classList.add("show", "gap");
-        cText.innerHTML = `<strong>No caregiver lined up.</strong> Send a request from the app.`;
-      } else if (cov.length > 0 && cov[0].status === "pending") {
-        cEl.classList.add("show", "pending");
-        cText.innerHTML = `<strong>Caregiver request pending</strong> · ${cov[0].startTime} → ${cov[0].endTime}`;
-      } else if (cov.length > 0 && cov[0].status === "confirmed") {
-        // The hero line already mentions confirmed, so skip the callout
-        // when it's positive — keeps the page calmer.
-      }
-
-      // Week strip — next 7 days.
-      const wkGrid = $("weekGrid");
-      wkGrid.innerHTML = "";
-      for (let i = 0; i < 7; i++) {
-        const iso = addDays(p.today, i);
-        const day = p.shifts[iso] ?? [];
-        const k = KIND_OF(day);
-        const d = parseIso(iso);
-        const cell = document.createElement("div");
-        cell.className = `week-cell kind-${k}`;
-        const dow = DOW_3[d.getDay()];
-        const tagsHTML = day.slice(0, 2).map((s) => `<div class="tag">${escapeHtml(s.who)}: ${escapeHtml(s.label)}</div>`).join("");
-        cell.innerHTML = `
-          <div class="dow">${i === 0 ? "Today" : dow}</div>
-          <div class="dom">${d.getDate()}</div>
-          <div class="tags">${tagsHTML}</div>
-        `;
-        wkGrid.appendChild(cell);
-      }
-
-      // Fatigue heatmap — 2 weeks × 7 days starting from Sunday of this week.
-      // Plus a Fira Code status line above the grid driven by today's score.
-      const fGrid = $("fatigueGrid");
-      fGrid.innerHTML = "";
-      const todayDt = parseIso(p.today);
-      const sunday = new Date(todayDt);
-      sunday.setDate(todayDt.getDate() - todayDt.getDay());
-
-      const todayScore = fatigueForDay(p.today, p.shifts, p.shiftTypes);
-      const fStatus = $("fatigueStatus");
-      // Threshold: anything 0.15 or below = comfortably rested. Above
-      // that the body has accumulated some deficit and the message
-      // shifts to a nudge.
-      if (todayScore <= 0.15) {
-        fStatus.textContent = "well rested :)";
-        fStatus.className = "fatigue-status rested";
-      } else {
-        fStatus.textContent = "Get some rest.";
-        fStatus.className = "fatigue-status tired";
-      }
-
-      for (let i = 0; i < 2 * 7; i++) {
-        const d = new Date(sunday);
-        d.setDate(sunday.getDate() + i);
-        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        const day = p.shifts[iso] ?? [];
-        const score = fatigueForDay(iso, p.shifts, p.shiftTypes);
-        const cell = document.createElement("div");
-        cell.className = "fatigue-cell" + (iso === p.today ? " today" : "");
-        cell.style.background = fatigueColor(score, day.length > 0);
-        fGrid.appendChild(cell);
-      }
-
-      // Events strip.
-      const ev = $("eventsStrip");
-      ev.innerHTML = "";
-      const events = (p.events ?? []).slice(0, 6);
-      for (const e of events) {
-        const d = parseIso(e.date);
-        const when = `${DOW_3[d.getDay()]} ${d.getDate()}${e.startTime ? " · " + e.startTime : ""}`;
-        const chip = document.createElement("div");
-        chip.className = "event-chip";
-        chip.innerHTML = `<span>${escapeHtml(e.title)}</span><span class="when">${escapeHtml(when)}</span>`;
-        ev.appendChild(chip);
-      }
-      if (events.length === 0) {
-        ev.innerHTML = `<span style="color:var(--text-4); font-style:italic">No upcoming events</span>`;
-      }
-
-      $("stamp").textContent = "Updated " + new Date(p.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-      // Photo scene rotation.
-      if (p.photos && p.photos.length > 0) setupPhotos(p.photos);
-
+      buildSlides(p); showSlide(false);
+      renderNews(p);
+      renderFatigue(p);
+      renderEvents(p);
+      if (!$("sceneCalendar").classList.contains("hidden")) renderCalendar(p);
+      if (p.photos && p.photos.length) setupPhotos(p.photos);
+      $("stamp").textContent = `Updated ${clockStr(p.generatedAt)}`;
+      tickClock();
       clearError();
     }
 
-    // ─────────────────── scene rotation (photos + calendar) ───────────────────
-    // The wall cycles between three scenes:
-    //   1. Static Showcase (default — the dashboard you're looking at)
-    //   2. Photo slideshow (briefly, every 5 min)
-    //   3. Dynamic Dashboard / 2-week calendar (briefly, every 8 min)
-    //
-    // `inAlternateScene` is a global guard so two scenes can't try to
-    // take over at the same time — whoever lands first holds the floor
-    // until their timer expires.
-    let lastPayload = null;
-    let inAlternateScene = false;
+    // WVU football — next game with team logos, from ESPN (CORS-open).
+    async function loadWvu() {
+      const host = $("wvu");
+      try {
+        const j = await (await fetch("https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/277/schedule", { cache: "no-store" })).json();
+        const games = (j.events || []).filter((e) => e.competitions && e.competitions[0]);
+        const eastern = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+        _wvuDays = new Set(games.map((e) => eastern.format(new Date(e.date))));
+        if (lastPayload) renderWeek(lastPayload);
+        const ev = games.find((e) => new Date(e.date).getTime() >= Date.now() - 5 * 60 * MIN) || games[games.length - 1];
+        if (!ev) { host.style.display = "none"; return; }
+        const comp = ev.competitions[0];
+        const us = comp.competitors.find((c) => c.team.id === "277") || comp.competitors[0];
+        const them = comp.competitors.find((c) => c !== us) || comp.competitors[1];
+        const logo = (c) => c.team.logos?.[0]?.href || c.team.logo || "";
+        const score = (c) => c.score?.value ?? c.score ?? "";
+        const type = comp.status?.type || {}, d = new Date(ev.date);
+        const tv = comp.broadcasts?.[0]?.names?.[0] || comp.geoBroadcasts?.[0]?.media?.shortName || "";
+        const when = type.state === "post" ? `Final ${score(us)}–${score(them)}` : type.state === "in" ? type.shortDetail || "Live"
+          : [shortDate(d), type.detail?.includes("TBD") ? "time TBD" : clockStr(d.getTime()), tv].filter(Boolean).join(", ");
+        host.innerHTML = `<img src="${wdEsc(logo(us))}" alt=""><b>WVU</b>${us.homeAway === "home" ? "vs" : "at"}<img src="${wdEsc(logo(them))}" alt=""><b>${wdEsc(them.team.shortDisplayName || them.team.displayName)}</b>${wdEsc(when)}`;
+        host.style.display = "flex";
+      } catch (e) { host.style.display = "none"; }
+    }
 
-    // — Photos
-    let photoUrls = [];
-    let photoIdx = 0;
-    let photoSwapTimer = null;
-    let photoSceneTimer = null;
+    // ─────────────────── scenes ───────────────────
+    // The dashboard is home. Photos come up every 5 minutes and the calendar
+    // every 8, a minute each, but never over the dashboard while someone is
+    // about to leave. `inAlternateScene` keeps two scenes from fighting.
+    let inAlternateScene = false;
+    const SCENES = ["sceneDashboard", "sceneCalendar", "scenePhotos"];
+    const showScene = (id) => SCENES.forEach((s) => $(s).classList.toggle("hidden", s !== id));
+
+    let photoUrls = [], photoIdx = 0, photoSwapTimer = null, photoSceneTimer = null, sceneEndTimer = null;
     function setupPhotos(urls) {
       if (JSON.stringify(urls) === JSON.stringify(photoUrls)) return;
       photoUrls = urls.slice();
@@ -2161,172 +1039,137 @@
       if (photoSceneTimer) clearInterval(photoSceneTimer);
       photoSceneTimer = setInterval(showPhotoScene, photoSceneEveryMs);
     }
-    function setPhoto(imgEl, bgEl, url) {
-      imgEl.src = url;
-      bgEl.style.backgroundImage = `url('${url.replace(/'/g, "\\'")}')`;
+    function startPhotos() {
+      stopPhotoSwap();
+      const els = [[$("photoA"), $("photoBgA")], [$("photoB"), $("photoBgB")]];
+      let side = 0;
+      const put = () => {
+        const url = photoUrls[photoIdx % photoUrls.length];
+        els[side][0].src = url;
+        els[side][1].style.backgroundImage = `url("${url.replace(/["\\]/g, "")}")`;
+        els.forEach((pair, i) => pair.forEach((e) => e.classList.toggle("active", i === side)));
+      };
+      put();
+      photoSwapTimer = setInterval(() => { side = 1 - side; photoIdx = (photoIdx + 1) % photoUrls.length; put(); }, photoSwapMs);
+    }
+    function stopPhotoSwap() { if (photoSwapTimer) { clearInterval(photoSwapTimer); photoSwapTimer = null; } }
+    function gotoShowcase() {
+      clearTimeout(sceneEndTimer); stopPhotoSwap();
+      showScene("sceneDashboard");
+      inAlternateScene = false;                 // auto-rotation resumes
+    }
+    function gotoCalendar() {
+      if (!lastPayload) { manualScene = 0; return gotoShowcase(); }
+      clearTimeout(sceneEndTimer); stopPhotoSwap();
+      inAlternateScene = true;                  // parked: blocks auto-rotation
+      renderCalendar(lastPayload);
+      showScene("sceneCalendar");
+    }
+    function gotoPhotos() {
+      if (!photoUrls.length) { manualScene = 0; return gotoShowcase(); }
+      clearTimeout(sceneEndTimer);
+      inAlternateScene = true;
+      startPhotos();
+      showScene("scenePhotos");
     }
     function showPhotoScene() {
-      if (photoUrls.length === 0 || inAlternateScene) return;
-      inAlternateScene = true;
-      const a = $("photoA"), b = $("photoB");
-      const bgA = $("photoBgA"), bgB = $("photoBgB");
-      setPhoto(a, bgA, photoUrls[photoIdx % photoUrls.length]);
-      a.classList.add("active");
-      bgA.classList.add("active");
-      $("sceneDashboard").classList.add("hidden");
-      $("scenePhotos").classList.remove("hidden");
-
-      let toggle = false;
-      photoSwapTimer = setInterval(() => {
-        toggle = !toggle;
-        photoIdx = (photoIdx + 1) % photoUrls.length;
-        const showEl   = toggle ? b   : a;
-        const hideEl   = toggle ? a   : b;
-        const showBg   = toggle ? bgB : bgA;
-        const hideBg   = toggle ? bgA : bgB;
-        setPhoto(showEl, showBg, photoUrls[photoIdx]);
-        showEl.classList.add("active");
-        showBg.classList.add("active");
-        hideEl.classList.remove("active");
-        hideBg.classList.remove("active");
-      }, photoSwapMs);
-
-      setTimeout(() => {
-        clearInterval(photoSwapTimer);
-        photoSwapTimer = null;
-        $("scenePhotos").classList.add("hidden");
-        $("sceneDashboard").classList.remove("hidden");
-        a.classList.remove("active");
-        b.classList.remove("active");
-        bgA.classList.remove("active");
-        bgB.classList.remove("active");
-        inAlternateScene = false;
-      }, photoSceneLenMs);
-    }
-
-    // — Calendar (Dynamic Dashboard)
-    function renderCalendar(p) {
-      const grid = $("calGrid");
-      grid.innerHTML = "";
-
-      const todayDt = parseIso(p.today);
-      const sunday = new Date(todayDt);
-      sunday.setDate(todayDt.getDate() - todayDt.getDay());
-
-      for (let i = 0; i < 14; i++) {
-        const d = new Date(sunday);
-        d.setDate(sunday.getDate() + i);
-        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        const isToday = iso === p.today;
-        const isPast  = iso < p.today;
-
-        const day    = p.shifts[iso] ?? [];
-        const events = (p.events ?? []).filter((e) => e.date === iso);
-
-        const dow = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
-        const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
-
-        const shiftsHTML = day.map((s) => {
-          const stype = p.shiftTypes.find((t) => t.id === s.shiftTypeId);
-          const time  = stype ? `${fmtTimeStr(stype.start)}–${fmtTimeStr(stype.end)}` : escapeHtml(s.label);
-          const name  = s.who === "G" ? p.household.selfName : p.household.partnerName;
-          return `<div class="shift-pill ${s.who.toLowerCase()}">${escapeHtml(name)} · ${escapeHtml(time)}</div>`;
-        }).join("");
-
-        const eventsHTML = events.slice(0, 3).map((e) => {
-          const when = e.startTime ? `<span class="e-time">${escapeHtml(fmtTimeStr(e.startTime))}</span>` : "";
-          return `<div class="event-line">${when}${escapeHtml(e.title)}</div>`;
-        }).join("");
-
-        const cell = document.createElement("div");
-        cell.className = `cal-day${isToday ? " today" : ""}${isPast ? " past" : ""}`;
-        cell.innerHTML = `
-          <div class="cal-day-head">
-            <div class="dow">${dow}${isToday ? " · Today" : ""}</div>
-            <div class="dom styrene">${d.getDate()}</div>
-          </div>
-          <div class="shifts">${shiftsHTML}</div>
-          <div class="events">${eventsHTML}</div>
-        `;
-        grid.appendChild(cell);
-      }
+      if (inAlternateScene || !photoUrls.length || leavingSoon()) return;
+      gotoPhotos(); sceneEndTimer = setTimeout(gotoShowcase, photoSceneLenMs);
     }
     function showCalendarScene() {
-      if (inAlternateScene || !lastPayload) return;
-      inAlternateScene = true;
-      renderCalendar(lastPayload);
-      $("sceneDashboard").classList.add("hidden");
-      $("sceneCalendar").classList.remove("hidden");
-      setTimeout(() => {
-        $("sceneCalendar").classList.add("hidden");
-        $("sceneDashboard").classList.remove("hidden");
-        inAlternateScene = false;
-      }, calendarSceneLenMs);
+      if (inAlternateScene || !lastPayload || leavingSoon()) return;
+      gotoCalendar(); sceneEndTimer = setTimeout(gotoShowcase, calendarSceneLenMs);
     }
     setInterval(showCalendarScene, calendarSceneEveryMs);
 
-    // ─────────────────── demo payload ───────────────────
+    function renderCalendar(p) {
+      const nm = { G: p.household.selfName, K: p.household.partnerName };
+      const types = new Map(p.shiftTypes.map((t) => [t.id, t]));
+      const first = addDays(p.today, -parseIso(p.today).getDay()), end = parseIso(addDays(first, 13)), start = parseIso(first);
+      $("calTitle").textContent = start.getMonth() === end.getMonth() ? `${MON[start.getMonth()]} ${start.getDate()}–${end.getDate()}`
+        : `${MON[start.getMonth()]} ${start.getDate()} – ${MON[end.getMonth()]} ${end.getDate()}`;
+      const lastPosted = Object.keys(p.shifts).sort().pop() || "";
+      let html = DOW.map((d) => `<div class="cal-dow">${d}</div>`).join("");
+      for (let i = 0; i < 14; i++) {
+        const iso = addDays(first, i), d = parseIso(iso), today = iso === p.today;
+        const chips = byWho(p.shifts[iso]).map((s) => { const t = types.get(s.shiftTypeId); return t ? `<div class="chip ${s.who}"><span>${wdEsc(nm[s.who])}</span><span>${range(t)}</span></div>` : ""; }).join("");
+        const evs = (p.events || []).filter((e) => e.date === iso).slice(0, 2).map((e) => `<p>${e.startTime ? `<span>${compact(e.startTime)}</span> ` : ""}${wdEsc(e.title)}</p>`).join("");
+        html += `<div class="card cal-day${today ? " today" : ""}${iso < p.today ? " past" : ""}">
+          <div class="cal-top"><span class="num" style="color:inherit">${d.getDate()}</span>${_wvuDays.has(iso) ? `<img src="assets/wvu.png" alt="WVU game">` : today ? "<span>Today</span>" : ""}</div>
+          ${chips || (iso <= lastPosted ? `<p class="cal-off">Both off</p>` : "")}<div class="cal-ev">${evs}</div></div>`;
+      }
+      setHTML($("calGrid"), html);
+    }
+
+    // ─────────────────── demo ───────────────────
+    // Shifts are placed around the current time, so each demo shows its states
+    // whenever it's opened.
     function demoPayload() {
-      const today = todayIso();
+      const now = Date.now(), today = isoOf(new Date());
       const plus = (n) => addDays(today, n);
+      const q = (ms) => new Date(Math.round(ms / (15 * MIN)) * 15 * MIN);
+      const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const shiftTypes = [
+        { id: "d12", name: "Day shift", start: "07:00", end: "19:00", crossesMidnight: false },
+        { id: "n12", name: "Night shift", start: "19:00", end: "07:00", crossesMidnight: true, sleepHours: 8 },
+      ];
+      const shifts = {
+        [plus(1)]: [{ who: "G", shiftTypeId: "d12", label: "Day shift" }],
+        [plus(3)]: [{ who: "G", shiftTypeId: "d12", label: "Day shift" }, { who: "K", shiftTypeId: "n12", label: "Night shift" }],
+        [plus(4)]: [{ who: "K", shiftTypeId: "n12", label: "Night shift" }],
+        [plus(6)]: [{ who: "G", shiftTypeId: "d12", label: "Day shift" }],
+        [plus(8)]: [{ who: "K", shiftTypeId: "d12", label: "Day shift" }],
+        [plus(9)]: [{ who: "G", shiftTypeId: "d12", label: "Day shift" }, { who: "K", shiftTypeId: "d12", label: "Day shift" }],
+        [plus(12)]: [{ who: "G", shiftTypeId: "d12", label: "Day shift" }],
+      };
+      const commutes = [];
+      const ROUTES = {
+        G: { aspect: 2.1, lines: [[0,820, 60,800, 90,700, 170,690, 230,560, 330,590, 420,480, 520,500, 600,330, 700,300, 760,180, 880,200, 930,60, 1000,0], [0,820, 80,930, 220,1000, 380,900, 560,860, 700,620, 820,420, 930,60, 1000,0]] },
+        K: { aspect: 2.6, lines: [[0,100, 110,0, 200,160, 320,200, 400,420, 530,400, 620,600, 760,640, 820,860, 930,880, 1000,1000], [0,100, 90,300, 260,520, 430,700, 640,780, 820,860, 1000,1000]] },
+      };
+      const addShift = (who, startMs, hours) => {
+        const st = q(startMs), en = new Date(st.getTime() + hours * 60 * MIN), id = `demo${who}`, date = isoOf(st);
+        shiftTypes.push({ id, name: hours === 12 ? "12-hour shift" : "8-hour shift", start: hm(st), end: hm(en), crossesMidnight: isoOf(en) !== date });
+        shifts[date] = [...(shifts[date] || []).filter((s) => s.who !== who), { who, shiftTypeId: id, label: hours === 12 ? "12-hour shift" : "8-hour shift" }];
+        addCommute(who, st, date, now > startMs - 2 * 60 * MIN);
+      };
+      const addCommute = (who, st, date, live) => {
+        const heavy = params.get("heavy") === "1" && who === "G", drive = who === "G" ? 26 : 34, earlier = heavy ? 14 : 0, ms = st.getTime();
+        const leaveByMs = ms - (drive + earlier + WALK_MIN) * MIN;
+        commutes.push({ date, who, shiftStart: hm(st), shiftStartMs: ms, placeLabel: who === "G" ? "Thomas Memorial" : "General Hospital",
+          durationMin: drive + earlier, usualMin: drive, earlierMin: earlier, windowFrom: hm(new Date(ms - (60 + earlier) * MIN)), windowTo: hm(new Date(ms - (45 + earlier) * MIN)),
+          leaveBy: hm(new Date(leaveByMs)), leaveByMs, exit: who === "G" ? "56" : null, heavy, live, checkedAt: now - 4 * MIN, route: ROUTES[who] });
+      };
+      if (demo === "2") {
+        const t = new Date(at(plus(1), "07:00")); addCommute("G", t, plus(1), false);
+        addShift("K", now - (8 * 60 + 22) * MIN, 8);
+      } else if (demo !== "3") {
+        addShift("G", now + (params.get("heavy") === "1" ? 65 : 50) * MIN, 12);
+        addShift("K", now - 5 * 60 * MIN, 8);
+      }
       return {
-        generatedAt: Date.now(),
-        household: { name: "Bass", selfName: "Gage", partnerName: "Kaylene" },
-        today,
-        shiftTypes: [
-          { id: "d12", name: "Day 12h",   start: "07:00", end: "19:00", crossesMidnight: false, sleepHours: 8 },
-          { id: "n12", name: "Night 12h", start: "19:00", end: "07:00", crossesMidnight: true,  sleepHours: 8 },
-          { id: "ev",  name: "Evening",   start: "15:00", end: "23:00", crossesMidnight: false, sleepHours: 7 },
-        ],
-        shifts: {
-          [plus(-2)]: [{ who: "G", shiftTypeId: "n12", label: "Night 12h" }],
-          [plus(-1)]: [{ who: "G", shiftTypeId: "d12", label: "Day 12h" }],
-          [today]:    [{ who: "G", shiftTypeId: "d12", label: "Day 12h" }],
-          [plus(1)]:  [{ who: "K", shiftTypeId: "ev",  label: "Evening" }],
-          [plus(2)]:  [
-            { who: "G", shiftTypeId: "n12", label: "Night 12h" },
-            { who: "K", shiftTypeId: "d12", label: "Day 12h"   },
-          ],
-          [plus(4)]:  [{ who: "G", shiftTypeId: "d12", label: "Day 12h" }],
-          [plus(5)]:  [{ who: "K", shiftTypeId: "ev",  label: "Evening" }],
-          [plus(6)]:  [{ who: "G", shiftTypeId: "d12", label: "Day 12h" }],
-          [plus(8)]:  [{ who: "G", shiftTypeId: "d12", label: "Day 12h" }],
-          [plus(11)]: [{ who: "K", shiftTypeId: "ev",  label: "Evening" }],
-          [plus(14)]: [{ who: "G", shiftTypeId: "d12", label: "Day 12h" }],
-        },
-        coverage: [
-          { date: today,   startTime: "07:00", endTime: "19:00", status: "confirmed", arriveBy: "06:45" },
-          { date: plus(2), startTime: "06:30", endTime: "20:00", status: "pending" },
-        ],
+        generatedAt: now, household: { name: "Bass", selfName: "Gage", partnerName: "Kaylene" }, today, shiftTypes, shifts, commutes,
+        coverage: demo === "3" ? [] : [{ date: today, startTime: "07:00", endTime: "19:00", status: "confirmed", arriveBy: "06:45" }],
         events: [
-          { id: "e1", date: plus(1), startTime: "10:00", endTime: "11:00", title: "Daisy vet check-up", who: "Daisy" },
-          { id: "e2", date: plus(3), startTime: "18:30",                    title: "Dinner with Mom",     who: "family" },
-          { id: "e3", date: plus(5), startTime: "09:00",                    title: "PT — knee follow-up", who: "G" },
+          { id: "e1", date: plus(1), startTime: "10:00", title: "Daisy vet check-up", who: "Daisy" },
+          { id: "e2", date: plus(3), startTime: "18:30", title: "Dinner with Mom", who: "family" },
+          { id: "e3", date: plus(5), startTime: "09:00", title: "Knee follow-up", who: "G" },
         ],
-        occasions: [
-          { date: today, label: "Payday", type: "payday" },
-          { date: plus(33), label: "Gatlinburg weekend", type: "trip" },
-        ],
-        pet: { foodPct: 20, waterPct: 75, note: "FED 6:15 PM · REFILL FOOD TONIGHT" },
-        photos: [
-          "https://picsum.photos/seed/wall1/1920/1080",
-          "https://picsum.photos/seed/wall2/1920/1080",
-          "https://picsum.photos/seed/wall3/1920/1080",
-          "https://picsum.photos/seed/wall4/1920/1080",
-        ],
-        message: {
-          text: "Trash goes out tonight — bins by the garage door.",
-          senderName: "Kaylene",
-          createdAt: Date.now() - 42 * 60000,
-          expiresAt: Date.now() + 12 * 3600 * 1000,
-        },
-        nextPayday: { date: addDays(today, 4) },
-        news: {
-          title: "Kirkpatrick officially enters state Supreme Court, begins hearing cases Wednesday",
-          image: "https://picsum.photos/seed/wvnews/800/400",
-          source: "WV MetroNews",
-          time: "4:12 pm",
-        },
+        occasions: demo === "3" ? [{ date: today, label: "Gage's payday", type: "payday" }] : [],
+        photos: ["assets/gage.jpg", "assets/kaylene.jpeg"],
+        message: { text: "Trash goes out tonight. Bins are by the garage door.", senderName: "Kaylene Bass", createdAt: now - 42 * MIN, expiresAt: null },
+        nextPayday: { date: plus(4) },
+        news: { title: "Kirkpatrick officially enters state Supreme Court, begins hearing cases Wednesday", image: "", source: "WV MetroNews", time: "4:12 pm" },
+      };
+    }
+    function demoWeather() {
+      const h0 = new Date(); h0.setMinutes(0, 0, 0);
+      const hrs = Array.from({ length: 13 }, (_, i) => new Date(h0.getTime() + i * 60 * MIN)), today = isoOf(h0), days = [0, 1, 2, 3].map((i) => addDays(today, i));
+      const day = (d) => +(d.getHours() >= 7 && d.getHours() < 18);
+      return {
+        current: { temperature_2m: 38, apparent_temperature: 33, weather_code: 2, is_day: day(h0), wind_speed_10m: 6 },
+        hourly: { time: hrs.map((d) => `${isoOf(d)}T${pad(d.getHours())}:00`), temperature_2m: [38,39,41,43,45,46,46,44,42,40,38,37,36], weather_code: [2,2,2,1,1,2,3,3,61,61,63,61,3], is_day: hrs.map(day) },
+        daily: { time: days, temperature_2m_max: [46,41,35,49], temperature_2m_min: [31,29,24,30], weather_code: [2,63,73,0], precipitation_probability_max: [10,80,60,0], sunrise: days.map((d) => d + "T07:39"), sunset: days.map((d) => d + "T17:14") },
       };
     }
 
@@ -2336,20 +1179,12 @@
       if (!token) return;
       try {
         const r = await fetch(`${apiBase}/getWallState?t=${encodeURIComponent(token)}`, { cache: "no-store" });
-        if (!r.ok) {
-          const body = await r.text();
-          showError(`Endpoint returned ${r.status} · ${body.slice(0, 120)}`);
-          return;
-        }
-        const payload = await r.json();
-        render(payload);
+        if (!r.ok) { showError(`Endpoint returned ${r.status} · ${(await r.text()).slice(0, 120)}`); return; }
+        render(await r.json());
       } catch (err) {
-        showError("Network error — " + String(err.message ?? err));
+        showError("Network error: " + String(err.message ?? err));
       }
     }
-
-    refresh();
-    setInterval(refresh, refreshMs);
 
     // ─────────────────── self-update ───────────────────
     // Everything above refreshes DATA. Nothing re-fetches this document, so
@@ -2470,7 +1305,6 @@
     const nkProfile = () => { const l = nk.live; if (l && (l.profile === "gage" || l.profile === "kaylene")) return l.profile; return nk.profile; };
     const nkPlaying = () => { const l = nk.live; return l ? l.status === "Playing" : nk.playing; };
     const nkList = () => NK_MIX[nkProfile()];
-    const nkAccent = () => nkProfile() === "gage" ? "#5FD4B6" : "#F4A15D";
     async function nkSendCmd(command, args) {
       if (!token) return;
       try {
@@ -2498,8 +1332,7 @@
       const pct = t.len ? Math.min(100, Math.round(elapsed / t.len * 100)) : 0;
       const hasArt = !!t.art;
       const root = $("nook");
-      // Accent is CSS-driven per profile (green/rust by day, teal/amber by
-      // night) — a class, so it re-themes instantly when body.wall-night flips.
+      // Accent is CSS-driven per profile (Teal / Clay) — a class, so it re-themes instantly when body.wall-night flips.
       root.classList.toggle("nook-gage", prof === "gage");
       root.classList.toggle("nook-kaylene", prof === "kaylene");
       root.classList.toggle("playing", playing);
@@ -2560,13 +1393,6 @@
     setInterval(() => { if (nk.live || !nkPlaying()) return; const len = nkList()[nk.idx].len; if (nk.elapsed + 1 >= len) { nk.elapsed = 0; nk.idx = (nk.idx + 1) % 4; } else nk.elapsed++; nkRender(); }, 1000);
     nkRender(); nkRenderFocus();
 
-    // Demo mode: trigger both alternate scenes quickly so you don't
-    // have to wait the full 5/8-minute production cadence to preview.
-    if (isDemo) {
-      setTimeout(() => showCalendarScene(), 6_000);   // 6s → calendar for 75s (ends at ~81s)
-      setTimeout(() => showPhotoScene(),   90_000);   // 90s → photos for 30s
-    }
-
     // ─────────────────── macro keypad handlers ───────────────────
     // Physical 3-key pad sends (single keys — combos don't map on Linux):
     //   F7 → cycle displays (showcase → calendar → photos → …)
@@ -2575,52 +1401,6 @@
     //        this page.
     let manualScene = 0; // 0=showcase, 1=calendar, 2=photos
 
-    function stopPhotoSwap() {
-      if (photoSwapTimer) { clearInterval(photoSwapTimer); photoSwapTimer = null; }
-    }
-    function clearPhotoEls() {
-      ["photoA", "photoB", "photoBgA", "photoBgB"].forEach((id) => $(id).classList.remove("active"));
-    }
-    function gotoShowcase() {
-      stopPhotoSwap();
-      clearPhotoEls();
-      $("scenePhotos").classList.add("hidden");
-      $("sceneCalendar").classList.add("hidden");
-      $("sceneDashboard").classList.remove("hidden");
-      inAlternateScene = false; // resume auto-rotation
-    }
-    function gotoCalendar() {
-      if (!lastPayload) { manualScene = 0; return gotoShowcase(); }
-      stopPhotoSwap();
-      clearPhotoEls();
-      inAlternateScene = true; // park here; blocks auto-rotation
-      renderCalendar(lastPayload);
-      $("scenePhotos").classList.add("hidden");
-      $("sceneDashboard").classList.add("hidden");
-      $("sceneCalendar").classList.remove("hidden");
-    }
-    function gotoPhotos() {
-      if (photoUrls.length === 0) { manualScene = 0; return gotoShowcase(); }
-      inAlternateScene = true; // park here; blocks auto-rotation
-      $("sceneDashboard").classList.add("hidden");
-      $("sceneCalendar").classList.add("hidden");
-      $("scenePhotos").classList.remove("hidden");
-      const a = $("photoA"), b = $("photoB"), bgA = $("photoBgA"), bgB = $("photoBgB");
-      setPhoto(a, bgA, photoUrls[photoIdx % photoUrls.length]);
-      a.classList.add("active"); bgA.classList.add("active");
-      b.classList.remove("active"); bgB.classList.remove("active");
-      stopPhotoSwap();
-      let toggle = false;
-      photoSwapTimer = setInterval(() => {
-        toggle = !toggle;
-        photoIdx = (photoIdx + 1) % photoUrls.length;
-        const showEl = toggle ? b : a, hideEl = toggle ? a : b;
-        const showBg = toggle ? bgB : bgA, hideBg = toggle ? bgA : bgB;
-        setPhoto(showEl, showBg, photoUrls[photoIdx]);
-        showEl.classList.add("active"); showBg.classList.add("active");
-        hideEl.classList.remove("active"); hideBg.classList.remove("active");
-      }, photoSwapMs);
-    }
     function cycleDisplay() {
       manualScene = (manualScene + 1) % 3;
       if (manualScene === 0) gotoShowcase();
@@ -2677,288 +1457,18 @@
     pollPiCommand();
     setInterval(pollPiCommand, 3_000);
 
-    /* ============================================================
-       NEW warm "editorial" dashboard population. These top-level
-       function declarations OVERRIDE the earlier render/refreshWeather/
-       renderWeather/tickClock (hoisting = last declaration wins), so
-       every call site drives the new DOM. The old bodies are dead.
-       ============================================================ */
-    function wdEsc(s){ return escapeHtml(String(s == null ? "" : s)); }
-    function wdCompact(hhmm){
-      const [h, m] = (hhmm || "").split(":").map(Number);
-      if (isNaN(h)) return "";
-      const ap = h >= 12 ? "p" : "a"; let h12 = h % 12; if (h12 === 0) h12 = 12;
-      return m ? `${h12}:${String(m).padStart(2,"0")}${ap}` : `${h12}${ap}`;
-    }
-
-    // Day card shows SUNRISE, night card shows SUNSET — re-applied on theme flip.
-    function applySunStat() {
-      const w = _lastWx; if (!w) return;
-      const night = document.body.classList.contains("wall-night");
-      const k = $("wdWxSunK"); if (k) k.textContent = night ? "SUNSET" : "SUNRISE";
-      const v = $("wdWxSun"); if (v) v.textContent = (night ? w.sunset : w.sunrise) || "—";
-    }
-    function renderWeather(w) {
-      _lastWx = w;
-      const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-      set("wdWxTemp", (w.tempNow != null ? w.tempNow : "—") + "°");
-      set("wdWxDesc", (w.feels != null ? `Feels like ${w.feels}° · ` : "") + (WX_DESC[w.code] ?? "—"));
-      set("wdWxIcon", WX_ICON(w.code, w.isDay));
-      set("wdWxHilo", `${w.todayHi ?? "—"}° / ${w.todayLo ?? "—"}°`);
-      set("wdWxWind", w.wind != null ? `${w.wind} mph ${w.windDir || ""}`.trim() : "—");
-      set("wdWxHum", w.hum != null ? `${w.hum}%` : "—");
-      applySunStat();
-    }
-    async function refreshWeather() {
-      try {
-        if (isDemo) {
-          renderWeather({ tempNow: 58, code: 2, isDay: 1, feels: 55, todayHi: 64, todayLo: 41, wind: 6, windDir: "NW", hum: 48, sunrise: "6:47a", sunset: "7:52p" });
-          return;
-        }
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${WX_LAT}&longitude=${WX_LON}` +
-          `&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m` +
-          `&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset` +
-          `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=1`;
-        const j = await (await fetch(url)).json();
-        const dirs = ["N","NE","E","SE","S","SW","W","NW"]; const wdir = j.current?.wind_direction_10m;
-        const hhmm = (iso) => { if (!iso) return "—"; const t = new Date(iso); let h = t.getHours(); const ap = h >= 12 ? "p" : "a"; h = h % 12 || 12; return `${h}:${String(t.getMinutes()).padStart(2,"0")}${ap}`; };
-        renderWeather({
-          tempNow: Math.round(j.current?.temperature_2m), code: j.current?.weather_code, isDay: j.current?.is_day,
-          feels: Math.round(j.current?.apparent_temperature), hum: Math.round(j.current?.relative_humidity_2m),
-          wind: Math.round(j.current?.wind_speed_10m), windDir: wdir != null ? dirs[Math.round(wdir / 45) % 8] : "",
-          todayHi: Math.round(j.daily?.temperature_2m_max?.[0]), todayLo: Math.round(j.daily?.temperature_2m_min?.[0]),
-          sunrise: hhmm(j.daily?.sunrise?.[0]), sunset: hhmm(j.daily?.sunset?.[0]),
-        });
-      } catch (err) { const d = $("wdWxDesc"); if (d) d.textContent = "Weather unavailable"; }
-    }
-
-    // Flip clock + date + day/night mode + the photo/calendar scene clocks.
-    function tickClock() {
-      const d = new Date();
-      const c = fmtClock(d), dt = fmtDate(d);
-      ["photoClock","calClock"].forEach(id => { const e = $(id); if (e) e.textContent = c; });
-      ["photoDate","calDate"].forEach(id => { const e = $(id); if (e) e.textContent = dt; });
-      const h = d.getHours();
-      const digits = [String(h % 12 || 12).padStart(2,"0"), String(d.getMinutes()).padStart(2,"0")].join("").split("");
-      const clk = $("wdClock");
-      if (clk) clk.querySelectorAll(".wd-tile").forEach((t, i) => {
-        if (t.textContent !== digits[i]) { t.textContent = digits[i]; t.classList.remove("flip"); void t.offsetWidth; t.classList.add("flip"); }
-      });
-      const ap = $("wdAmpm"); if (ap) ap.textContent = h >= 12 ? "PM" : "AM";
-      const ds = $("wdDate"); if (ds) ds.textContent = dt;
-      const isNight = h < 6 || h >= 20;
-      document.body.classList.toggle("wall-night", isNight);
-      document.body.classList.toggle("dim", h >= 22 || h < 6);
-      const logo = $("wdLogo"); if (logo) logo.textContent = isNight ? "🌙" : "☀";
-      const per = document.querySelector("#wdGreeting .wd-period"); if (per) per.textContent = isNight ? "_" : ".";
-      applySunStat();
-    }
-
-    // Countdown card — rotate the derived slides every 6s.
-    function wdRenderSlide() {
-      if (!_wdSlides.length) return;
-      _wdSlideIdx = _wdSlideIdx % _wdSlides.length;
-      const s = _wdSlides[_wdSlideIdx];
-      const lab = $("wdCdLabel"); if (lab) lab.textContent = s.label;
-      const body = $("wdCdBody");
-      if (body) body.innerHTML = `<div class="wd-cd-slide anim"><div class="wd-cd-num">${wdEsc(s.num)} <small>${wdEsc(s.unit || "")}</small></div><div class="wd-cd-sub">${wdEsc(s.sub)}</div></div>`;
-      const dots = $("wdCdDots"); if (dots) dots.innerHTML = _wdSlides.map((_, i) => `<span class="wd-cd-dot${i === _wdSlideIdx ? " on" : ""}"></span>`).join("");
-    }
-    function wdStartRotation() {
-      if (_wdSlideTimer) clearInterval(_wdSlideTimer);
-      _wdSlideIdx = 0; wdRenderSlide();
-      if (_wdSlides.length > 1) _wdSlideTimer = setInterval(() => { _wdSlideIdx = (_wdSlideIdx + 1) % _wdSlides.length; wdRenderSlide(); }, 6000);
-    }
-
-    function render(p) {
-      lastPayload = p;
-      const now = new Date();
-      const stypeById = new Map(p.shiftTypes.map(s => [s.id, s]));
-      const [tY, tM, tD] = p.today.split("-").map(Number);
-      const todayMid = new Date(tY, tM - 1, tD);
-      const se = (st, y, m, dd) => {
-        const [sh, sm] = st.start.split(":").map(Number); const [eh, em] = st.end.split(":").map(Number);
-        const a = new Date(y, m - 1, dd, sh, sm), b = new Date(y, m - 1, dd, eh, em);
-        if (st.crossesMidnight) b.setDate(b.getDate() + 1);
-        return { st: a, en: b };
-      };
-      const myToday = (who) => (p.shifts[p.today] || []).filter(s => s.who === who)
-        .map(s => { const t = stypeById.get(s.shiftTypeId); if (!t) return null; const { st, en } = se(t, tY, tM, tD); return { s, t, st, en }; }).filter(Boolean);
-      const nm = { G: p.household.selfName, K: p.household.partnerName };
-      const col = (who) => who === "G" ? "var(--wd-g)" : "var(--wd-k)";
-
-      // Greeting
-      const gEl = $("wdGreeting");
-      if (gEl) gEl.innerHTML = `${wdEsc(greetingForTime(now).replace(/\.\s*$/, ""))}<span class="wd-period">.</span>`;
-
-      // Hero line
-      const phrase = (who) => {
-        const list = myToday(who);
-        const cur = list.find(x => now >= x.st && now < x.en);
-        const up = list.find(x => now < x.st);
-        const past = list.slice().reverse().find(x => now >= x.en);
-        const b = `<strong style="color:${col(who)}">${wdEsc(nm[who])}</strong>`;
-        const rng = (x) => `${wdCompact(x.t.start)}–${wdCompact(x.t.end)}`;
-        if (cur)  return `<span>${b} is working ${rng(cur)}.</span>`;
-        if (up)   return `<span>${b} works ${rng(up)}.</span>`;
-        if (past) return `<span>${b} worked ${rng(past)}.</span>`;
-        return `<span>${b}’s off.</span>`;
-      };
-      let hero = phrase("G") + phrase("K");
-      const pd = (p.occasions || []).find(o => o.type === "payday" && o.date === p.today);
-      if (pd) hero += `<span class="wd-pill">${wdEsc((pd.label || "Payday")).toUpperCase()}</span>`;
-      hero += `<span>Take care out there.</span>`;
-      const hl = $("wdHeroLine"); if (hl) hl.innerHTML = hero;
-
-      // Person cards
-      const people = $("wdPeople");
-      if (people) people.innerHTML = ["G","K"].map(who => {
-        const list = myToday(who); const cur = list.find(x => now >= x.st && now < x.en); const up = list.find(x => now < x.st); const rec = findRecoveryFor(who, p);
-        const past = list.slice().reverse().find(x => now >= x.en);
-        const c = col(who); const mil = (t) => (t || "").replace(":", "");
-        const av = AVATARS[who] ? `<img src="${wdEsc(AVATARS[who])}" alt="">` : wdEsc(nm[who][0]);
-        let label, lc, sub, time;
-        if (cur)          { label = "ON SHIFT";    lc = c; sub = wdEsc(cur.s.label); time = `${cur.t.start}–${cur.t.end}`; }
-        else if (rec && up){ label = "ON SHIFT";   lc = c; sub = `Recovering until ${wdEsc(mil(rec.untilHHMM))} · back on at ${wdEsc(mil(up.t.start))}`; time = `${up.t.start}–${up.t.end}`; }
-        else if (rec)     { label = "RECOVERING";  lc = "var(--wd-muted)"; sub = `Recovering until ${wdEsc(mil(rec.untilHHMM))}`; time = ""; }
-        else if (up)      { label = "LATER TODAY"; lc = c; sub = wdEsc(up.s.label); time = `${up.t.start}–${up.t.end}`; }
-        else if (past)    { label = "DONE";        lc = "var(--wd-muted)"; sub = `Worked ${wdCompact(past.t.start)}–${wdCompact(past.t.end)} today`; time = ""; }
-        else              { label = "OFF TODAY";   lc = "var(--wd-muted)"; sub = "No shifts · home all day"; time = ""; }
-        const bg = lc === c ? (who === "G" ? "var(--wd-g-bg)" : "rgba(192,95,51,0.13)") : "rgba(141,131,113,0.14)";
-        return `<div class="wd-person">
-          <div class="wd-avatar" style="background:${c}">${av}</div>
-          <div class="wd-person-mid">
-            <div class="wd-person-top"><span class="wd-person-name">${wdEsc(nm[who])}</span><span class="wd-status" style="color:${lc};background:${bg}">${label}</span></div>
-            <div class="wd-person-sub">${sub}</div>
-          </div>
-          <div class="wd-person-time" style="color:${time.indexOf("—") >= 0 ? "var(--wd-muted)" : c}">${wdEsc(time)}</div>
-        </div>`;
-      }).join("");
-
-      // Next 5 days
-      const wk = $("wdWeek");
-      if (wk) {
-        let rows = "";
-        for (let i = 0; i < 5; i++) {
-          const iso = addDays(p.today, i); const [yy, mm, dd] = iso.split("-").map(Number); const dobj = new Date(yy, mm - 1, dd);
-          const pills = (p.shifts[iso] || []).map(s => {
-            const t = stypeById.get(s.shiftTypeId); const cls = s.who === "G" ? "g" : "k";
-            return `<span class="wd-chip ${cls}">${wdEsc(`${s.who === "G" ? nm.G : nm.K} ${t ? wdCompact(t.start) : ""}`.trim())}</span>`;
-          }).join("");
-          const isGame = _wvuGameDays.has(iso);
-          const dowHtml = (i === 0 ? "TODAY" : _DOWU[dobj.getDay()]) + (isGame ? `<img src="assets/wvu.png" alt="WVU">` : "");
-          rows += `<div class="wd-day${i === 0 ? " today" : ""}${isGame ? " game" : ""}"><span class="wd-day-num">${dd}</span><span class="wd-day-dow">${dowHtml}</span><span class="wd-day-pills">${pills}</span></div>`;
-        }
-        wk.innerHTML = rows;
-      }
-
-      // Message board
-      const bd = $("wdBoard");
-      if (bd) {
-        if (p.message && p.message.text) {
-          const sn = p.message.senderName || "";
-          bd.innerHTML = `<div class="wd-board-msg">${wdEsc(p.message.text)}</div><div class="wd-board-by"><span class="wd-board-av">${wdEsc(sn[0] || "·")}</span>${wdEsc(sn)} · ${wdEsc(relTime(p.message.createdAt))}</div>`;
-        } else { bd.innerHTML = `<div class="wd-board-empty">No messages right now.</div>`; }
-      }
-
-      // News card — keep the last good headline so a transient null (slow/down
-      // feed) never blanks the cell; only fall back to a muted placeholder if
-      // we've genuinely never had news this session.
-      const newsCard = $("wdNewsCard");
-      if (newsCard) {
-        if (p.news && p.news.title) _lastNews = p.news;
-        const news = _lastNews;
-        newsCard.style.display = "";
-        const img = $("wdNewsImg");
-        if (news && news.title) {
-          if (img) img.style.backgroundImage = news.image ? `url("${news.image}")` : "";
-          $("wdNewsTitle").textContent = news.title;
-          $("wdNewsMeta").textContent = `${news.source || "News"}${news.time ? " · " + news.time : ""}`;
-        } else {
-          if (img) img.style.backgroundImage = "";
-          $("wdNewsTitle").textContent = "Latest headline loading…";
-          $("wdNewsMeta").textContent = "WV MetroNews";
-        }
-      }
-
-      // Countdown slides — next payday + next day off together
-      _wdSlides = [];
-      if (p.nextPayday && p.nextPayday.date) {
-        const [yy, mm, dd] = p.nextPayday.date.split("-").map(Number); const dobj = new Date(yy, mm - 1, dd);
-        const days = Math.round((dobj - todayMid) / 86400000);
-        _wdSlides.push({ label: "Next Payday", num: days <= 0 ? "Today" : days, unit: days <= 0 ? "" : (days === 1 ? "day" : "days"), sub: `${_DAYL[dobj.getDay()]} · ${_MONS[dobj.getMonth()]} ${dd}` });
-      }
-      for (let i = 1; i <= 14; i++) {
-        const iso = addDays(p.today, i);
-        if (!(p.shifts[iso] || []).length) {
-          const [yy, mm, dd] = iso.split("-").map(Number); const dobj = new Date(yy, mm - 1, dd);
-          _wdSlides.push({ label: "Next Day Off Together", num: i, unit: i === 1 ? "day" : "days", sub: `${_DAYL[dobj.getDay()]} · ${_MONS[dobj.getMonth()]} ${dd} · both off` });
-          break;
-        }
-      }
-      // Upcoming trip — from an occasion (type "trip") or a life event whose title reads like a trip.
-      const tripRe = /\b(trip|vacation|getaway|weekend away|holiday)\b/i;
-      const trip = (p.occasions || []).filter(o => o.type === "trip" && o.date >= p.today).sort((a, b) => a.date.localeCompare(b.date))[0]
-        || (p.events || []).filter(e => e.date >= p.today && tripRe.test(e.title || "")).sort((a, b) => a.date.localeCompare(b.date))[0];
-      if (trip) {
-        const [yy, mm, dd] = trip.date.split("-").map(Number); const dobj = new Date(yy, mm - 1, dd);
-        const days = Math.round((dobj - todayMid) / 86400000);
-        _wdSlides.push({ label: "Upcoming Trip", num: days <= 0 ? "Now" : days, unit: days <= 0 ? "" : (days === 1 ? "day" : "days"), sub: `${wdEsc(trip.label || trip.title)} · ${_MONS[dobj.getMonth()]} ${dd}` });
-      }
-      if (!_wdSlides.length) _wdSlides.push({ label: "All caught up", num: "—", unit: "", sub: "Nothing on the horizon" });
-      wdStartRotation();
-
-      // CATTHEW (night card) — food/water status. Reads p.pet if present; else placeholder.
-      const pet = p.pet || null;
-      {
-        const foodPct = pet && pet.foodPct != null ? pet.foodPct : 20;
-        const waterPct = pet && pet.waterPct != null ? pet.waterPct : 75;
-        const setBar = (barId, valId, pct) => {
-          const low = pct <= 30; const c = low ? "var(--wd-k)" : "var(--wd-g)";
-          const bar = $(barId); if (bar) { bar.style.width = Math.max(0, Math.min(100, pct)) + "%"; bar.style.background = c; }
-          const v = $(valId); if (v) { v.textContent = `${low ? "LOW" : "OK"} · ${pct}%`; v.style.color = c; }
-        };
-        setBar("wdCatFoodBar", "wdCatFoodV", foodPct);
-        setBar("wdCatWaterBar", "wdCatWaterV", waterPct);
-        const foot = $("wdCatFoot");
-        if (foot) foot.textContent = pet && pet.note ? pet.note : (pet && pet.fedAt ? `FED ${pet.fedAt}` : "FED 6:15 PM · REFILL FOOD TONIGHT");
-      }
-
-      // FATIGUE INDEX (night card) — reuse the app's fatigue scoring.
-      {
-        const score = fatigueForDay(p.today, p.shifts, p.shiftTypes);
-        const rested = score <= 0.15;
-        const st = $("wdFatStatus");
-        if (st) { st.textContent = rested ? "Well rested." : "Get some rest."; st.style.color = rested ? "var(--wd-g)" : "var(--wd-k)"; }
-        const filled = Math.max(1, Math.min(5, Math.round(score * 5)));
-        const bars = $("wdFatBars");
-        if (bars) bars.innerHTML = Array.from({ length: 5 }, (_, i) =>
-          `<span style="${i < filled ? `background:${rested ? "var(--wd-g)" : "var(--wd-k)"}` : ""}"></span>`).join("");
-      }
-
-      // Events ticker
-      const ev = $("wdEvents");
-      if (ev) {
-        const dot = { G: "var(--wd-g)", K: "var(--wd-k)", Daisy: "var(--wd-gold)", family: "var(--wd-gold)" };
-        ev.innerHTML = (p.events || []).filter(e => e.date >= p.today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map(e => {
-          const [yy, mm, dd] = e.date.split("-").map(Number); const dobj = new Date(yy, mm - 1, dd);
-          // "● Title | 9/24 | 1pm" — M/D date and a clean am/pm time (minutes only when non-zero).
-          let t = "";
-          if (e.startTime) { const [h, mi] = e.startTime.split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; const h12 = h % 12 || 12; t = mi ? `${h12}:${String(mi).padStart(2, "0")}${ap}` : `${h12}${ap}`; }
-          return `<span><span style="color:${dot[e.who] || "var(--wd-muted)"}">●</span> <strong>${wdEsc(e.title)}</strong> | ${dobj.getMonth() + 1}/${dobj.getDate()}${t ? " | " + t : ""}</span>`;
-        }).join("");
-      }
-
-      // Photo slideshow rotation — initialize whenever the payload has photos.
-      // (This wiring was lost in the dashboard redesign, which left the photo
-      // scene never starting.) Photos arrive newest-first from getWallState,
-      // and the slideshow starts at index 0 — so the most recently uploaded
-      // photo is shown first.
-      if (p.photos && p.photos.length > 0) setupPhotos(p.photos);
-
-      const stamp = $("wdStamp"); if (stamp) stamp.textContent = `UPDATED ${fmtClock(new Date())}`;
-      tickClock();
-    }
+    // ─────────────────── start ───────────────────
+    // Every declaration above has run by now, so the first paint is safe here.
+    tickClock();
+    refresh();
+    refreshWeather();
+    loadWvu();
+    setInterval(refresh, refreshMs);
+    setInterval(refreshWeather, weatherMs);
+    setInterval(loadWvu, 15 * MIN);
+    setInterval(() => { _slide++; showSlide(true); }, 8_000);
+    // The countdowns and ETAs run on the wall's own clock, between data polls.
+    setInterval(() => { tickClock(); if (lastPayload) { renderHero(lastPayload, Date.now()); renderCommutes(); } }, 5_000);
   </script>
 </body>
 </html>

@@ -12,6 +12,7 @@ import {
   createWallToken, deleteWallToken, listWallTokens, revokeWallToken,
   wallUrlFor, type WallToken,
 } from "../lib/wallTokens";
+import { WallPreview } from "./WallPreview";
 
 interface Props {
   householdId: string | null;
@@ -76,8 +77,17 @@ export function WallDisplaySection({ householdId, t, palette }: Props) {
     finally { setBusy(false); }
   };
 
+  // Every token shows the same household, so the newest working one will do.
+  const live = tokens?.find((tok) => !tok.revoked);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {live && (
+        <div style={{ marginBottom: 10 }}>
+          <WallPreview key={live.token} url={wallUrlFor(live.token)} t={t} buttonStyle={btnStyle(t, null)} />
+        </div>
+      )}
+
       {/* Create row */}
       <div style={{ display: "flex", gap: 8 }}>
         <input

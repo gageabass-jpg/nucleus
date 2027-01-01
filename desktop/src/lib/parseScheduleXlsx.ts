@@ -37,8 +37,8 @@ export interface XlsxParseResult {
   error?: string;
 }
 
-// "V" is a vacation day: the person isn't working it.
-const OFF_MARKERS = new Set(["/", "-", "off", "x", "—", "–", "v"]);
+// "V" is a vacation day and "H" a holiday: the person isn't working it.
+const OFF_MARKERS = new Set(["/", "-", "off", "x", "—", "–", "v", "h"]);
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
@@ -166,18 +166,29 @@ function isPersonRow(first: string, personLabel: string): boolean {
 }
 
 /**
- * Dated columns written as text ("10/25") rather than real dates. The year
- * isn't in the cells, so it comes from the sheet's title ("… to November 21,
- * 2026"), which names the year the last column falls in; going back from
- * there, a month that jumps up means the year before.
+ * A header cell written as text: "10/25", "Sun 12/20", "Mon, 1/4/27".
  */
-function textDateColumns(grid: unknown[][]): { dates: Array<{ col: number; date: Date }>; headerIdx: number } {
+const TEXT_DATE = /^\s*(?:[A-Za-z]{1,9}\.?,?\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\s*$/;
+
+/**
+ * Dated columns written as text ("10/25", "Sun 12/20") rather than real dates.
+ * The year is rarely in the cells. It comes from the sheet's title ("… to
+ * November 21, 2026") or its tab name, which names the year the last column
+ * falls in. With no year anywhere, the year is the one that puts the sheet
+ * nearest to today (a Dec–Jan sheet made in December runs into next year).
+ * Going back from the last column, a month that jumps up means the year before.
+ */
+function textDateColumns(
+  grid: unknown[][],
+  sheetName = "",
+  today: Date = new Date(),
+): { dates: Array<{ col: number; date: Date }>; headerIdx: number } {
   let best: Array<{ col: number; m: number; d: number }> = [];
   let headerIdx = -1;
   grid.forEach((row, i) => {
     const found: Array<{ col: number; m: number; d: number }> = [];
     (row ?? []).forEach((v, col) => {
-      const hit = typeof v === "string" ? /^\s*(\d{1,2})\/(\d{1,2})\s*$/.exec(v) : null;
+      const hit = typeof v === "string" ? TEXT_DATE.exec(v) : null;
       if (hit && Number(hit[1]) >= 1 && Number(hit[1]) <= 12 && Number(hit[2]) >= 1 && Number(hit[2]) <= 31) {
         found.push({ col, m: Number(hit[1]), d: Number(hit[2]) });
       }
@@ -186,26 +197,54 @@ function textDateColumns(grid: unknown[][]): { dates: Array<{ col: number; date:
   });
   if (best.length < 3) return { dates: [], headerIdx: -1 };
 
-  let year = new Date().getFullYear();
-  for (const row of grid.slice(0, Math.max(headerIdx, 1))) {
-    for (const v of row ?? []) {
+  // A year written in the last header cell ("1/16/27") wins; then the title.
+  let year: number | null = null;
+  const lastHit = TEXT_DATE.exec(String(grid[headerIdx][best[best.length - 1].col]));
+  if (lastHit?.[3]) year = Number(lastHit[3].length === 2 ? `20${lastHit[3]}` : lastHit[3]);
+  if (year === null) {
+    const texts = [sheetName, ...grid.slice(0, Math.max(headerIdx, 1)).flatMap((r) => r ?? [])];
+    for (const v of texts) {
       const y = typeof v === "string" ? /\b(20\d{2})\b/.exec(v) : null;
       if (y) year = Number(y[1]);
     }
   }
-  const dates: Array<{ col: number; date: Date }> = [];
-  let y = year;
-  for (let i = best.length - 1; i >= 0; i--) {
-    if (i < best.length - 1 && best[i].m > best[i + 1].m) y--;
-    dates.unshift({ col: best[i].col, date: new Date(y, best[i].m - 1, best[i].d) });
+  const build = (lastYear: number) => {
+    const out: Array<{ col: number; date: Date }> = [];
+    let y = lastYear;
+    for (let i = best.length - 1; i >= 0; i--) {
+      if (i < best.length - 1 && best[i].m > best[i + 1].m) y--;
+      out.unshift({ col: best[i].col, date: new Date(y, best[i].m - 1, best[i].d) });
+    }
+    return out;
+  };
+  if (year !== null) return { dates: build(year), headerIdx };
+  // No year written: take the one whose span sits nearest today.
+  const distance = (ds: Array<{ date: Date }>) => {
+    const t = today.getTime();
+    const a = ds[0].date.getTime();
+    const b = ds[ds.length - 1].date.getTime();
+    return t < a ? a - t : t > b ? t - b : 0;
+  };
+  const now = today.getFullYear();
+  let dates = build(now);
+  for (const cand of [now + 1, now - 1]) {
+    const ds = build(cand);
+    if (distance(ds) < distance(dates)) dates = ds;
   }
   return { dates, headerIdx };
 }
 
-/** A section heading row: "DAY SHIFT", "MIDNIGHT" — capitals, nothing else in the row. */
+/**
+ * A section heading row: "DAY SHIFT", "MIDNIGHT", "Evening Shift" — nothing
+ * else in the row, and either all capitals or a shift word. A person's row
+ * can be empty too ("Jared" with no shifts), so a name in normal case is not
+ * a heading.
+ */
+const SECTION_WORDS = /^(days?|evenings?|nights?|midnights?|swing|prn)( ?shifts?)?$/i;
 function isSectionRow(row: unknown[] | undefined): boolean {
   const first = cellText((row ?? [])[0]);
-  if (first.length < 3 || /[a-z]/.test(first)) return false;
+  if (first.length < 3) return false;
+  if (/[a-z]/.test(first) && !SECTION_WORDS.test(first)) return false;
   return (row ?? []).slice(1).every((v) => cellText(v) === "");
 }
 
@@ -216,6 +255,7 @@ export function parseScheduleXlsx(
   data: ArrayBuffer,
   personLabel: string,
   shiftTypes: SheetShiftType[],
+  today: Date = new Date(),
 ): XlsxParseResult {
   let wb: XLSX.WorkBook;
   try {
@@ -246,7 +286,7 @@ export function parseScheduleXlsx(
       if (found.length > dates.length) { dates = found; headerIdx = i; }
     });
     if (headerIdx < 0 || dates.length < 3) {
-      ({ dates, headerIdx } = textDateColumns(grid as unknown[][]));
+      ({ dates, headerIdx } = textDateColumns(grid as unknown[][], sheetName, today));
     }
     if (headerIdx < 0 || dates.length < 3) continue;
     sawDates = true;

@@ -204,3 +204,51 @@ describe("parseScheduleXlsx on the roster layout", () => {
     expect(res.dateTo).toBe("2027-01-03");
   });
 });
+
+/** The Dec 20 – Jan 16 roster: weekday in each date cell ("Sun 12/20"), no
+ *  year anywhere, "Evening Shift" in mixed case, "H" for a holiday. */
+describe("parseScheduleXlsx on the weekday-dated roster", () => {
+  const roster = [
+    ["", "WEEK 1", "", "", "", "", ""],
+    ["Date", "Sun 12/20", "Mon 12/21", "Fri 12/25", "Thu 12/31", "Fri 1/1", "Sat 1/16"],
+    ["DAYSHIFT", "", "", "", "", "", ""],
+    ["Lora", "", "V", "H", "7", "H", ""],
+    ["Jared", "", "", "", "", "", ""],
+    ["Evening Shift", "", "", "", "", "", ""],
+    ["Gage", "3", "11a-1130p", "H", "11a-1130p", "H", "3"],
+    ["MIDNIGHT", "", "", "", "", "", ""],
+    ["Jarrod", "11", "11 CT", "", "H", "11", "11"],
+  ];
+  const TYPES = [
+    { id: "late", name: "3p-1130p", start: "15:00", end: "23:30" },
+    { id: "mid", name: "11a-1130p", start: "11:00", end: "23:30" },
+  ];
+  const DEC_17 = new Date(2026, 11, 17);
+
+  it("reads a weekday before the date, and runs the year into January", () => {
+    const res = parseScheduleXlsx(sheet(roster), "Gage", TYPES, DEC_17);
+    expect(res.error).toBeUndefined();
+    expect(res.dateFrom).toBe("2026-12-20");
+    expect(res.dateTo).toBe("2027-01-16");
+  });
+
+  it("reads Gage under the mixed-case Evening Shift heading, H as a day off", () => {
+    const res = parseScheduleXlsx(sheet(roster), "Gage", TYPES, DEC_17);
+    expect(res.rows.map((r) => [r.date, r.start, r.end ?? null, r.shiftTypeId])).toEqual([
+      ["2026-12-20", "15:00", null, null],
+      ["2026-12-21", "11:00", "23:30", "mid"],
+      ["2026-12-31", "11:00", "23:30", "mid"],
+      ["2027-01-16", "15:00", null, null],
+    ]);
+  });
+
+  it("keeps an empty person row as a person, not a heading", () => {
+    const res = parseScheduleXlsx(sheet(roster), "Nobody", TYPES, DEC_17);
+    expect(res.peopleFound).toEqual(["Lora", "Jared", "Gage", "Jarrod"]);
+  });
+
+  it("takes the year from the tab name or the cell when one is written", () => {
+    const withYear = roster.map((r, i) => (i === 1 ? r.map((v, j) => (j === 6 ? "Sat 1/16/28" : v)) : r));
+    expect(parseScheduleXlsx(sheet(withYear), "Gage", TYPES, DEC_17).dateTo).toBe("2028-01-16");
+  });
+});

@@ -12,6 +12,7 @@ import {
   createWallToken, deleteWallToken, listWallTokens, revokeWallToken,
   wallUrlFor, type WallToken,
 } from "../lib/wallTokens";
+import { PiControls } from "./PiControls";
 import { WallPreview } from "./WallPreview";
 
 interface Props {
@@ -83,8 +84,9 @@ export function WallDisplaySection({ householdId, t, palette }: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {live && (
-        <div style={{ marginBottom: 10 }}>
+        <div style={{ marginBottom: 10, display: "flex", flexDirection: "column", gap: 14 }}>
           <WallPreview key={live.token} url={wallUrlFor(live.token)} t={t} buttonStyle={btnStyle(t, null)} />
+          <PiControls key={`controls-${live.token}`} token={live.token} t={t} />
         </div>
       )}
 
